@@ -1,6 +1,6 @@
-# TEA setup answers and integrations
+# TEA settings and integrations
 
-Each setup answer is `modules.tea.<key>` in `_bmad/config.toml`. `bmad setup tea` changes it.
+Each TEA module setting is `modules.tea.<key>` in `_bmad/config.toml`. `bmad setup tea` seeds recommended defaults without prompting; ask the BMad Agent or edit `_bmad/config.toml` directly to view or change them.
 
 ## Detection
 

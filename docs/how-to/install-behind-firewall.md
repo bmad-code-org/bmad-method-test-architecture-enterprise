@@ -22,7 +22,7 @@ If your network blocks GitHub, use a local clone or internal Git mirror.
    # or: npx skills add https://git.internal.example.com/mirrors/bmad-method-test-architecture-enterprise.git
    ```
 
-   This adds the TEA skills and `bmod-tea`, which holds the setup questions and the knowledge base.
+   This adds the TEA skills and `bmod-tea`, which holds the module defaults and the knowledge base.
 
 3. Add the `bmad` skill and its module record `bmod-core-tools` from BMad Method core the same way, from a clone or mirror of `BMAD-METHOD`, if the project does not have them:
 

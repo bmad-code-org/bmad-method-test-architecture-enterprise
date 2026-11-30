@@ -6566,7 +6566,10 @@ async function runTests() {
       // Drift guard: the CLI hardcodes the module defaults so a headless run can
       // state them without setup, so they must equal skills/bmod-tea/bmod.toml.
       const bmodToml = TOML.parse(fs.readFileSync(path.join(__dirname, '..', 'skills', 'bmod-tea', 'bmod.toml'), 'utf8'));
-      const bmodDefaults = Object.fromEntries(bmodToml.bmod.config_questions.map((question) => [question.key, question.default]));
+      const bmodDefaults = {
+        ...bmodToml.bmod.config_defaults,
+        ...Object.fromEntries((bmodToml.bmod.config_questions || []).map((question) => [question.key, question.default])),
+      };
       for (const [key, expected] of Object.entries({ ...MODULE_DEFAULTS, ...SNAPSHOT_DEFAULTS })) {
         assert(
           bmodDefaults[key] !== undefined && bmodDefaults[key] === String(expected),

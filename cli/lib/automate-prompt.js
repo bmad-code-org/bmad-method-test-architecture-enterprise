@@ -70,11 +70,11 @@ function resolveGenerationConfig(projectRoot, checkpointPath, operation, skillRo
 
 function defaultsAgree(moduleRoot) {
   const source = TOML.parse(fs.readFileSync(path.join(moduleRoot, 'bmod.toml'), 'utf8'));
-  return Object.fromEntries(
-    source.bmod.config_questions
-      .filter((question) => Object.hasOwn(HEALING_DEFAULTS, question.key))
-      .map((question) => [question.key, question.default]),
-  );
+  const configured = {
+    ...source.bmod.config_defaults,
+    ...Object.fromEntries((source.bmod.config_questions ?? []).map((question) => [question.key, question.default])),
+  };
+  return Object.fromEntries(Object.entries(configured).filter(([key]) => Object.hasOwn(HEALING_DEFAULTS, key)));
 }
 
 const UNIT_CHECK = path.resolve(__dirname, '..', 'unit-check.js');

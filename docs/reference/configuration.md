@@ -9,22 +9,22 @@ TEA configuration keys, defaults, and the skills they affect.
 
 ## Where Configuration Lives
 
-`bmad setup tea` asks TEA's setup questions and writes the answers to the `[modules.tea]` table of `_bmad/config.toml`.
-The `bmad` skill from BMad Method core runs setup; TEA's questions come from `skills/bmod-tea/bmod.toml`.
+`bmad setup tea` writes TEA's recommended defaults from `[bmod.config_defaults]` in `skills/bmod-tea/bmod.toml` directly to the `[modules.tea]` table of `_bmad/config.toml` without prompting.
+The `bmad` skill from BMad Method core runs setup; ask the BMad Agent at any time to view or customize TEA settings after installation.
 If a TEA skill finds no `[modules.tea]` table, it tells you to run `bmad setup tea` and stops.
 
 Skills read the config through `_bmad/scripts/resolve_config.py`, which merges three layers, later files winning:
 
 | File                            | Holds                                           |
 | ------------------------------- | ----------------------------------------------- |
-| `_bmad/config.toml`             | The setup answers                               |
+| `_bmad/config.toml`             | Default module settings                         |
 | `_bmad/custom/config.toml`      | Team overrides, committed with the project      |
 | `_bmad/custom/config.user.toml` | Personal overrides, kept out of version control |
 
-Setup answers are strings.
+Module settings are strings.
 A boolean key holds `"true"` or `"false"`, and skills read those as booleans.
 
-To change an answer, run `bmad setup tea` again: it shows each answer with its value and the file it lives in, and changes the ones you name.
+To change a setting, ask the BMad Agent (or run `bmad setup tea` again): it shows each key with its value and the file it lives in, and updates the ones you name.
 You can also edit the TOML directly.
 Skills read the config once at activation, so start a fresh chat after a change.
 
@@ -108,17 +108,15 @@ The report identifies the source used.
 
 ---
 
-## Setup Questions
+## Module Settings
 
-Each key below is asked by `bmad setup tea` and stored under `[modules.tea]`.
+Each key below is seeded by `bmad setup tea` from `[bmod.config_defaults]` into `[modules.tea]` in `_bmad/config.toml`.
 
 ### test_artifacts
 
 Base output folder for TEA-generated artifacts (test designs, reports, traceability).
 
 **Type:** `string` · **Default:** `{project-root}/_bmad-output/test-artifacts`
-
-**Setup question:** `Where should test artifacts be stored? (test plans, coverage reports, quality audits)`
 
 Skills replace `{project-root}` in the value with the project root, so it can live outside the core output folder.
 Each skill writes into its own folder under it, as described in [Output Layout](#output-layout).
@@ -134,8 +132,6 @@ test_artifacts = "{project-root}/docs/testing-artifacts"
 Enable Playwright Utils integration for production-ready fixtures and utilities.
 
 **Type:** `boolean` · **Default:** `true`
-
-**Setup question:** `Use Playwright Utils (@seontechnologies/playwright-utils) as the default implementation for Playwright tests?`
 
 When the flag is `true` and the package is a project dependency, `playwright-utils-mandate` defines the default implementation:
 
@@ -191,8 +187,6 @@ npm install -D @seontechnologies/playwright-utils
 Enable Pact.js Utils integration for consumer-driven contract testing utilities.
 
 **Type:** `boolean` · **Default:** `true`
-
-**Setup question:** `Use Pact.js Utils (@seontechnologies/pactjs-utils) when contract tests are written?`
 
 When the flag is `true` and the package is installed, `pactjs-utils-mandate` defines the default implementation for applicable Pact artifacts:
 
@@ -254,8 +248,6 @@ Pact MCP strategy for broker interaction during contract testing skills.
 
 **Type:** `string` · **Default:** `"mcp"` · **Options:** `"mcp"` | `"none"`
 
-**Setup question:** `Use the SmartBear MCP for PactFlow or a Pact Broker?`
-
 Controls whether TEA can query a PactFlow or Pact Broker workspace through the SmartBear MCP for provider states, the pacticipant network, the verification matrix and `can-i-deploy`.
 TEA calls only read-only broker tools.
 It never publishes contracts, records deployments or changes workspace settings unless you ask for that change and confirm it.
@@ -298,8 +290,6 @@ Browser automation strategy.
 Controls how TEA interacts with live browsers during test generation.
 
 **Type:** `string` · **Default:** `"auto"` · **Options:** `"auto"` | `"cli"` | `"mcp"` | `"none"`
-
-**Setup question:** `How should TEA drive live browsers while generating tests?`
 
 | Mode   | Behavior                                                                                 |
 | ------ | ---------------------------------------------------------------------------------------- |
@@ -351,8 +341,6 @@ Execution strategy for orchestration-capable TEA skills.
 
 **Type:** `string` · **Default:** `"auto"` · **Options:** `"auto"` | `"subagent"` | `"agent-team"` | `"sequential"`
 
-**Setup question:** `How should TEA run multi-step generation and evaluation?`
-
 Applies to `automate` (red and expand), `test-review`, `nfr-assess`, `framework` (framework and CI), `test-design`, and `trace`.
 `teach-me-testing` does not use this setting.
 
@@ -398,8 +386,6 @@ Whether TEA probes runtime capabilities before resolving the execution mode.
 
 **Type:** `boolean` · **Default:** `true`
 
-**Setup question:** `Check what the tool supports before choosing an execution mode, and fall back when it is missing?`
-
 When enabled, TEA checks whether `agent-team` or `subagent` execution is supported and falls back safely.
 When disabled, TEA honors the configured mode strictly and fails if it is unsupported.
 
@@ -415,8 +401,6 @@ Detected or configured project stack type.
 Controls CI pipeline generation and framework selection.
 
 **Type:** `string` · **Default:** `"auto"` · **Options:** `"auto"` | `"frontend"` | `"backend"` | `"fullstack"` | `"mobile"`
-
-**Setup question:** `What type of project is this?`
 
 | Stack type  | Behavior                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -451,8 +435,6 @@ Detected or configured test framework preference.
 
 **Options:** `"auto"` | `"playwright"` | `"cypress"` | `"jest"` | `"vitest"` | `"pytest"` | `"junit"` | `"go-test"` | `"dotnet-test"` | `"rspec"` | `"maestro"` | `"other"`
 
-**Setup question:** `Which test framework does the project use?`
-
 Controls which framework patterns TEA uses for code generation.
 With `"auto"`, TEA detects from project configuration files and manifests.
 
@@ -469,8 +451,6 @@ test_framework = "playwright"
 Execute generated tests during Create.
 
 **Type:** `boolean` · **Default:** `true`
-
-**Setup question:** `Run generated tests during Create? true (recommended) or false to report generation without execution.`
 
 **Affects skills:** `automate` in red and expand modes.
 
@@ -489,8 +469,6 @@ Repair confirmed defects in generated tests after execution while preserving acc
 
 **Type:** `boolean` · **Default:** `true`
 
-**Setup question:** `Repair confirmed defects in generated tests after running them? true (recommended) or false to report failures without repairs. Acceptance criteria and real product defects are preserved.`
-
 **Affects skills:** `automate` Create in red and expand modes.
 
 Requires `auto_validate` to be enabled. Set `"false"` to execute tests and report failures without repairs.
@@ -507,8 +485,6 @@ Maximum repair and rerun rounds after the initial execution, from 0 to 3.
 
 **Type:** `integer` · **Default:** `3`
 
-**Setup question:** `How many repair rounds may generated tests use? 0 to 3, with 3 recommended.`
-
 **Affects skills:** `automate` Create and Resume in red and expand modes.
 
 Set `"0"` to execute tests once and report failures without repairs. Resume retains rounds already used.
@@ -524,8 +500,6 @@ max_healing_iterations = "3"
 Use available browser evidence tools to diagnose generated browser test failures when the browser automation setting permits MCP.
 
 **Type:** `boolean` · **Default:** `true`
-
-**Setup question:** `Use available browser evidence tools to diagnose generated browser test failures? true (recommended) or false to use source, runner reports and traces.`
 
 **Affects skills:** `automate` Create in red and expand modes.
 
@@ -637,7 +611,7 @@ The other keys below are optional; set them under `[core]` yourself, in `_bmad/c
 
 Base output folder for core BMad artifacts.
 TEA writes its own artifacts under `test_artifacts`, which defaults to `{project-root}/_bmad-output/test-artifacts`.
-The default does not follow a different `output_folder`; when you changed it, answer the `test_artifacts` setup question to match.
+The default does not follow a different `output_folder`; when you changed it, update `test_artifacts` to match.
 
 ```toml
 [core]

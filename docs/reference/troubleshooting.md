@@ -64,7 +64,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' --max-time 15 https://github.com   # p
 **Symptom**: A TEA skill stops and asks you to run `bmad setup tea`.
 
 **Cause**: `_bmad/config.toml` is missing or has no `[modules.tea]` table.
-The setup questions come from `bmad setup tea`.
+`bmad setup tea` writes TEA's default settings there.
 
 **Fix**: Run `bmad setup tea` in the assistant chat.
 It needs [uv](https://docs.astral.sh/uv/) and the `bmad` skill from BMad Method core; if the skill is missing, add it with `npx skills add bmad-code-org/BMAD-METHOD --skill bmad bmod-core-tools`.
@@ -194,14 +194,14 @@ grep -r knowledgeIndex .claude/skills/bmad-tea-test-design/steps-c/
 
 ## Configuration Issues
 
-### Setup Questions Were Never Asked
+### Changing TEA's Default Settings
 
-**Symptom**: TEA runs with defaults you did not choose, or you want to change an answer.
+**Symptom**: TEA runs with recommended defaults, and you want to inspect or change a setting.
 
-**Cause**: The setup questions come from `bmad setup tea`.
+**Cause**: `bmad setup tea` seeds `[bmod.config_defaults]` into `[modules.tea]` silently without asking setup questions during install.
 
-**Fix**: Run `bmad setup tea` in the assistant chat.
-On an existing setup it shows each answer with its value and file, and changes the ones you name.
+**Fix**: Ask the BMad Agent to show or change your TEA settings (for example via `bmad setup tea`), or edit `_bmad/config.toml` (or team/personal override files) directly.
+See [Configuration](/reference/configuration) for all module keys and override layers.
 
 ### Config Values Ignored
 

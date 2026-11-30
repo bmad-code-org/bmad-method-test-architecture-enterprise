@@ -12,7 +12,7 @@ detect = """
 - `_bmad/tea/config.yaml` exists (the classic installer's TEA config).
 - `_bmad/tea/module-help.csv` exists.
 - `[modules.tea]` in `_bmad/config.toml`, `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` holds `ci_platform`, `tea_evaluations_folder`, `risk_threshold`, `test_design_output`, `test_review_output` or `trace_output`. The classic installer in bmad-method 6.12 already writes this table, so a project can have a `[modules.tea]` and still be on v6.
-A project with none of those signals, whose merged `[modules.tea]` holds only supported keys `bmad setup tea` asks, is on v7; say so and stop. Existing v7 configs may omit the four healing options; test generation applies the shipped defaults without requiring migration.
+A project with none of those signals, whose merged `[modules.tea]` holds only supported keys `bmad setup tea` declares, is on v7; say so and stop. Existing v7 configs may omit the four healing options; test generation applies the shipped defaults without requiring migration.
 """
 
 # The state every rule below moves toward.

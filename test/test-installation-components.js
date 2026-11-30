@@ -177,7 +177,7 @@ async function runTests() {
   try {
     const bmodToml = TOML.parse(await fs.readFile(path.join(projectRoot, 'skills/bmod-tea/bmod.toml'), 'utf8'));
     const bmod = bmodToml.bmod || {};
-    const questions = Object.fromEntries((bmod.config_questions || []).map((question) => [question.key, question]));
+    const defaults = bmod.config_defaults || {};
 
     assert(bmod.code === 'tea', 'bmod.toml has correct code: tea');
     assert(typeof bmod.version === 'string' && bmod.version.length > 0, 'bmod.toml has a version');
@@ -271,21 +271,18 @@ async function runTests() {
         agentGuard.includes(migrationCommand),
       'bmad-tea blocks removed menu skill IDs before dispatch',
     );
+    assert((bmod.config_questions || []).length === 0, 'bmod.toml keeps config_questions empty so TEA installs silently with defaults');
     assert(
-      (bmod.config_questions || []).every((question) => typeof question.default === 'string'),
-      'bmod.toml config_questions defaults are all strings',
+      Object.values(defaults).every((value) => typeof value === 'string'),
+      'bmod.toml config_defaults values are all strings',
     );
-    assert(questions.tea_use_playwright_utils?.default === 'true', 'bmod.toml defaults Playwright Utils to "true"');
-    assert(questions.tea_use_pactjs_utils?.default === 'true', 'bmod.toml defaults Pact.js Utils to "true"');
-    assert(questions.tea_pact_mcp?.default === 'mcp', 'bmod.toml defaults Pact MCP to mcp');
-    assert(!('tea_evaluations_folder' in questions), 'bmod.toml does not ask for tea_evaluations_folder (it is evaluate customization)');
+    assert(defaults.tea_use_playwright_utils === 'true', 'bmod.toml defaults Playwright Utils to "true"');
+    assert(defaults.tea_use_pactjs_utils === 'true', 'bmod.toml defaults Pact.js Utils to "true"');
+    assert(defaults.tea_pact_mcp === 'mcp', 'bmod.toml defaults Pact MCP to mcp');
+    assert(!('tea_evaluations_folder' in defaults), 'bmod.toml omits tea_evaluations_folder (it is evaluate customization)');
     assert(
-      questions.tea_use_pactjs_utils?.prompt.includes('no consumer-provider boundary'),
-      'bmod.toml Pact.js Utils prompt says it never adds contract tests without a consumer-provider boundary',
-    );
-    assert(
-      questions.tea_pact_mcp?.prompt.includes('skipped automatically when no broker is reachable'),
-      'bmod.toml Pact MCP prompt states the no-broker degradation',
+      bmod.post_install_message.includes('recommended defaults') && bmod.post_install_message.includes('view or change your TEA settings'),
+      'bmod.toml post_install_message notes recommended defaults and post-install customization',
     );
   } catch (error) {
     assert(false, 'bmod.toml loads and validates', error.message);
@@ -304,7 +301,7 @@ async function runTests() {
   try {
     const bmod = TOML.parse(await fs.readFile(path.join(projectRoot, 'skills/bmod-tea/bmod.toml'), 'utf8')).bmod;
     const migration = TOML.parse(await fs.readFile(path.join(projectRoot, 'skills/bmod-tea/migration-1.toml'), 'utf8')).migration || {};
-    const questionKeys = new Set((bmod.config_questions || []).map((question) => question.key));
+    const defaultKeys = new Set(Object.keys(bmod.config_defaults || {}));
 
     // `bmad migrate` lists only a migration that carries every one of these fields.
     const missingFields = ['module', 'from', 'to', 'title', 'summary', 'detect', 'guide', 'checklist'].filter(
@@ -317,13 +314,13 @@ async function runTests() {
       'migration-1.toml migrates module tea from 6 to 7',
     );
 
-    // The keys it keeps are exactly the keys setup asks; the keys it moves or drops are not asked.
+    // The keys it keeps are exactly the keys bmod.toml declares; the keys it moves or drops are absent.
     const kept = [...(migration.target.match(/`([a-z_]+)`/g) || [])].map((token) => token.slice(1, -1));
-    const keptQuestions = new Set(kept.filter((key) => questionKeys.has(key)));
+    const keptDefaults = new Set(kept.filter((key) => defaultKeys.has(key)));
     assert(
-      questionKeys.size === 13 && [...questionKeys].every((key) => keptQuestions.has(key)),
-      'migration-1.toml keeps every key bmod.toml asks',
-      [...questionKeys].filter((key) => !keptQuestions.has(key)).join(', '),
+      defaultKeys.size === 13 && [...defaultKeys].every((key) => keptDefaults.has(key)),
+      'migration-1.toml keeps every key bmod.toml declares',
+      [...defaultKeys].filter((key) => !keptDefaults.has(key)).join(', '),
     );
     for (const gone of [
       'ci_platform',
@@ -333,7 +330,7 @@ async function runTests() {
       'test_review_output',
       'trace_output',
     ]) {
-      assert(!questionKeys.has(gone), `bmod.toml does not ask the v6 key ${gone}, which migration-1.toml moves or drops`);
+      assert(!defaultKeys.has(gone), `bmod.toml omits the v6 key ${gone}, which migration-1.toml moves or drops`);
       assert(migration.detect.includes(gone), `migration-1.toml detects ${gone}`);
     }
 

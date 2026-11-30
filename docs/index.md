@@ -26,8 +26,8 @@ If those skills are missing, install them:
 npx skills add bmad-code-org/BMAD-METHOD --skill bmad bmod-core-tools
 ```
 
-Then type `bmad setup tea` in your assistant chat to answer TEA's setup questions.
-See [Configuration](/reference/configuration) for the settings and output folders.
+Then type `bmad setup tea` in your assistant chat to seed TEA's default settings in `_bmad/config.toml`.
+See [Configuration](/reference/configuration) to customize any setting or output folder.
 
 Run `/bmad-tea-test-design` in Claude Code, Cursor, or Windsurf, or `$bmad-tea-test-design` in Codex.
 For the agent menu, load `/bmad-tea` or `$bmad-tea` and type `TD`.
