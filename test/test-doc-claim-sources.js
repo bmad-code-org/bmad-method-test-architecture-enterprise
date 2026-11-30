@@ -169,10 +169,13 @@ check('SKIP_SCHEMA requires every SKIP_KEYS.always key and rejects an undeclared
   assert.strictEqual(source.SKIP_SCHEMA.safeParse({ ...base, notARealKey: 1 }).success, false);
 });
 
-check('SETUP_KEYS matches an independent parse of bmod.toml’s [[bmod.config_questions]]', () => {
+check('SETUP_KEYS matches an independent parse of bmod.toml’s [bmod.config_defaults] and [[bmod.config_questions]]', () => {
   const parsed = require('smol-toml').parse(fs.readFileSync(path.join(__dirname, '..', 'skills', 'bmod-tea', 'bmod.toml'), 'utf8'));
-  const expected = parsed.bmod.config_questions.map((question) => question.key);
-  assert.ok(expected.length > 0, 'fixture setup: expected at least one config question in bmod.toml');
+  const expected = [
+    ...Object.keys(parsed.bmod.config_defaults ?? {}),
+    ...(parsed.bmod.config_questions ?? []).map((question) => question.key),
+  ];
+  assert.ok(expected.length > 0, 'fixture setup: expected at least one config key in bmod.toml');
   assert.deepStrictEqual(source.SETUP_KEYS, expected);
 });
 

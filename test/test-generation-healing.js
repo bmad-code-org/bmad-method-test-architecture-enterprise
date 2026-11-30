@@ -94,15 +94,16 @@ function leaves(report) {
 
 function guardInstructions() {
   const resource = read(path.join(SKILL, 'resources', 'run-and-heal.md'));
-  const questions = parseToml(read(path.join(ROOT, 'skills', 'bmod-tea', 'bmod.toml'))).bmod.config_questions;
+  const bmod = parseToml(read(path.join(ROOT, 'skills', 'bmod-tea', 'bmod.toml'))).bmod;
+  const defaults = bmod.config_defaults || {};
+  check((bmod.config_questions || []).length === 0, 'bmod.toml uses silent config_defaults without config_questions');
   for (const [key, expected] of Object.entries({
     auto_validate: 'true',
     auto_heal_failures: 'true',
     max_healing_iterations: '3',
     use_mcp_healing: 'true',
   })) {
-    const entries = questions.filter((question) => question.key === key);
-    check(entries.length === 1 && entries[0].default === expected, `${key} is declared once with default ${expected}`);
+    check(defaults[key] === expected, `${key} is declared in config_defaults with default ${expected}`);
     check(resource.includes(`\`${key}\``) && resource.includes('modules.tea'), `${key} is resolved by the shared run-and-heal resource`);
   }
   for (const phrase of [

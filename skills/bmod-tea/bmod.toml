@@ -15,76 +15,26 @@ skills = [
   "bmad-tea-test-review",
   "bmad-tea-trace",
 ]
-required_skills = [{ skill = "bmad", version = "6.13.0-next", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+required_skills = [{ skill = "bmad", version = "7.0.2", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 pre_install_message = ""
 post_install_message = '''
-TEA is ready. Talk to Murat (bmad-tea) or start with Test Design (bmad-tea-test-design).
+TEA is ready with its recommended defaults (stored under `[modules.tea]` in `_bmad/config.toml`). Talk to Murat (`bmad-tea`) or start with Test Design (`bmad-tea-test-design`), and ask the BMad Agent anytime to view or change your TEA settings.
 
-Playwright Utils, Pact.js Utils, the Playwright CLI or MCP servers, and the SmartBear MCP each need their own install. Test Framework (bmad-tea-framework) installs the utils packages and owns framework and CI setup. Test Automation (bmad-tea-automate) owns red and expand test generation with run-and-heal enabled by default. Move older CI and ATDD customization files into [workflow.ci] and [workflow.red] with `bmad migrate tea`, or run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root .`. If `bmad setup` cleanup lists bmad-tea-ci or bmad-tea-atdd customizations as unused, run the migration first and keep the cleanup backup until it has run. Ask bmad how to set up the rest.
+Playwright Utils, Pact.js Utils, the Playwright CLI or MCP servers, and the SmartBear MCP each need their own install. Test Framework (`bmad-tea-framework`) installs the utils packages and owns framework and CI setup. Test Automation (`bmad-tea-automate`) owns red and expand test generation with run-and-heal enabled by default. Move older CI and ATDD customization files into `[workflow.ci]` and `[workflow.red]` with `bmad migrate tea`, or run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root .`. If `bmad setup` cleanup lists `bmad-tea-ci` or `bmad-tea-atdd` customizations as unused, run the migration first and keep the cleanup backup until it has run.
 '''
 
-# Asked by `bmad setup` in this order. Members read each answer as modules.tea.<key>.
-[[bmod.config_questions]]
-key = "test_artifacts"
-prompt = "Where should test artifacts be stored? (test plans, coverage reports, quality audits)"
-default = "{project-root}/_bmad-output/test-artifacts"
-
-[[bmod.config_questions]]
-key = "tea_use_playwright_utils"
-prompt = "Use Playwright Utils (@seontechnologies/playwright-utils) as the default implementation for Playwright tests? true (recommended) or false to generate from scratch."
-default = "true"
-
-[[bmod.config_questions]]
-key = "tea_use_pactjs_utils"
-prompt = "Use Pact.js Utils (@seontechnologies/pactjs-utils) when contract tests are written? true (recommended) or false to generate raw Pact. This never adds contract tests to a project that has no consumer-provider boundary."
-default = "true"
-
-[[bmod.config_questions]]
-key = "tea_pact_mcp"
-prompt = "Use the SmartBear MCP for PactFlow or a Pact Broker? mcp (recommended; skipped automatically when no broker is reachable) or none."
-default = "mcp"
-
-[[bmod.config_questions]]
-key = "tea_browser_automation"
-prompt = "How should TEA drive live browsers while generating tests? auto (recommended), cli (Playwright CLI), mcp (Playwright MCP servers) or none."
-default = "auto"
-
-[[bmod.config_questions]]
-key = "tea_execution_mode"
-prompt = "How should TEA run multi-step generation and evaluation? auto (recommended; picks the best mode the tool supports), subagent, agent-team or sequential."
-default = "auto"
-
-[[bmod.config_questions]]
-key = "tea_capability_probe"
-prompt = "Check what the tool supports before choosing an execution mode, and fall back when it is missing? true (recommended) or false to use the configured mode strictly."
-default = "true"
-
-[[bmod.config_questions]]
-key = "test_stack_type"
-prompt = "What type of project is this? auto (recommended; detected from project files), frontend, backend, fullstack or mobile."
-default = "auto"
-
-[[bmod.config_questions]]
-key = "test_framework"
-prompt = "Which test framework does the project use? auto (recommended; detected from project files), playwright, cypress, jest, vitest, pytest, junit, go-test, dotnet-test, rspec, maestro or other."
-default = "auto"
-
-[[bmod.config_questions]]
-key = "auto_validate"
-prompt = "Run generated tests during Create? true (recommended) or false to report generation without execution."
-default = "true"
-
-[[bmod.config_questions]]
-key = "auto_heal_failures"
-prompt = "Repair confirmed defects in generated tests after running them? true (recommended) or false to report failures without repairs. Acceptance criteria and real product defects are preserved."
-default = "true"
-
-[[bmod.config_questions]]
-key = "max_healing_iterations"
-prompt = "How many repair rounds may generated tests use? 0 to 3, with 3 recommended."
-default = "3"
-
-[[bmod.config_questions]]
-key = "use_mcp_healing"
-prompt = "Use available browser evidence tools to diagnose generated browser test failures? true (recommended) or false to use source, runner reports and traces."
-default = "true"
+# Seeded silently by `bmad setup` into _bmad/config.toml. Members read each value as modules.tea.<key>.
+[bmod.config_defaults]
+test_artifacts = "{project-root}/_bmad-output/test-artifacts"
+tea_use_playwright_utils = "true"
+tea_use_pactjs_utils = "true"
+tea_pact_mcp = "mcp"
+tea_browser_automation = "auto"
+tea_execution_mode = "auto"
+tea_capability_probe = "true"
+test_stack_type = "auto"
+test_framework = "auto"
+auto_validate = "true"
+auto_heal_failures = "true"
+max_healing_iterations = "3"
+use_mcp_healing = "true"

@@ -24,7 +24,7 @@ npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
 
 ### Compatibility
 
-TEA 4.x requires BMad v7 core, starting with the preview that reports `6.13.0-next` in `bmad status`.
+TEA 4.x requires BMad v7 core (`bmad` `7.0.2` or later, matching `required_skills` in `skills/bmod-tea/bmod.toml`).
 Module setup, ticket-based red mode, and the build handoff use the v7 skills CLI layout. If `bmad status` reports `6.12.x`, migrate to v7 before using these workflows.
 
 Setup needs [uv](https://docs.astral.sh/uv/) and the `bmad` and `bmod-core-tools` skills. Install core from BMad Method's GitHub main:
@@ -39,9 +39,9 @@ Then type this in your assistant chat:
 bmad setup tea
 ```
 
-Setup asks about your test stack, integrations, and output folder, then writes the answers to `_bmad/config.toml`.
-Run it again to change those answers.
-The [configuration reference](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/reference/configuration/) covers team and personal overrides.
+Setup writes TEA's recommended defaults for test stack detection, integrations, and output folder directly to `[modules.tea]` in `_bmad/config.toml` without prompting.
+Ask the BMad Agent (or edit `_bmad/config.toml`) whenever you want to view or change those settings.
+The [configuration reference](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/reference/configuration/) covers every setting along with team and personal overrides.
 
 The GitHub install follows `main`.
 To install a tagged release, replace `<version>` with the release number:

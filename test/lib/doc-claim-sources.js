@@ -251,19 +251,28 @@ exports.RISK_THRESHOLD_UNREAD = keyIsUnread('risk_threshold');
 
 /**
  * README.md's "Eleven are wired" sentence and configuration.md's "Declared but
- * Not Yet Wired" sentence: the keys `skills/bmod-tea/bmod.toml` asks at setup
- * against a grep of the workflow skills and the knowledge base. A setup key no workflow
+ * Not Yet Wired" sentence: the keys `skills/bmod-tea/bmod.toml` declares against
+ * a grep of the workflow skills and the knowledge base. A setup key no workflow
  * reads is a FUTURE key.
  */
 const bmodToml = TOML.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'skills', 'bmod-tea', 'bmod.toml'), 'utf8'));
-const configQuestions = bmodToml.bmod?.config_questions;
-if (!Array.isArray(configQuestions) || configQuestions.length === 0) refuse('skills/bmod-tea/bmod.toml has no [[bmod.config_questions]]');
-const SETUP_KEYS = configQuestions.map((question, index) => {
-  if (typeof question.key !== 'string' || question.key.length === 0) {
-    refuse(`skills/bmod-tea/bmod.toml's config question ${index + 1} has no key`);
-  }
-  return question.key;
-});
+const configDefaults = bmodToml.bmod?.config_defaults ?? {};
+const configQuestions = bmodToml.bmod?.config_questions ?? [];
+const SETUP_KEYS = [
+  ...Object.entries(configDefaults).map(([key, value]) => {
+    if (typeof value !== 'string') {
+      refuse(`skills/bmod-tea/bmod.toml config_defaults.${key} must be a string`);
+    }
+    return key;
+  }),
+  ...configQuestions.map((question, index) => {
+    if (typeof question.key !== 'string' || question.key.length === 0) {
+      refuse(`skills/bmod-tea/bmod.toml's config question ${index + 1} has no key`);
+    }
+    return question.key;
+  }),
+];
+if (SETUP_KEYS.length === 0) refuse('skills/bmod-tea/bmod.toml declares no module config keys');
 exports.SETUP_KEYS = SETUP_KEYS;
 
 const FUTURE_KEYS = SETUP_KEYS.filter((key) => keyIsUnread(key));

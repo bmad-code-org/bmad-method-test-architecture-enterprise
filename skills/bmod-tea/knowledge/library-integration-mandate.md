@@ -63,7 +63,7 @@ No other config flag carries a mandate. `tea_browser_automation`, `tea_execution
 
 When TEA takes on another integration library, these are the places it has to land. A library wired into fewer than all of them produces the decorative-flag failure again.
 
-1. **Config flag** as a `[[bmod.config_questions]]` entry in `skills/bmod-tea/bmod.toml` with its default, and its install command and prerequisites in `skills/bmod-tea/help/integrations.md`.
+1. **Config flag** as a `[bmod.config_defaults]` entry in `skills/bmod-tea/bmod.toml` with its default, and its install command and prerequisites in `skills/bmod-tea/help/integrations.md`.
 2. **CLI defaults** in `cli/lib/resolve-tea-config.js` (`MODULE_DEFAULTS`), which the test suite asserts stays equal to `bmod.toml`.
 3. **Knowledge fragments**: the per-utility reference fragments, plus a `<library>-mandate.md` following the shape of the two that exist. Put them in `skills/bmod-tea/knowledge/` and index every one of them in its `tea-index.csv`.
 4. **A row in the registry table above.**
