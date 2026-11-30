@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-11-30
+
 ### Changed
 
 - Moved TEA's 13 module setup settings from interactive `[[bmod.config_questions]]` prompts to `[bmod.config_defaults]` in `skills/bmod-tea/bmod.toml` so `bmad setup tea` seeds recommended defaults without interrupting installation, with a post-install hint to view or customize `[modules.tea]` via the BMad Agent (requires `bmad >= 7.0.2`).
