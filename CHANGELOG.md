@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.8.1] - 2026-12-01
+
 ### Fixed
 
 - `npm audit` on an install of the package reports no advisories. TEA now declares `glob` `^14.0.6` (GHSA-3g3m-2fjr-6pw4, #535) and `minimatch` `^11.0.9` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, #536), and raises the floors of `markdown-it` to `^14.3.3`, `smol-toml` to `^1.9.1` and `js-yaml` to `^4.3.2` past their quadratic-time advisories. The lockfile also moves the transitive `cross-spawn` and `fast-uri` to patched releases. TEA never passes an `AbortSignal` to glob, so the glob advisory was not reachable through the CLI; the minimatch and parser advisories needed a hostile pattern or document inside the user's own project.
