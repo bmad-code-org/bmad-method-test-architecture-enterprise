@@ -279,6 +279,16 @@ function checkProbeSelection() {
   const alone = test.cli(shared.folder, 'preflight', ['--probe', 'P-003'], shared.env);
   assert.equal(alone.status, 0, alone.output);
 
+  // A selection read that fails and then clears never launches the partition's other probes: the preflight only checks.
+  const flaky = path.join(__dirname, 'fixtures', 'evaluate', 'flaky-probe-read.cjs');
+  const beforeFlaky = launches(project);
+  const runsBefore = runDirectories(project.folder).length;
+  const unread = test.cli(project.folder, 'preflight', ['--probe', 'P-003'], { ...project.env, NODE_OPTIONS: `--require ${flaky}` });
+  assert.equal(unread.status, 12, unread.output);
+  assert.match(unread.stdout, /the probes --probe selects could not be read, so nothing was launched/);
+  assert.equal(launches(project), beforeFlaky, 'a preflight whose selection could not be read launched the target');
+  assert.equal(runDirectories(project.folder).length, runsBefore, 'a preflight whose selection could not be read wrote a run directory');
+
   const heldOut = test.project('probe-outside-partition', ({ folder }) => {
     const manifest = path.join(folder, 'evaluation.json');
     write(manifest, { ...read(manifest), heldOutProbes: ['P-002'] });

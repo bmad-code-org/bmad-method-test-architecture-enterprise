@@ -484,7 +484,8 @@ function runPreflightCommand(folder, { partition, requirePartition = false, prob
     });
   } catch {
     // The pipeline's check reports malformed source files with authoring findings; it keeps the partition, so a development
-    // run still does not open the held-out plan.
+    // run still does not open the held-out plan. A `--probe` preflight never launches without its selection: it only checks.
+    if (probes !== undefined) return selectionUnread(folder, { partition, env: options.env });
     return runPipeline(folder, { ...options, command: 'preflight', partition });
   }
   if (selection.refusal !== undefined) {
@@ -497,8 +498,7 @@ function runPreflightCommand(folder, { partition, requirePartition = false, prob
   try {
     named = namedProbes(folder, { probes, partition, selectedProbeIds: selection.selectedProbeIds });
   } catch {
-    // A probe file that does not parse is an authoring finding the pipeline's check reports (exit 10).
-    return runPipeline(folder, { ...options, command: 'preflight', partition, selectedProbeIds: selection.selectedProbeIds });
+    return selectionUnread(folder, { partition, env: options.env });
   }
   if (named.refusal !== undefined) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...named.refusal }));
   return runPipeline(folder, {
@@ -507,6 +507,23 @@ function runPreflightCommand(folder, { partition, requirePartition = false, prob
     partition,
     selectedProbeIds: named.selectedProbeIds,
     probeSelection: [...named.selectedProbeIds].sort(),
+  });
+}
+
+/**
+ * The outcome of a `--probe` preflight whose selection could not be read: `check` alone, so nothing launches without the named
+ * probes resolved. Its authoring findings exit 10; a folder that now checks clean (the read failed and then cleared) exits 12,
+ * since the selection was never resolved, and running again resolves it.
+ */
+async function selectionUnread(folder, { partition, env = process.env }) {
+  const findings = await checkEvaluation(folder, { env, partition });
+  if (findings.length > 0) {
+    return new PreflightOutcome({ stage: 'check', exitCode: 10, message: `${findings.length} authoring defect(s)`, findings });
+  }
+  return new PreflightOutcome({
+    stage: 'check',
+    exitCode: 12,
+    message: 'the probes --probe selects could not be read, so nothing was launched; the folder now checks clean, so run again',
   });
 }
 

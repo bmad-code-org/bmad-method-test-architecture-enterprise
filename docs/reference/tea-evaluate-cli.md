@@ -517,7 +517,7 @@ Exit codes:
 - `64`: an `eval-quality` stage's own exit 64, passed through.
 - `10`: an authoring defect: a `check` finding, a leg the registry does not authorize, or a mutation whose `find` text does not occur exactly once.
 - `11`: an evaluation weakness: a seeded probe whose clean arm does not pass or whose mutated arm does not fail, a historical probe that does not fail before its fix or pass after it, or a gameability probe whose degenerate response the naive oracle rejects or the disciplined oracle accepts.
-- `12`: infrastructure: a workspace that cannot be made, a target that cannot launch, a restore that fails, a change to your project during the run, or an engine stage that cannot run.
+- `12`: infrastructure: a workspace that cannot be made, a target that cannot launch, a restore that fails, a change to your project during the run, an engine stage that cannot run, or `--probe` probes that could not be read while the folder checks clean (nothing launches; run again).
 - `64`: `--evaluation` is missing, `--partition` names an unknown partition, `--partition` is missing over a `partitionPlan`, `--probe` names no committed probe, a probe outside the partition or one that is no seeded probe, or `--max-calls` is below the preflight's maximum target invocations.
 
 Output of a passing preflight over the one-skill evaluation in [The evaluation.json fields](/docs/reference/tea-evaluate-manifest.md#the-evaluationjson-fields) (the invocation ID differs on every run):
