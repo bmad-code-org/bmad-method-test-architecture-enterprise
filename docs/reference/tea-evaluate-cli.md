@@ -333,7 +333,7 @@ A refused plan is a `preflight-plan` finding on the probe file the refusal names
 The plan runs on a folder with no other finding, because it reads the contract, the probes and their mutations as the other rules accepted them.
 
 ```text
-probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refuses the seeded probes: malformed-operator-expression in Probe[probeId=P-003].defects[defectId=D-003].manifestationWitness.legId: leg id "manifest-lenient" is already claimed by another planned leg; two legs sharing a probeId cannot be told apart (AD-10, NFR9); preflight and run would stop here only after qualifying every seeded probe against the target
+probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refuses the evaluation: malformed-operator-expression in Probe[probeId=P-003].defects[defectId=D-003].manifestationWitness.legId: leg id "manifest-lenient" is already claimed by another planned leg; two legs sharing a probeId cannot be told apart (AD-10, NFR9); preflight and run would stop here only after qualifying every seeded probe against the target
 ```
 
 Give every seeded probe's manifestation witness its own `legId`.
@@ -438,17 +438,17 @@ Exit codes:
 - `12`: `eval-quality` is not installed.
 - `64`: `--evaluation` is missing or `--partition` names an unknown partition.
 
-One target invocation is one interaction-plan step of one arm, or one preflight leg. The figures follow the runtime's own steps:
+One target invocation is one interaction-plan step of one arm, one preflight leg, one release report request or one tool call a sealed-brief agent sends through the bridge. The figures follow the runtime's own steps:
 
-- `preflight`: each `controlled-mutation` probe runs its clean arm, its mutated arm and one restored re-pass, and up to `1 + reExecutionCap` re-passes when a re-pass does not hold; each `historical` probe runs its fail-before and pass-after arms; a gameability probe launches nothing; then one invocation per planned leg ([Offline preflight planning](#offline-preflight-planning) counts them).
-- `run`: the whole preflight, one clean arm that qualifies every clean control, and `trials` trials of each arm that launches the target: the clean arm, one arm per mutation and one per pre-fix revision or release. A gameability arm and a `records` evaluator's imported trials launch nothing.
+- `preflight`: each `controlled-mutation` probe runs its clean arm, its mutated arm and one restored re-pass, and up to `1 + reExecutionCap` re-passes when a re-pass does not hold; each `historical` probe runs its fail-before and pass-after arms, and one on deployments first asks both deployments for their release, once per report it declares; a gameability probe launches nothing; then one invocation per planned leg ([Offline preflight planning](#offline-preflight-planning) counts them), and each pre-fix release is asked again once per distinct report its probes declare.
+- `run`: the whole preflight, one clean arm that qualifies every clean control, a sealed-brief agent's `evaluatorQualification.attempts` trials on the clean arm and each mutated arm, `trials` trials of each arm that launches the target (the clean arm, one arm per mutation and one per pre-fix revision or release), and each pre-fix release asked once more after its trials. A gameability arm and a `records` evaluator's imported trials launch nothing. A sealed-brief agent's bridge sends up to `budgets.maxToolCalls` further requests in each of its trials and attempts.
 
-The minimum is a run that passes with each restored re-pass holding at its first attempt, and the maximum spends every re-pass.
+The minimum is a run that passes with each restored re-pass holding at its first attempt and no bridge tool call, and the maximum spends every re-pass and every tool call.
 A step the runtime does not issue (an `after` step that never ran, a captured value that is absent) and a historical probe the runtime refuses lower both figures.
 A run that stops part way has spent part of them, and a rerun starts again from the first probe.
-Calls an evaluator makes (a rubric judge, a sealed-brief agent and its qualification attempts, a command evaluator) are not target invocations: `notes` names them, uncounted.
+Calls an evaluator makes to its own model (a rubric judge, a sealed-brief agent, a command evaluator) are not target invocations: `notes` names them, uncounted.
 
-Output over the verdict evaluation of one controlled-mutation probe and one clean control, one plan step, three trials and `reExecutionCap` 2 (abridged):
+Output over the verdict evaluation of one controlled-mutation probe and one clean control, one plan step, three trials and `reExecutionCap` 2:
 
 ```json
 {
@@ -460,8 +460,21 @@ Output over the verdict evaluation of one controlled-mutation probe and one clea
       "trials": 3,
       "reExecutionCap": 2,
       "probes": { "controlledMutation": 1, "historical": 0, "cleanControls": 1, "gameability": 0 },
-      "preflight": { "minimum": 8, "maximum": 10, "qualification": { "minimum": 3, "maximum": 5 }, "legs": 5 },
-      "run": { "minimum": 15, "maximum": 17, "cleanControlQualification": 1, "trials": { "arms": 2, "invocations": 6 } },
+      "preflight": {
+        "minimum": 8,
+        "maximum": 10,
+        "qualification": { "minimum": 3, "maximum": 5 },
+        "legs": 5,
+        "releaseReports": 0
+      },
+      "run": {
+        "minimum": 15,
+        "maximum": 17,
+        "cleanControlQualification": 1,
+        "evaluatorQualification": { "attempts": 0, "minimum": 0, "maximum": 0 },
+        "trials": { "arms": 2, "minimum": 6, "maximum": 6 },
+        "releaseReportsAfterTrials": 0
+      },
       "notes": []
     }
   ]

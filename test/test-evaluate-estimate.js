@@ -6,10 +6,14 @@
  * - Offline preflight planning: two seeded probes claiming one manifestation leg ID make `check`, `estimate`, `preflight` and
  *   `run` exit 10 with a `preflight-plan` finding naming the second probe's file and the leg, and nothing launches. Each probe
  *   with its own leg checks clean. Probes in different partitions that share a leg are refused over the both view alone, so
- *   `check --partition`-scoped callers (`estimate --partition development`) pass and an unscoped `check` exits 10.
+ *   `check --partition`-scoped callers (`estimate --partition development`) pass and an unscoped `check` exits 10. A
+ *   manifestation leg whose request the port boundary refuses (an environment key that is no variable name), planned after the
+ *   ordinary legs, is refused too, and so is a partition of clean controls alone whose contract plans two legs under one ID.
  * - The estimate: `estimate` prints the minimum and maximum target invocations of preflight and run; a real `preflight` and a
  *   real `run` that pass with every re-pass holding first launch the target exactly the minimum each, and the maximum adds
- *   `reExecutionCap` re-passes per controlled-mutation probe. A historical probe counts its two arms.
+ *   `reExecutionCap` re-passes per controlled-mutation probe. A historical probe counts its two arms; a deployment-backed one
+ *   also counts its release report requests (before its arms, after the legs and after the trials, deduplicated per release);
+ *   a sealed-brief agent evaluator counts its qualification attempts and, in the maximum, its bridge tool calls.
  * - `--max-calls` below the maximum refuses `preflight` and `run` with exit 64 before anything launches or any run directory is
  *   written; at the maximum they proceed; a value that is no whole number exits 64.
  * - `preflight --probe` qualifies only the named seeded probe and plans legs over it alone, recorded as `probeSelection` in
@@ -88,12 +92,41 @@ function checkPartitionsShareALeg() {
   );
   const checked = test.cli(project.folder, 'check', [], project.env);
   assert.equal(checked.status, 10, checked.output);
-  assert.match(checked.stdout, /\[preflight-plan\] eval-quality's preflight planning refuses the seeded probes: /);
+  assert.match(checked.stdout, /\[preflight-plan\] eval-quality's preflight planning refuses the evaluation: /);
   // Each partition alone plans one probe on the leg, so neither partition's own estimate is refused.
   for (const partition of ['development', 'held-out']) {
     const estimated = test.cli(project.folder, 'estimate', ['--partition', partition], project.env);
     assert.equal(estimated.status, 0, `${partition}: ${estimated.output}`);
   }
+}
+
+function checkUnsendableLegAndCleanOnlyPlan() {
+  // The witness's environment key is no variable name: the contract's shape admits it, and the port refuses the request.
+  const unsendable = test.project('unsendable-leg', ({ folder }) => {
+    const contract = read(path.join(folder, 'contract.json'));
+    const { environment } = contract.permittedInterfaces[0].operations[0].requestShape;
+    environment.permittedKeys = ['BAD-KEY'];
+    environment.types = { 'BAD-KEY': 'string' };
+    write(path.join(folder, 'contract.json'), contract);
+    const probe = read(path.join(folder, 'probes', 'P-002.probe.json'));
+    probe.defects[0].manifestationWitness.inputs.environment = { 'BAD-KEY': 'x' };
+    write(path.join(folder, 'probes', 'P-002.probe.json'), probe);
+  });
+  const refused = test.cli(unsendable.folder, 'check', [], unsendable.env);
+  assert.equal(refused.status, 10, refused.output);
+  assert.match(refused.stdout, /^probes\/P-002\.probe\.json: \[preflight-plan\] .*leg "manifest-lenient" cannot be sent: .*BAD-KEY/m);
+
+  // The development partition holds the clean control alone, and its contract plans two sensitivity legs under one ID.
+  const cleanOnly = test.project('clean-only-plan', ({ folder }) => {
+    const manifest = path.join(folder, 'evaluation.json');
+    write(manifest, { ...read(manifest), heldOutProbes: ['P-002'] });
+    const contract = read(path.join(folder, 'contract.json'));
+    contract.permittedInterfaces[0].operations[0].sensitivityWitness.legs[1].legId = 'witness-alpha';
+    write(path.join(folder, 'contract.json'), contract);
+  });
+  const development = test.cli(cleanOnly.folder, 'estimate', ['--partition', 'development'], cleanOnly.env);
+  assert.equal(development.status, 10, development.output);
+  assert.match(development.stdout, /^contract\.json: \[preflight-plan\] .*refuses the development partition: .*"witness-alpha"/m);
 }
 
 async function checkEstimateMatchesLaunches() {
@@ -143,7 +176,34 @@ async function checkEstimateMatchesLaunches() {
   assert.deepEqual(withHistorical.preflight.qualification, { minimum: 3 + 2, maximum: 3 + estimate.reExecutionCap + 2 });
   assert.equal(withHistorical.preflight.legs, estimate.preflight.legs + 1);
   assert.equal(withHistorical.run.trials.arms, 3);
+
+  // A deployment-backed historical probe also asks each deployment for its release, one invocation per report: both sides
+  // before its arms, and the pre-fix release after the legs and after the trials, once per distinct report of its probes.
+  const reports = { grader: { operationId: 'report-release', pointer: '/release' } };
+  historical.qualification = {
+    route: 'historical',
+    deployments: {
+      preFix: { release: 'grader-1.4.2', origins: { grader: 'http://127.0.0.1:1' }, reports },
+      fix: { release: 'grader-1.4.3', origins: { grader: 'http://127.0.0.1:2' }, reports },
+    },
+  };
+  write(path.join(project.folder, 'probes', 'P-004.probe.json'), historical);
+  const deployed = await estimateView({ engine, folder: project.folder, evaluation, contract: view.view.contract, selectedProbeIds: null });
+  assert.equal(deployed.preflight.releaseReports, 2 + 1);
+  assert.equal(deployed.run.releaseReportsAfterTrials, 1);
+  assert.equal(deployed.preflight.minimum, withHistorical.preflight.minimum + 3);
+  assert.equal(deployed.run.minimum, withHistorical.run.minimum + 4);
   fs.rmSync(path.join(project.folder, 'probes', 'P-004.probe.json'));
+
+  // A sealed-brief agent: evaluatorQualification.attempts trials on the clean arm and the mutated arm, and up to
+  // budgets.maxToolCalls bridge calls in each trial and attempt, which only the maximum counts.
+  const agent = { ...evaluation, evaluator: { kind: 'sealed-brief-agent' }, evaluatorQualification: { attempts: 2, minimumAgreement: 1 } };
+  const budgeted = { ...view.view.contract, budgets: { ...view.view.contract.budgets, maxToolCalls: 4 } };
+  const sealed = await estimateView({ engine, folder: project.folder, evaluation: agent, contract: budgeted, selectedProbeIds: null });
+  assert.deepEqual(sealed.run.evaluatorQualification, { attempts: 4, minimum: 4, maximum: 4 * (1 + 4) });
+  assert.deepEqual(sealed.run.trials, { arms: 2, minimum: 2, maximum: 2 * (1 + 4) });
+  assert.equal(sealed.run.minimum, estimate.run.minimum + 4);
+  assert.equal(sealed.run.maximum, estimate.run.maximum + 4 * 5 + 2 * 4);
 }
 
 function checkMaxCalls() {
@@ -210,6 +270,7 @@ async function main() {
   try {
     checkDuplicateLeg();
     checkPartitionsShareALeg();
+    checkUnsendableLegAndCleanOnlyPlan();
     await checkEstimateMatchesLaunches();
     checkMaxCalls();
     checkProbeSelection();

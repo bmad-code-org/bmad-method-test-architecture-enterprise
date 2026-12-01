@@ -10,21 +10,26 @@
  * plan's; otherwise every planned leg reached the port, which counts them. The verdict over those empty observations is
  * discarded.
  *
- * The estimate counts target invocations (one per interaction-plan step of an arm, one per preflight leg) from the runtime's
- * own mechanics:
+ * The estimate counts target invocations (one per interaction-plan step of an arm, one per preflight leg, one per release report
+ * request, one per bridge tool call) from the runtime's own mechanics:
  *
  *   - preflight: each controlled-mutation probe runs its clean arm, its mutated arm and one restored re-pass, and up to
  *     `1 + reExecutionCap` re-passes when a re-pass does not hold (`mutation.js`); each historical probe runs its fail-before
- *     and pass-after arms (`historical.js`); gameability probes launch nothing; then one invocation per planned leg;
- *   - run: the preflight, then one clean arm qualifying every clean control (`run.js` `qualifyCleanControls`), then
- *     `trials` trials of every arm that launches the target (the clean arm when a clean control is selected, one arm per
- *     mutation, one per pre-fix revision or release); a gameability arm answers from its degenerate response, and a `records`
- *     evaluator imports its trials, so neither launches the target.
+ *     and pass-after arms (`historical.js`), and a deployment-backed one first asks both deployments for their release, once per
+ *     report it declares; gameability probes launch nothing; then one invocation per planned leg, and each pre-fix release asked
+ *     again once per distinct report its probes declare;
+ *   - run: the preflight, then one clean arm qualifying every clean control (`run.js` `qualifyCleanControls`), a sealed-brief
+ *     agent's `evaluatorQualification.attempts` trials on the clean arm and each mutated arm, then `trials` trials of every arm
+ *     that launches the target (the clean arm when a clean control is selected, one arm per mutation, one per pre-fix revision
+ *     or release), and each pre-fix release asked once more after its trials. A gameability arm answers from its degenerate
+ *     response, and a `records` evaluator imports its trials, so neither launches the target. A sealed-brief agent's bridge
+ *     sends up to `budgets.maxToolCalls` further requests to the target in each of its trials and attempts.
  *
- * The minimum is a run that passes with each restored re-pass holding on its first attempt; the maximum spends every re-pass.
- * A plan step the runtime skips (an `after` step that never ran, a captured value that is absent) lowers both figures, and a
- * historical probe the runtime refuses lowers them by its arms. Evaluator calls (a rubric judge, a sealed-brief agent and its
- * qualification attempts, a command evaluator) are not target invocations and are named in `notes`, uncounted.
+ * The minimum is a run that passes with each restored re-pass holding on its first attempt and no bridge tool call; the maximum
+ * spends every re-pass and every tool call. A plan step the runtime skips (an `after` step that never ran, a captured value that
+ * is absent) lowers both figures, and so does a historical probe the runtime refuses. The calls an evaluator makes to its own
+ * model (a rubric judge, a sealed-brief agent, a command evaluator) are not target invocations and are named in `notes`,
+ * uncounted.
  */
 
 'use strict';
@@ -108,32 +113,64 @@ function emptyObservation(request) {
   return { ...correlation, kind: 'cli', exitCode: 0, stdout: ABSENT, stderr: ABSENT, artifacts: {} };
 }
 
+/** A short account of a zod error's issues, for a refusal message. */
+function issuesOf(error) {
+  const issues = Array.isArray(error?.issues) ? error.issues : [];
+  return issues
+    .slice(0, 3)
+    .map((issue) => `${(issue.path ?? []).join('.') || '(root)'}: ${issue.message}`)
+    .join('; ');
+}
+
 /**
  * eval-quality's preflight plan over a contract and qualified probes, made offline.
+ *
+ * A refusal is what the runtime would meet with no leg able to run past it: a `StructuralFailure` or a parse fault while
+ * planning, before any leg, or a planned leg whose outbound request the port boundary refuses (`schema-parse-failure` at
+ * `ProbeRequest`), after any number of legs, since `runPreflight` builds each request only as it reaches it. The leg is named
+ * from the engine's own `planned` diagnostic.
  *
  * @param {object} options
  * @param {object} options.engine the loaded eval-quality library
  * @param {object} options.contract the contract the partition runs
  * @param {object[]} options.probes qualified probes (`planningProbe`)
- * @returns {Promise<{ refusal: null, legIds: string[] } | { refusal: { code: string|null, artifactPath: string|null, message: string }, legIds: [] }>}
+ * @returns {Promise<{ refusal: null, legIds: string[] } | { refusal: { code: string|null, artifactPath: string|null, legId: string|null, message: string }, legIds: string[] }>}
  */
 async function planOffline({ engine, contract, probes }) {
   const legIds = [];
+  let planned = null;
   const port = {
     async probe(request) {
       legIds.push(request.probeId);
       return emptyObservation(request);
     },
   };
+  const sink = (diagnostic) => {
+    const leg = /^leg "(.*)": planned$/.exec(diagnostic?.message ?? '')?.[1];
+    if (leg !== undefined) planned = leg;
+  };
   try {
-    await engine.runPreflight({ contract, probes, runId: PLANNING_RUN_ID, port, signal: new AbortController().signal, sink: () => {} });
+    await engine.runPreflight({ contract, probes, runId: PLANNING_RUN_ID, port, signal: new AbortController().signal, sink });
   } catch (error) {
-    const planning =
+    const beforeLegs =
       legIds.length === 0 && (error?.name === 'StructuralFailure' || (error?.name === 'RuntimeFault' && PLANNING_FAULTS.has(error.code)));
-    if (planning) {
+    const unsendable = error?.name === 'RuntimeFault' && error.code === 'schema-parse-failure' && error.artifactPath === 'ProbeRequest';
+    if (unsendable) {
+      const detail = issuesOf(error.cause);
       return {
-        refusal: { code: error.code ?? null, artifactPath: error.artifactPath ?? null, message: String(error.message) },
-        legIds: [],
+        refusal: {
+          code: error.code,
+          artifactPath: error.artifactPath,
+          legId: planned,
+          message: `leg ${JSON.stringify(planned)} cannot be sent: ${error.message}${detail === '' ? '' : ` (${detail})`}`,
+        },
+        legIds,
+      };
+    }
+    if (beforeLegs) {
+      return {
+        refusal: { code: error.code ?? null, artifactPath: error.artifactPath ?? null, legId: null, message: String(error.message) },
+        legIds,
       };
     }
     // An empty observation the port's boundary refused is this module's defect, never the evaluation's: it is not reported as a plan.
@@ -187,12 +224,14 @@ function selectedRoles(folder, selectedProbeIds) {
 }
 
 /**
- * The offline plan over one selection's seeded probes.
+ * The offline plan over one selection: its seeded probes, or none, since the contract's own sensitivity, control and reset legs
+ * are planned for a selection of clean controls alone too.
  *
- * @returns {Promise<{ refusal: object|null, legIds: string[], probeFiles: Map<string, string> }>}
+ * @returns {Promise<{ refusal: object|null, legIds: string[], probeFiles: Map<string, string>, legFiles: Map<string, string> }>}
  */
 async function planSelection({ engine, folder, evaluation, contract, seeded }) {
   const probeFiles = new Map();
+  const legFiles = new Map();
   const probes = [];
   for (const { file, probe } of seeded) {
     if (!QUALIFIED_ROUTES.has(probe.qualification?.route)) continue;
@@ -200,14 +239,18 @@ async function planSelection({ engine, folder, evaluation, contract, seeded }) {
     if (planned === null) continue;
     probes.push(planned);
     probeFiles.set(probe.probeId, file);
+    for (const defect of probe.defects) {
+      const legId = defect.manifestationWitness?.legId;
+      if (typeof legId === 'string' && !legFiles.has(legId)) legFiles.set(legId, file);
+    }
   }
-  return { ...(await planOffline({ engine, contract, probes })), probeFiles };
+  return { ...(await planOffline({ engine, contract, probes })), probeFiles, legFiles };
 }
 
-/** The probe file a refusal's artifact path names (`Probe[probeId=P-001]...`), or the contract. */
-function refusalFile(refusal, probeFiles) {
+/** The probe file a refusal names (`Probe[probeId=P-001]...`, or the manifestation leg it could not send), or the contract. */
+function refusalFile(refusal, probeFiles, legFiles) {
   const named = /^Probe\[probeId=([^\]]+)\]/.exec(refusal.artifactPath ?? '')?.[1];
-  return probeFiles.get(named) ?? 'contract.json';
+  return probeFiles.get(named) ?? legFiles.get(refusal.legId) ?? 'contract.json';
 }
 
 /**
@@ -221,25 +264,47 @@ async function planFindings({ engine, folder, evaluation, partition }) {
   const reported = new Set();
   for (const { partition: name, view, selectedProbeIds } of planningViews({ folder, evaluation, partition })) {
     const { seeded } = selectedRoles(folder, selectedProbeIds);
-    if (seeded.length === 0) continue;
-    const { refusal, probeFiles } = await planSelection({ engine, folder, evaluation, contract: view.contract, seeded });
+    const { refusal, probeFiles, legFiles } = await planSelection({ engine, folder, evaluation, contract: view.contract, seeded });
     if (refusal === null) continue;
     // The both view repeats a refusal a partition already reported; it is reported once.
     if (reported.has(refusal.message)) continue;
     reported.add(refusal.message);
     const scope =
-      name === 'both'
-        ? evaluation.partitionPlan === undefined
-          ? 'the seeded probes'
-          : 'the seeded probes of both partitions together'
-        : `the ${name} partition's seeded probes`;
+      name === 'both' ? (evaluation.partitionPlan === undefined ? 'the evaluation' : 'both partitions together') : `the ${name} partition`;
     findings.push({
-      file: refusalFile(refusal, probeFiles),
+      file: refusalFile(refusal, probeFiles, legFiles),
       rule: 'preflight-plan',
       message: `eval-quality's preflight planning refuses ${scope}: ${refusal.message}; preflight and run would stop here only after qualifying every seeded probe against the target`,
     });
   }
   return findings;
+}
+
+/**
+ * The release report requests the deployment route sends, each one target invocation (`historical.js`): before its arms, each
+ * deployment-backed probe asks its pre-fix and its post-fix deployment once per report it declares; after the legs, and after
+ * the last trial of its arm (`run` alone), each pre-fix release is asked once per distinct report its probes declare
+ * (`reportEntries`).
+ */
+function releaseReports(historical) {
+  const deployed = historical.filter(({ probe }) => probe.qualification.deployments !== undefined);
+  const count = (reports) => Object.keys(reports ?? {}).length;
+  const distinct = (list) =>
+    new Set(list.flatMap((reports) => Object.entries(reports ?? {}).map(([id, r]) => JSON.stringify([id, r?.operationId, r?.pointer]))))
+      .size;
+  const qualification = deployed.reduce(
+    (total, { probe }) =>
+      total + count(probe.qualification.deployments.preFix?.reports) + count(probe.qualification.deployments.fix?.reports),
+    0,
+  );
+  const byRelease = new Map();
+  for (const { probe } of deployed) {
+    const { preFix } = probe.qualification.deployments;
+    if (!byRelease.has(preFix?.release)) byRelease.set(preFix?.release, []);
+    byRelease.get(preFix?.release).push(preFix?.reports);
+  }
+  const perPoint = [...byRelease.values()].reduce((total, reports) => total + distinct(reports), 0);
+  return { qualification, afterLegs: perPoint, afterTrials: perPoint };
 }
 
 /**
@@ -273,26 +338,39 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   const cleanArm = roles.cleanControls.length > 0 ? 1 : 0;
   const evaluatorKind = evaluation.evaluator?.kind ?? 'deterministic';
   const launchingArms = evaluatorKind === 'records' ? 0 : cleanArm + mutationArms + historicalArms;
+  // A sealed-brief agent acts through the bridge, which sends up to the contract's `budgets.maxToolCalls` requests to the target
+  // in each trial and attempt on top of the plan's steps (`run.js`); a gameability arm's bridge answers from its degenerate response.
+  const sealedBrief = evaluatorKind === 'sealed-brief-agent';
+  const toolCalls = sealedBrief ? (contract.budgets?.maxToolCalls ?? 0) : 0;
+  const reports = releaseReports(roles.historical);
 
   const qualification = {
-    minimum: planSteps * (roles.mutation.length * 3 + roles.historical.length * 2),
-    maximum: planSteps * (roles.mutation.length * (3 + reExecutionCap) + roles.historical.length * 2),
+    minimum: planSteps * (roles.mutation.length * 3 + roles.historical.length * 2) + reports.qualification,
+    maximum: planSteps * (roles.mutation.length * (3 + reExecutionCap) + roles.historical.length * 2) + reports.qualification,
   };
   const legs = legIds.length;
-  const preflight = { minimum: qualification.minimum + legs, maximum: qualification.maximum + legs };
+  const preflight = {
+    minimum: qualification.minimum + legs + reports.afterLegs,
+    maximum: qualification.maximum + legs + reports.afterLegs,
+  };
   const cleanControlQualification = cleanArm * planSteps;
-  const trialInvocations = trials * launchingArms * planSteps;
+  // The sealed-brief agent's qualification: `evaluatorQualification.attempts` trials on the clean arm and on each mutated arm.
+  const attempts = sealedBrief ? (evaluation.evaluatorQualification?.attempts ?? 0) * (cleanArm + mutationArms) : 0;
+  const evaluatorQualification = { attempts, minimum: attempts * planSteps, maximum: attempts * (planSteps + toolCalls) };
+  const trialCount = trials * launchingArms;
+  const trialInvocations = { arms: launchingArms, minimum: trialCount * planSteps, maximum: trialCount * (planSteps + toolCalls) };
+  const afterRun = cleanControlQualification + reports.afterTrials;
   const run = {
-    minimum: preflight.minimum + cleanControlQualification + trialInvocations,
-    maximum: preflight.maximum + cleanControlQualification + trialInvocations,
+    minimum: preflight.minimum + afterRun + evaluatorQualification.minimum + trialInvocations.minimum,
+    maximum: preflight.maximum + afterRun + evaluatorQualification.maximum + trialInvocations.maximum,
   };
 
   const notes = [];
   if (refusal !== null) notes.push(`eval-quality's preflight planning refuses these probes (${refusal.message}); run tea-evaluate check`);
   if (evaluatorKind === 'records') notes.push('the records evaluator imports its trials, so the trials launch no target');
-  if (evaluatorKind === 'sealed-brief-agent')
+  if (sealedBrief)
     notes.push(
-      'the sealed-brief agent evaluator makes its own model calls (its qualification attempts and one call per trial), not counted here',
+      `the sealed-brief agent's own model calls are not counted; its tool calls to the target are, up to budgets.maxToolCalls (${toolCalls}) per trial and attempt in the maximum`,
     );
   if (evaluatorKind === 'command') notes.push('the command evaluator runs once per trial on top of these figures, not counted here');
   if (evaluatorKind === 'deterministic' && Array.isArray(contract.rubrics) && contract.rubrics.length > 0)
@@ -301,7 +379,7 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
     );
   if (roles.historical.length > 0)
     notes.push(
-      'a historical probe the runtime refuses at qualification runs no arm, and two fix commits that share a parent share one arm, which lowers both figures',
+      'a historical probe the runtime refuses runs no further arm or report, and two fix commits that share a parent share one arm, which lowers both figures',
     );
 
   return {
@@ -314,11 +392,13 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
       cleanControls: roles.cleanControls.length,
       gameability: roles.gameability.length,
     },
-    preflight: { ...preflight, qualification, legs },
+    preflight: { ...preflight, qualification, legs, releaseReports: reports.qualification + reports.afterLegs },
     run: {
       ...run,
       cleanControlQualification,
-      trials: { arms: launchingArms, invocations: trialInvocations },
+      evaluatorQualification,
+      trials: trialInvocations,
+      releaseReportsAfterTrials: reports.afterTrials,
     },
     notes,
   };
