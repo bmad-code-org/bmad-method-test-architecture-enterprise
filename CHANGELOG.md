@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tea-evaluate check` plans the preflight legs offline over each partition's seeded probes through eval-quality, so a plan the engine refuses, such as two manifestation witnesses claiming one `legId`, is a `preflight-plan` finding (exit 10) before any target runs. Before, `preflight` and `run` found it only after qualifying every seeded probe against the target.
 - The Evaluate skill's run guidance budgets target calls with `estimate` and `--max-calls`, and proves a single repaired probe with `preflight --probe`.
 
+### Fixed
+
+- `npm audit` on an install of the package reports no advisories. TEA now declares `glob` `^14.0.6` (GHSA-3g3m-2fjr-6pw4, #535) and `minimatch` `^11.0.9` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, #536), and raises the floors of `markdown-it` to `^14.3.3`, `smol-toml` to `^1.9.1` and `js-yaml` to `^4.3.2` past their quadratic-time advisories. The lockfile also moves the transitive `cross-spawn` and `fast-uri` to patched releases. TEA never passes an `AbortSignal` to glob, so the glob advisory was not reachable through the CLI; the minimatch and parser advisories needed a hostile pattern or document inside the user's own project.
+
 ## [4.7.1] - 2026-12-01
 
 ### Fixed
