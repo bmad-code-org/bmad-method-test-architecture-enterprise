@@ -333,7 +333,7 @@ A refused plan is a `preflight-plan` finding on the probe file the refusal names
 The plan runs on a folder with no other finding, because it reads the contract, the probes and their mutations as the other rules accepted them.
 
 ```text
-probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refuses the evaluation: malformed-operator-expression in Probe[probeId=P-003].defects[defectId=D-003].manifestationWitness.legId: leg id "manifest-lenient" is already claimed by another planned leg; two legs sharing a probeId cannot be told apart (AD-10, NFR9); preflight and run would stop here only after qualifying every seeded probe against the target
+probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refuses the evaluation: malformed-operator-expression in Probe[probeId=P-003].defects[defectId=D-003].manifestationWitness.legId: leg id "manifest-lenient" is already claimed by another planned leg; two legs sharing a probeId cannot be told apart; preflight and run would stop here only after qualifying every seeded probe against the target
 ```
 
 Give every seeded probe's manifestation witness its own `legId`.

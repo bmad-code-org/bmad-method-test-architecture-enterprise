@@ -113,6 +113,14 @@ function emptyObservation(request) {
   return { ...correlation, kind: 'cli', exitCode: 0, stdout: ABSENT, stderr: ABSENT, artifacts: {} };
 }
 
+/**
+ * An engine message without its trailing citation of eval-quality's own design records (`(AD-10, NFR9)`), which name nothing an
+ * adopter can open.
+ */
+function withoutCitation(message) {
+  return String(message).replaceAll(/\s*\((?:[A-Z]{2,}-?\d+(?:,\s*)?)+\)/g, '');
+}
+
 /** A short account of a zod error's issues, for a refusal message. */
 function issuesOf(error) {
   const issues = Array.isArray(error?.issues) ? error.issues : [];
@@ -169,7 +177,12 @@ async function planOffline({ engine, contract, probes }) {
     }
     if (beforeLegs) {
       return {
-        refusal: { code: error.code ?? null, artifactPath: error.artifactPath ?? null, legId: null, message: String(error.message) },
+        refusal: {
+          code: error.code ?? null,
+          artifactPath: error.artifactPath ?? null,
+          legId: null,
+          message: withoutCitation(error.message),
+        },
         legIds,
       };
     }
