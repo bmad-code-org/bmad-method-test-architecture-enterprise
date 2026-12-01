@@ -659,6 +659,69 @@ function checkFailures() {
   }
 }
 
+/** A runner timeout keeps scrubbed diagnostics in the failed arm's fault. */
+function checkFailedArmDiagnostics() {
+  for (const phase of ['baseline', 'mutated', 're-pass-1']) {
+    const fixture = makeProject(`fault-${phase}`, {
+      edit: ({ project, folder }) => {
+        const runner = 'bin/timeout-verdict.js';
+        editJson(path.join(folder, 'evaluation.json'), ({ registry: [entry] }) => {
+          entry.target = runner;
+          entry.infrastructureExitCodes.push(4);
+        });
+        // The fixture's mutated arm leaves residue in the workspace, which identifies the restored re-pass.
+        fs.writeFileSync(
+          path.join(project, runner),
+          `#!/usr/bin/env node
+const fs = require('node:fs');
+const policy = fs.readFileSync('rules/policy.txt', 'utf8');
+const phase = policy.includes('mode: lenient') ? 'mutated' : fs.existsSync('residue.txt') ? 're-pass-1' : 'baseline';
+if (phase === ${JSON.stringify(phase)}) {
+  process.stdout.write('runner started with ' + process.env.VERDICT_SECRET + '\\n');
+  process.stderr.write('Codex timed out using ' + process.env.VERDICT_SECRET + '\\n');
+  process.exitCode = 4;
+} else {
+  require('./verdict.js');
+}
+`,
+          { mode: 0o755 },
+        );
+      },
+    });
+    const before = adopterState(fixture.project);
+    const result = evaluate(['preflight', '--evaluation', fixture.folder], { ...fixture.temp.env, VERDICT_SECRET: SECRET });
+    const label = `a runner timeout in ${phase}`;
+    check(result.status === 12, `${label}: expected exit 12, got ${result.status}\n${result.output}`);
+    check(result.stdout.includes('infrastructure exit code'), `${label}: the CLI did not classify the exit as infrastructure`);
+    check(!result.output.includes(SECRET), `${label}: CLI output holds the host credential`);
+    checkUntouched(label, fixture, before);
+    const runDirectory = runDirectoryOf(fixture.folder);
+    check(runDirectory !== null, `${label}: no run directory`);
+    if (runDirectory === null) continue;
+    check(qualifiedProbes(runDirectory).length === 0, `${label}: wrote a qualified probe`);
+    const qualification = path.join(runDirectory, 'qualification', 'P-002');
+    const fault = evidenceOf(path.join(qualification, 'fault.json'));
+    check(fault.phase === phase && fault.code === null, `${label}: the fault did not retain its phase and code`);
+    const step = fault.steps?.[0];
+    check(fault.steps?.length === 1 && step?.stepId === 'judge-run', `${label}: missing the failed interaction step`);
+    check(step?.request?.executable === 'verdict', `${label}: missing the failed request`);
+    const environment = step?.request?.channels?.environment;
+    check(Array.isArray(environment) && environment.includes('VERDICT_SECRET'), `${label}: the request does not record environment keys`);
+    check(step?.observation?.exitCode === 4, `${label}: missing the runner's exit code`);
+    check(step?.observation?.stdout?.value?.trim() === 'runner started with [redacted]', `${label}: missing scrubbed stdout`);
+    check(step?.observation?.stderr?.value?.trim() === 'Codex timed out using [redacted]', `${label}: missing scrubbed timeout stderr`);
+    for (const { file, text } of textsUnder(runDirectory)) {
+      check(!text.includes(SECRET), `${label}: ${path.relative(runDirectory, file)} holds the host credential`);
+    }
+    const rollback = evidenceOf(path.join(qualification, 'rollback.json'));
+    check(rollback.rollbackVerified === false && rollback.rePasses?.length === 0, `${label}: recorded a successful re-pass`);
+    check(
+      rollback.restoredDigest === (phase === 'baseline' ? null : rollback.preDigest),
+      `${label}: rollback evidence does not match the phase reached`,
+    );
+  }
+}
+
 /**
  * A target that writes outside its workspace (a path the host environment
  * hands it) during the mutated arm changes the adopter's tree, which the
@@ -808,6 +871,39 @@ async function checkCycle() {
     capped.error?.exitCode === 12 && capped.error.evidence?.rePasses?.length === 1,
     `a baseline that fails its only re-run under reExecutionCap 0 stopped with ${capped.error?.exitCode ?? 'no error'} after ${capped.error?.evidence?.rePasses?.length} re-run(s); expected 12 (an unfit harness) after 1`,
   );
+
+  const interrupted = scripted({ mutated: 'violated', 're-pass-1': 'violated' });
+  const steps = [{ stepId: 'judge-run' }];
+  const timedOut = await outcome({
+    reExecutionCap: 2,
+    runArm: async (phase) => {
+      const result = await interrupted.runArm(phase);
+      if (phase === 're-pass-2') throw Object.assign(new ArmError('runner timed out'), { steps });
+      return result;
+    },
+  });
+  check(timedOut.error?.exitCode === 12 && timedOut.error.fault?.phase === 're-pass-2', 'the second re-pass fault lost its exit or phase');
+  check(timedOut.error?.fault?.steps === steps, 'the second re-pass fault lost its steps');
+  check(timedOut.error?.evidence?.rePasses?.length === 1, 'the completed first re-pass was lost');
+  check(interrupted.phases.at(-1) === 're-pass-2', 'the cycle retried a re-pass after an infrastructure fault');
+
+  for (const [thrown, exitCode, code] of [
+    [Object.assign(new Error('request refused'), { exitCode: 10, code: 'forbidden-target', steps: [SECRET] }), 10, 'forbidden-target'],
+    [new ArmError('no observation'), 12, null],
+    [Object.assign(new ArmError('invalid steps'), { steps: SECRET }), 12, null],
+  ]) {
+    const { error } = await outcome({
+      reExecutionCap: 0,
+      runArm: async () => {
+        throw thrown;
+      },
+    });
+    check(
+      error?.exitCode === exitCode && error.fault?.code === code,
+      `a fault without safe steps lost its classification for exit ${exitCode}`,
+    );
+    check(Array.isArray(error?.fault?.steps) && error.fault.steps.length === 0, 'a fault without safe steps recorded unexpected steps');
+  }
 }
 
 /**
@@ -2521,6 +2617,7 @@ const CASES = [
   { name: 'checkUncommittedWork', group: 'qualification-basics', run: () => checkUncommittedWork() },
   { name: 'checkCopyWorkspaces', group: 'qualification-basics', run: () => checkCopyWorkspaces() },
   { name: 'checkFailures', group: 'qualification-basics', run: () => checkFailures() },
+  { name: 'checkFailedArmDiagnostics', group: 'qualification-basics', run: () => checkFailedArmDiagnostics() },
   { name: 'checkAdopterTreeGuard', group: 'qualification-guards', run: () => checkAdopterTreeGuard() },
   { name: 'checkHookEnvironment', group: 'qualification-guards', run: () => checkHookEnvironment() },
   { name: 'checkRound2', group: 'qualification-guards', run: () => checkRound2() },
