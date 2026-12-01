@@ -26,9 +26,10 @@ For an adopter installation, execute these commands in order. Replace `<evaluati
 
 ```sh
 npm exec --prefix {tea_evaluations_folder} -- tea-evaluate check --evaluation <evaluation-folder>
+npm exec --prefix {tea_evaluations_folder} -- tea-evaluate estimate --evaluation <evaluation-folder> --partition development
 npm exec --prefix {tea_evaluations_folder} -- eval-quality compile --in <evaluation-folder>/contract.json --out <evaluation-folder>/compiled-contract.json
 npm exec --prefix {tea_evaluations_folder} -- eval-quality seal --in <evaluation-folder>/contract.json --out <evaluation-folder>/sealed-brief.json
-npm exec --prefix {tea_evaluations_folder} -- tea-evaluate preflight --evaluation <evaluation-folder> --partition development
+npm exec --prefix {tea_evaluations_folder} -- tea-evaluate preflight --evaluation <evaluation-folder> --partition development --max-calls <n>
 ```
 
 The `preflight` flag is required only when `evaluation.json` declares a `partitionPlan`. A preflight with no `--partition` over one exits 64, since it would build the both view and launch the held-out request while the gap loop is still open; run `--partition held-out` only after the development review. Under a `partitionPlan` `eval-quality compile` and `eval-quality seal` cover the development view alone (see Compile and seal in `contract.md`).
@@ -36,6 +37,15 @@ The `preflight` flag is required only when `evaluation.json` declares a `partiti
 `preflight` also refuses a path every one of its legs opened outside the allowlist, and `run` refuses the paths its sealed trials opened, which is the check `score` makes of each trial set's isolation manifest; each exits 3 with the paths it found. A registry entry that names `tea-skill-runner` by its bare name, with TeA installed outside the trial's workspace (under `{tea_evaluations_folder}/node_modules`, say), is refused this way; make `target` a path inside `launch.root` (`node_modules/.bin/tea-skill-runner` over a copy workspace, or over a git workspace with `workspace.provision`), or keep the bare name and list the install's directories, and the bin directory that holds its link, in `systemPaths`. The check grants nothing, so repair the setup and rerun from `check`.
 
 Inside TeA, run `node cli/evaluate.js` from the repository root for every `tea-evaluate` subcommand, retaining its arguments. Run compile and seal through `./node_modules/.bin/eval-quality` from that same root. For example, `node cli/evaluate.js preflight --evaluation <evaluation-folder> --partition development` and `./node_modules/.bin/eval-quality compile --in <evaluation-folder>/contract.json --out <evaluation-folder>/compiled-contract.json` use the repository's one local eval-quality installation. The Stage 6 sequence uses this same branch before the first preflight.
+
+## Budget target calls
+
+Every target invocation of a live agent is a model call, and a stopped `preflight` or `run` restarts qualification from the first probe. Budget before the first live call:
+
+- `check` plans the preflight legs offline over each partition's seeded probes, as eval-quality plans them from the qualified probes. A plan eval-quality refuses, such as two manifestation witnesses that claim one `legId`, is a `preflight-plan` finding (exit 10) before any target runs. Give every seeded probe its own leg ID, and never rely on a one-probe pilot to clear the full suite.
+- `estimate` prints, as JSON, the minimum and maximum target invocations of `preflight` and of `run` (which includes its preflight) for the partition. The minimum is a passing run whose restored re-passes hold at the first attempt; the maximum spends every `reExecutionCap` re-pass. Read `notes` for evaluator calls it does not count (a rubric judge, a sealed-brief agent, a command evaluator). Quote both figures and the calls already spent to the adopter, and record them in the run log. Never compute the estimate by hand.
+- Pass the approved remaining budget as `--max-calls <n>` on every `preflight` and `run`. A command whose maximum exceeds it exits 64 before anything starts; re-estimate after any suite change, and lower `n` by the calls each stopped run spent.
+- To prove one seeded probe cheaply (a repaired mutation, a new witness), run `preflight --probe <probeId>`, repeatable, with `--partition` as above. It qualifies and plans legs over the named seeded probes alone, records them as `probeSelection` in `run.json`, and its verdict covers them alone. `run` still qualifies every probe of the partition.
 
 ## Run confined
 
@@ -58,7 +68,7 @@ Only a `bubblewrap` run holds an entry to its `egress`; under `seatbelt` and `op
 ## Run development and score
 
 ```sh
-npm exec --prefix {tea_evaluations_folder} -- tea-evaluate run --evaluation <evaluation-folder> --partition development
+npm exec --prefix {tea_evaluations_folder} -- tea-evaluate run --evaluation <evaluation-folder> --partition development --max-calls <n>
 npm exec --prefix {tea_evaluations_folder} -- tea-evaluate score --evaluation <evaluation-folder> --run <invocationId>
 ```
 

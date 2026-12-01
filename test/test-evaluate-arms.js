@@ -1509,10 +1509,10 @@ async function checkDeploymentRoute() {
     fix: post.origin,
     authorized: [pre, otherPre, post],
     edit: ({ folder: edited, probe: first }) => {
-      const second = structuredClone(first);
-      second.probeId = 'P-005';
-      second.qualification.deployments.preFix.origins.grader = otherPre.origin;
-      writeJson(path.join(edited, 'probes', 'P-005.probe.json'), second);
+      withSecondProbe({ folder: edited, probe: first });
+      editJson(path.join(edited, 'probes', 'P-005.probe.json'), (second) => {
+        second.qualification.deployments.preFix.origins.grader = otherPre.origin;
+      });
     },
   });
   const sharedRun = evaluate(['preflight', '--evaluation', shared.folder], shared.env);
@@ -1530,11 +1530,11 @@ async function checkDeploymentRoute() {
     fix: post.origin,
     authorized: [pre, casedPre, post],
     edit: ({ folder: edited, probe: first }) => {
-      const second = structuredClone(first);
-      second.probeId = 'P-005';
-      second.qualification.deployments.preFix.release = casedRelease;
-      second.qualification.deployments.preFix.origins.grader = casedPre.origin;
-      writeJson(path.join(edited, 'probes', 'P-005.probe.json'), second);
+      withSecondProbe({ folder: edited, probe: first });
+      editJson(path.join(edited, 'probes', 'P-005.probe.json'), (second) => {
+        second.qualification.deployments.preFix.release = casedRelease;
+        second.qualification.deployments.preFix.origins.grader = casedPre.origin;
+      });
     },
   });
   const casedRun = evaluate(['preflight', '--evaluation', cased.folder], cased.env);

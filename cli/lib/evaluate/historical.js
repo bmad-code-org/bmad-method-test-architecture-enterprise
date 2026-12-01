@@ -261,34 +261,20 @@ async function qualifyingArms({
 }
 
 /**
- * The qualified historical probe, validated against eval-quality's probe
- * schema and admitted by its qualification gate (exit 10 otherwise):
- * `artifactDigest` names what the defect lives in (the pre-fix revision's
- * tree, or the pre-fix release) and `fixCommitDigest` the fix boundary (the
- * fix commit's id, or the post-fix release).
+ * The qualified historical probe a committed historical probe becomes once its arms have run: the authored fields, the
+ * runtime-owned digests and lineage, and the evidence references. `artifactDigest` names what the defect lives in (the
+ * pre-fix revision's tree, or the pre-fix release) and `fixCommitDigest` the fix boundary (the fix commit's id, or the
+ * post-fix release). Pure, so offline preflight planning (`estimate.js`) builds the same shape the runtime hands the engine.
  */
-async function historicalCandidate({
-  evaluation,
-  contract,
-  file,
-  probe,
-  digests,
-  artifactDigest,
-  fixCommitDigest,
-  references,
-  engine,
-  validate,
-  stop,
-}) {
-  const failBeforeEvidence = references['fail-before'];
-  const candidate = {
+function historicalProbe({ probe, systemId, digests, artifactDigest, fixCommitDigest, failBeforeEvidence, passAfterEvidence }) {
+  return {
     schemaVersion: expectedSchemaVersion('probe'),
     parentDigest: null,
     revisionCount: 0,
     probeId: probe.probeId,
     probeClass: probe.probeClass,
     behaviorId: probe.behaviorId,
-    systemId: evaluation.evaluationId,
+    systemId,
     implementationDigest: digests.implementationDigest,
     artifactDigest,
     commitDigest: digests.commitDigest,
@@ -296,7 +282,7 @@ async function historicalCandidate({
     qualification: {
       route: 'historical',
       failBeforeEvidence,
-      passAfterEvidence: references['pass-after'],
+      passAfterEvidence,
       fixCommitDigest,
       // Both arms are judged by the one compiled contract the run read before any arm ran, so the oracle is the same at both revisions.
       oracleStableAcrossRevisions: true,
@@ -313,6 +299,34 @@ async function historicalCandidate({
     })),
     defectSignature: probe.defectSignature ?? null,
   };
+}
+
+/**
+ * The qualified historical probe (`historicalProbe`), validated against eval-quality's probe schema and admitted by its
+ * qualification gate (exit 10 otherwise).
+ */
+async function historicalCandidate({
+  evaluation,
+  contract,
+  file,
+  probe,
+  digests,
+  artifactDigest,
+  fixCommitDigest,
+  references,
+  engine,
+  validate,
+  stop,
+}) {
+  const candidate = historicalProbe({
+    probe,
+    systemId: evaluation.evaluationId,
+    digests,
+    artifactDigest,
+    fixCommitDigest,
+    failBeforeEvidence: references['fail-before'],
+    passAfterEvidence: references['pass-after'],
+  });
   const refusal = await admissionRefusal({ candidate, contract, engine, validate });
   if (refusal !== null) throw stop({ stage: 'qualification', exitCode: 10, message: `${file}: ${refusal}` });
   return candidate;
@@ -909,6 +923,7 @@ async function deploymentRoute({ deployment, pristine, registry, log }) {
 module.exports = {
   deploymentPair,
   deploymentRoute,
+  historicalProbe,
   historicalRevisions,
   historicalRoute,
   holdDeployment,

@@ -216,6 +216,7 @@ const {
 /** The skill runner's infrastructure exit codes (`cli/skill-runner.js`), which a registry entry for it must declare. */
 const SKILL_RUNNER_INFRASTRUCTURE_CODES = [3, 4, 5, 6];
 const { CorpusIndexError, INDEX_NAME, corpusIndexProblem, heldOutDigestOf, unreadPaths } = require('./corpus-index');
+const { planFindings } = require('./estimate');
 
 const Ajv = AjvModule.default ?? AjvModule;
 
@@ -2593,11 +2594,12 @@ function checkOperationPhases(report, evaluation, contract) {
  * @param {string[]} [options.scratch] the caller's list of directories it removes however it ends, a signal included, which holds the directory the engine's compile stage works in
  * @param {boolean} [options.ready] the pre-PR check (`check --ready`): what keeps `target-findings.json` from being ready for the pull request is a finding
  * @param {Array<{ file: string, rule: string, message: string }>} [options.readiness] without `ready`, receives those readiness items, which `check` prints as warnings
+ * @param {Set<string>} [options.planProbeIds] the seeded probes `preflight --probe` named: the offline preflight plan covers them alone
  * @returns {Promise<Array<{ file: string, rule: string, message: string }>>}
  */
 async function checkEvaluation(
   folder,
-  { platform = process.platform, env = process.env, partition, scratch, ready = false, readiness } = {},
+  { platform = process.platform, env = process.env, partition, scratch, ready = false, readiness, planProbeIds } = {},
 ) {
   const report = createFindings();
   const evaluation = parseInto(report, folder, MANIFEST_NAME);
@@ -2682,6 +2684,15 @@ async function checkEvaluation(
   checkEvaluator(report, folder, evaluation, context.contract, conditions, context.engine);
   checkQualificationEvidence(report, folder, context);
   checkBaselineDigests(report, folder, context);
+  // eval-quality plans the preflight legs from the qualified probes, so `preflight` and `run` meet a plan it refuses (two seeded
+  // probes claiming one manifestation leg ID, a witness naming an operation the contract does not declare) only after qualifying
+  // every seeded probe against the target. The same plan is made here, offline, over each partition's seeded probes
+  // (`estimate.js`), on a folder with no other finding, since it reads the contract, the probes and their mutations as the checks
+  // above accepted them.
+  if (report.findings.length === 0) {
+    for (const found of await planFindings({ engine: context.engine, folder, evaluation, partition, probeIds: planProbeIds }))
+      report.add(found.file, found.rule, found.message);
+  }
   const targetFindings = reviewTargetFindings(folder, {
     evaluation,
     contract: context.contract,

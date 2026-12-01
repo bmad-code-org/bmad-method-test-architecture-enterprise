@@ -94,6 +94,7 @@
   "test:evaluate-discovery": 2.0,
   "test:evaluate-generator": 2.0,
   "test:evaluate-dogfood": 133.5,
+  "test:evaluate-estimate": 17.5,
   "test:evaluate-evaluators": 442.0,
   "test:evaluate-evaluators-agent-version": 369.3,
   "test:evaluate-gap-loop": 7.6,
