@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-01
+
 ### Added
 
 - `tea-evaluate estimate --evaluation <folder> [--partition <name>]` prints, as JSON, the minimum and maximum target invocations of `preflight` and `run` for each partition, derived from the runtime's own steps: qualification arms and restored re-passes up to `reExecutionCap`, the planned preflight legs, the clean-control qualification and every launching trial. It launches nothing.
