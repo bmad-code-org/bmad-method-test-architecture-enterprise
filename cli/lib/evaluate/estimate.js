@@ -343,6 +343,8 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   const sealedBrief = evaluatorKind === 'sealed-brief-agent';
   const toolCalls = sealedBrief ? (contract.budgets?.maxToolCalls ?? 0) : 0;
   const reports = releaseReports(roles.historical);
+  // A records run imports its trials and ends there (`run.js` `concludeImportedRecords`), so no pre-fix release is asked after them.
+  if (evaluatorKind === 'records') reports.afterTrials = 0;
 
   const qualification = {
     minimum: planSteps * (roles.mutation.length * 3 + roles.historical.length * 2) + reports.qualification,

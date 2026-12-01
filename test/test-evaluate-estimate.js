@@ -193,6 +193,19 @@ async function checkEstimateMatchesLaunches() {
   assert.equal(deployed.run.releaseReportsAfterTrials, 1);
   assert.equal(deployed.preflight.minimum, withHistorical.preflight.minimum + 3);
   assert.equal(deployed.run.minimum, withHistorical.run.minimum + 4);
+  // A records run imports its trials, so it keeps the reports before the arms and after the legs and asks none after trials.
+  const records = { ...evaluation, evaluator: { kind: 'records' } };
+  const imported = await estimateView({
+    engine,
+    folder: project.folder,
+    evaluation: records,
+    contract: view.view.contract,
+    selectedProbeIds: null,
+  });
+  assert.equal(imported.preflight.releaseReports, 2 + 1);
+  assert.equal(imported.run.releaseReportsAfterTrials, 0);
+  assert.deepEqual(imported.run.trials, { arms: 0, minimum: 0, maximum: 0 });
+  assert.equal(imported.run.minimum, deployed.preflight.minimum + 1);
   fs.rmSync(path.join(project.folder, 'probes', 'P-004.probe.json'));
 
   // A sealed-brief agent: evaluatorQualification.attempts trials on the clean arm and the mutated arm, and up to
