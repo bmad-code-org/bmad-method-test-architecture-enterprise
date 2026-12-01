@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const yaml = require('js-yaml');
-const TOML = require('smol-toml');
+const { parseToml: parseTomlText } = require('./toml');
 const { minimatch } = require('minimatch');
 const { globSync } = require('glob');
 
@@ -63,7 +63,7 @@ function warnLegacyUserConfig(source, layers) {
   if (warnedLegacyUserConfig.has(label)) return;
   let legacyTea;
   try {
-    legacyTea = TOML.parse(content).modules?.tea;
+    legacyTea = parseTomlText(content).modules?.tea;
   } catch {
     return;
   }
@@ -326,7 +326,7 @@ function mergeTables(base, override) {
 /** Parse a TOML layer with a consistent fail-closed diagnostic. */
 function parseToml(content, label) {
   try {
-    return TOML.parse(content);
+    return parseTomlText(content);
   } catch (error) {
     throw configError(`Failed to parse ${label}: ${error.message}`);
   }
