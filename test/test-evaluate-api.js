@@ -4347,7 +4347,17 @@ async function checkPolicyParser() {
       edit: ({ folder }) => {
         editJson(path.join(folder, 'contract.json'), (contract) => {
           const second = { ...structuredClone(contract.permittedInterfaces[0]), logicalId: 'grader-second' };
-          for (const operation of second.operations) operation.operationId = `${operation.operationId}-second`;
+          for (const operation of second.operations) {
+            operation.operationId = `${operation.operationId}-second`;
+            // Its own witness legs: two planned legs that share an ID are a plan eval-quality refuses (`preflight-plan`).
+            if (!operation.sensitivityWitness) continue;
+            let text = JSON.stringify(operation.sensitivityWitness);
+            for (const { legId } of operation.sensitivityWitness.legs)
+              text = text
+                .replaceAll(`"${legId}"`, `"${legId}-second"`)
+                .replaceAll(`/interactions/${legId}/`, `/interactions/${legId}-second/`);
+            operation.sensitivityWitness = JSON.parse(text);
+          }
           contract.permittedInterfaces.push(second);
         });
         editJson(path.join(folder, 'evaluation.json'), (evaluation) => {

@@ -1,0 +1,225 @@
+/**
+ * Suite defects found before any target runs, the call estimate and probe selection, through the real bin over the verdict
+ * fixture (`test/fixtures/evaluate/mutation/`), whose target appends one launch marker per invocation (`VERDICT_MARKER`), so
+ * every count below is the target's own record of how often it ran.
+ *
+ * - Offline preflight planning: two seeded probes claiming one manifestation leg ID make `check`, `estimate`, `preflight` and
+ *   `run` exit 10 with a `preflight-plan` finding naming the second probe's file and the leg, and nothing launches. Each probe
+ *   with its own leg checks clean. Probes in different partitions that share a leg are refused over the both view alone, so
+ *   `check --partition`-scoped callers (`estimate --partition development`) pass and an unscoped `check` exits 10.
+ * - The estimate: `estimate` prints the minimum and maximum target invocations of preflight and run; a real `preflight` and a
+ *   real `run` that pass with every re-pass holding first launch the target exactly the minimum each, and the maximum adds
+ *   `reExecutionCap` re-passes per controlled-mutation probe. A historical probe counts its two arms.
+ * - `--max-calls` below the maximum refuses `preflight` and `run` with exit 64 before anything launches or any run directory is
+ *   written; at the maximum they proceed; a value that is no whole number exits 64.
+ * - `preflight --probe` qualifies only the named seeded probe and plans legs over it alone, recorded as `probeSelection` in
+ *   `run.json`; a name that is no committed probe, is outside the partition or is no seeded probe exits 64.
+ *
+ * Usage: node test/test-evaluate-estimate.js
+ */
+
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { loadEngine } = require('../cli/lib/evaluate/engine');
+const { estimateView, planningViews } = require('../cli/lib/evaluate/estimate');
+const { suite } = require('./lib/evaluate-story-121');
+
+const test = suite('tea-evaluate-estimate');
+const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const write = (file, value) => fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+
+/** A third probe on M-001, a copy of P-002 under another ID whose witness claims `legId`. */
+function addSeededProbe(folder, probeId, legId) {
+  const probe = read(path.join(folder, 'probes', 'P-002.probe.json'));
+  probe.probeId = probeId;
+  probe.defects[0].defectId = `D-${probeId.slice(2)}`;
+  probe.defects[0].manifestationWitness.legId = legId;
+  probe.defects[0].manifestationWitness.relation.operands[0].pointer = `/interactions/${legId}/stdout`;
+  write(path.join(folder, 'probes', `${probeId}.probe.json`), probe);
+}
+
+/** The launch markers the target wrote, one per invocation. */
+function launches(project) {
+  const file = project.env.VERDICT_MARKER;
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).length : 0;
+}
+
+function runDirectories(folder) {
+  const runs = path.join(folder, 'runs');
+  return fs.existsSync(runs) ? fs.readdirSync(runs).filter((name) => /^\d{8}T/.test(name)) : [];
+}
+
+function estimateOf(project, args = []) {
+  const estimated = test.cli(project.folder, 'estimate', args, project.env);
+  assert.equal(estimated.status, 0, estimated.output);
+  return JSON.parse(estimated.stdout);
+}
+
+function checkDuplicateLeg() {
+  const project = test.project('duplicate-leg', ({ folder }) => addSeededProbe(folder, 'P-003', 'manifest-lenient'), { marker: true });
+  const checked = test.cli(project.folder, 'check', [], project.env);
+  assert.equal(checked.status, 10, checked.output);
+  assert.match(checked.stdout, /^probes\/P-003\.probe\.json: \[preflight-plan\] .*leg id "manifest-lenient" is already claimed/m);
+  for (const command of ['estimate', 'preflight', 'run']) {
+    const refused = test.cli(project.folder, command, [], project.env);
+    assert.equal(refused.status, 10, `${command}: ${refused.output}`);
+    assert.match(refused.stdout, /\[preflight-plan\]/, command);
+  }
+  assert.equal(launches(project), 0, 'a refused plan launched the target');
+
+  const distinct = test.project('distinct-legs', ({ folder }) => addSeededProbe(folder, 'P-003', 'manifest-lenient-3'));
+  const clean = test.cli(distinct.folder, 'check', [], distinct.env);
+  assert.equal(clean.status, 0, clean.output);
+}
+
+function checkPartitionsShareALeg() {
+  const project = test.project(
+    'partition-shared-leg',
+    ({ folder }) => {
+      addSeededProbe(folder, 'P-003', 'manifest-lenient');
+      const manifest = path.join(folder, 'evaluation.json');
+      write(manifest, { ...read(manifest), heldOutProbes: ['P-003'] });
+    },
+    { marker: true },
+  );
+  const checked = test.cli(project.folder, 'check', [], project.env);
+  assert.equal(checked.status, 10, checked.output);
+  assert.match(checked.stdout, /\[preflight-plan\] eval-quality's preflight planning refuses the seeded probes: /);
+  // Each partition alone plans one probe on the leg, so neither partition's own estimate is refused.
+  for (const partition of ['development', 'held-out']) {
+    const estimated = test.cli(project.folder, 'estimate', ['--partition', partition], project.env);
+    assert.equal(estimated.status, 0, `${partition}: ${estimated.output}`);
+  }
+}
+
+async function checkEstimateMatchesLaunches() {
+  const project = test.project('estimate-matches', () => {}, { marker: true });
+  const { partitions } = estimateOf(project);
+  assert.equal(partitions.length, 1);
+  const [estimate] = partitions;
+  assert.equal(estimate.partition, 'both');
+  assert.equal(estimate.planSteps, 1);
+  assert.equal(estimate.trials, 1);
+  assert.deepEqual(estimate.probes, { controlledMutation: 1, historical: 0, cleanControls: 1, gameability: 0 });
+  // Clean, mutated and one restored re-pass at the minimum; reExecutionCap more re-passes at the maximum.
+  assert.deepEqual(estimate.preflight.qualification, { minimum: 3, maximum: 3 + estimate.reExecutionCap });
+  assert.ok(estimate.preflight.legs > 0);
+  assert.equal(estimate.preflight.minimum, 3 + estimate.preflight.legs);
+  assert.equal(estimate.run.trials.arms, 2);
+  assert.equal(estimate.run.minimum, estimate.preflight.minimum + 1 + 2);
+
+  const preflight = test.cli(project.folder, 'preflight', [], project.env);
+  assert.equal(preflight.status, 0, preflight.output);
+  assert.equal(launches(project), estimate.preflight.minimum, 'preflight launched the target another number of times than estimated');
+  const before = launches(project);
+  const ran = test.cli(project.folder, 'run', [], project.env);
+  assert.equal(ran.status, 0, ran.output);
+  assert.equal(launches(project) - before, estimate.run.minimum, 'run launched the target another number of times than estimated');
+
+  // A historical probe counts its fail-before and pass-after arms, and no re-pass.
+  const engine = await loadEngine();
+  const evaluation = read(path.join(project.folder, 'evaluation.json'));
+  const historical = read(path.join(project.folder, 'probes', 'P-002.probe.json'));
+  historical.probeId = 'P-004';
+  historical.defects[0].manifestationWitness.legId = 'manifest-historical';
+  historical.defects[0].manifestationWitness.relation.operands[0].pointer = '/interactions/manifest-historical/stdout';
+  historical.defects[0].source = 'natural';
+  historical.qualification = { route: 'historical', fixCommit: '0123456789abcdef0123456789abcdef01234567' };
+  write(path.join(project.folder, 'probes', 'P-004.probe.json'), historical);
+  const [view] = planningViews({ folder: project.folder, evaluation, partition: undefined });
+  const withHistorical = await estimateView({
+    engine,
+    folder: project.folder,
+    evaluation,
+    contract: view.view.contract,
+    selectedProbeIds: null,
+  });
+  assert.deepEqual(withHistorical.probes, { controlledMutation: 1, historical: 1, cleanControls: 1, gameability: 0 });
+  assert.ok(!withHistorical.notes.some((note) => note.includes('preflight planning refuses')), withHistorical.notes.join('; '));
+  assert.deepEqual(withHistorical.preflight.qualification, { minimum: 3 + 2, maximum: 3 + estimate.reExecutionCap + 2 });
+  assert.equal(withHistorical.preflight.legs, estimate.preflight.legs + 1);
+  assert.equal(withHistorical.run.trials.arms, 3);
+  fs.rmSync(path.join(project.folder, 'probes', 'P-004.probe.json'));
+}
+
+function checkMaxCalls() {
+  const project = test.project('max-calls', () => {}, { marker: true });
+  const [estimate] = estimateOf(project).partitions;
+  for (const [command, figures] of [
+    ['preflight', estimate.preflight],
+    ['run', estimate.run],
+  ]) {
+    const refused = test.cli(project.folder, command, ['--max-calls', String(figures.maximum - 1)], project.env);
+    assert.equal(refused.status, 64, `${command}: ${refused.output}`);
+    assert.match(
+      refused.stdout,
+      new RegExp(`up to ${figures.maximum} target invocations \\(at least ${figures.minimum}\\), over --max-calls`),
+    );
+    assert.equal(launches(project), 0, `${command} launched the target past its budget`);
+    assert.deepEqual(runDirectories(project.folder), [], `${command} wrote a run directory past its budget`);
+  }
+  const malformed = test.cli(project.folder, 'preflight', ['--max-calls', 'ten'], project.env);
+  assert.equal(malformed.status, 64, malformed.output);
+  const allowed = test.cli(project.folder, 'preflight', ['--max-calls', String(estimate.preflight.maximum)], project.env);
+  assert.equal(allowed.status, 0, allowed.output);
+  assert.match(allowed.stderr, /call budget: this preflight makes \d+ to \d+ target invocations, within --max-calls/);
+}
+
+function checkProbeSelection() {
+  const project = test.project('probe-selection', ({ folder }) => addSeededProbe(folder, 'P-003', 'manifest-lenient-3'), {
+    marker: true,
+  });
+  for (const [name, pattern] of [
+    ['P-404', /P-404 is no committed probe/],
+    ['P-001', /P-001 is a clean-control, and --probe names seeded probes/],
+  ]) {
+    const refused = test.cli(project.folder, 'preflight', ['--probe', name], project.env);
+    assert.equal(refused.status, 64, refused.output);
+    assert.match(refused.stdout, pattern);
+  }
+  const before = launches(project);
+  const selected = test.cli(project.folder, 'preflight', ['--probe', 'P-003'], project.env);
+  assert.equal(selected.status, 0, selected.output);
+  const run = test.latest(project.folder);
+  assert.deepEqual(read(path.join(run, 'run.json')).probeSelection, ['P-003']);
+  assert.deepEqual(fs.readdirSync(path.join(run, 'qualification')), ['P-003']);
+  assert.deepEqual(
+    read(path.join(run, 'probes.json')).map((probe) => probe.probeId),
+    ['P-003'],
+  );
+  const legs = fs.readdirSync(path.join(run, 'observations'));
+  assert.ok(legs.some((leg) => leg.endsWith('-manifest-lenient-3.json')));
+  assert.ok(!legs.some((leg) => leg.endsWith('-manifest-lenient.json')));
+  // Three qualification arms of one step, and the legs planned over the one probe.
+  assert.equal(launches(project) - before, 3 + legs.length);
+
+  const heldOut = test.project('probe-outside-partition', ({ folder }) => {
+    const manifest = path.join(folder, 'evaluation.json');
+    write(manifest, { ...read(manifest), heldOutProbes: ['P-002'] });
+  });
+  const outsidePartition = test.cli(heldOut.folder, 'preflight', ['--partition', 'development', '--probe', 'P-002'], heldOut.env);
+  assert.equal(outsidePartition.status, 64, outsidePartition.output);
+  assert.match(outsidePartition.stdout, /P-002 is not in the development partition/);
+}
+
+async function main() {
+  try {
+    checkDuplicateLeg();
+    checkPartitionsShareALeg();
+    await checkEstimateMatchesLaunches();
+    checkMaxCalls();
+    checkProbeSelection();
+    console.log('tea-evaluate estimate: all checks passed');
+  } finally {
+    test.cleanup();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

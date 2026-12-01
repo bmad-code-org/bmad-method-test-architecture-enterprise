@@ -241,6 +241,8 @@ function refusal({ folder, selectedProbeIds = null }) {
  *   (`tea-evaluate ci`'s twin run asks for the scoring policy's `minimumTrialCount`); the evaluation's own when absent
  * @param {boolean} [options.beforeState] record a before state: a clean control that declares a known defect
  *   (`before-state.js`) may fail its baseline, and the run is marked so it is never accepted as a baseline
+ * @param {number} [options.maxCalls] refuse with exit 64, before anything starts, a run whose maximum target invocations
+ *   (`estimate.js`: the preflight, the clean-control qualification and every launching trial) exceed it
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {(line: string) => void} [options.log]
  * @param {number} [options.progressIntervalMs] heartbeat interval used by integration tests
@@ -248,7 +250,17 @@ function refusal({ folder, selectedProbeIds = null }) {
  */
 function runRunCommand(
   folder,
-  { fromWorkingTree = false, partition, trials, seed, beforeState = false, env = process.env, log = () => {}, progressIntervalMs } = {},
+  {
+    fromWorkingTree = false,
+    partition,
+    trials,
+    seed,
+    beforeState = false,
+    maxCalls,
+    env = process.env,
+    log = () => {},
+    progressIntervalMs,
+  } = {},
 ) {
   if (trials !== undefined && !(Number.isInteger(trials) && trials >= 1))
     return Promise.resolve(
@@ -268,7 +280,7 @@ function runRunCommand(
   } catch {
     // The pipeline's check reports malformed source files with authoring findings; it keeps the partition, so a development
     // run still does not open the held-out plan.
-    return runPipeline(folder, { command: 'run', partition, fromWorkingTree, seed, env, log, progressIntervalMs });
+    return runPipeline(folder, { command: 'run', partition, fromWorkingTree, seed, maxCalls, trials, env, log, progressIntervalMs });
   }
   if (selection.refusal !== undefined) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...selection.refusal }));
   const { selectedProbeIds } = selection;
@@ -282,6 +294,8 @@ function runRunCommand(
     selectedProbeIds,
     fromWorkingTree,
     seed,
+    maxCalls,
+    trials,
     env,
     log,
     progressIntervalMs,

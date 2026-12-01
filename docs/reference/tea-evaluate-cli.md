@@ -6,14 +6,15 @@ description: 'Commands, exit codes, a platform checklist and a command sequence 
 # tea-evaluate CLI
 
 `tea-evaluate` is the runtime behind the Evaluate skill (`bmad-tea-evaluate`).
-It validates an evaluation folder, qualifies each seeded probe in a disposable workspace, runs every arm a probe needs as sealed trial sets, scores them through `eval-quality score`, compares the result with a committed baseline and runs the checks of one CI tier from the evaluation's own plan.
-Eight subcommands cover those jobs. A ninth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
+It validates an evaluation folder, estimates the target calls a run makes, qualifies each seeded probe in a disposable workspace, runs every arm a probe needs as sealed trial sets, scores them through `eval-quality score`, compares the result with a committed baseline and runs the checks of one CI tier from the evaluation's own plan.
+Nine subcommands cover those jobs. A tenth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
 TEA also ships `tea-skill-runner`, the command an evaluation registers to run a skill.
 
 | Command                   | What it does                                                                      | Exit codes                           |
 | ------------------------- | --------------------------------------------------------------------------------- | ------------------------------------ |
 | [`check`](#check)         | Validates the folder and lists every authoring defect                             | 0, 10, 12, 64                        |
 | [`digest`](#digest)       | Writes `corpus-index.json` and prints a digest                                    | 0, 10, 12, 64                        |
+| [`estimate`](#estimate)   | Prints the fewest and the most target invocations of `preflight` and `run`        | 0, 10, 12, 64                        |
 | [`preflight`](#preflight) | Qualifies each seeded probe and drives the preflight legs against the real target | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`run`](#run)             | Runs the preflight, then every arm a probe needs, and seals the trials            | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`status`](#status)       | Reads a run's current progress; `--follow` reports updates until it ends          | 0, 12, 64                            |
@@ -71,9 +72,11 @@ Run it from the project root:
 ```bash
 npm exec --prefix evals -- tea-evaluate digest --evaluation evals/my-evaluation
 npm exec --prefix evals -- tea-evaluate check --evaluation evals/my-evaluation
-npm exec --prefix evals -- tea-evaluate run --evaluation evals/my-evaluation
+npm exec --prefix evals -- tea-evaluate estimate --evaluation evals/my-evaluation
+npm exec --prefix evals -- tea-evaluate run --evaluation evals/my-evaluation --max-calls 200
 ```
 
+`estimate` prints how many times `preflight` and `run` can launch the target, and `--max-calls` makes `run` refuse to start when its maximum is over your budget.
 `run` starts with the whole preflight, so a separate `preflight` is an optional diagnostic step: it qualifies the probes and drives the preflight legs without running trials.
 Under a `partitionPlan`, add `--partition development` to `run` while you author and `--partition held-out` after the development review; omitted, `run` runs both partitions.
 `run` prints its invocation ID as it starts and again on its last line, and keeps its records under `runs/<invocationId>/`.
@@ -288,6 +291,7 @@ The rules:
 | `adapter`                  | a registry that declares an HTTP target while the folder holds no regular `adapter/http-probe-port.mjs` in a real `adapter/` directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `requirements`             | `evaluation.json` records no requirements statement, `requirements.md` is absent, is not a regular file in the evaluation folder (a link, or a file swapped for a pipe, is refused) or its bytes differ from the digest `evaluation.json` records, or the contract's `sourceSpecDigest` is not the digest of those bytes: a requirements change the contract has not absorbed blocks the pull request (contract-source freshness)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `target-findings`          | A `target-findings.json` that names another evaluation, lists findings out of ID order, cites evidence the run on disk does not hold or that contradicts its source (see [Target findings](#target-findings)), cites a held-out probe beyond its gap-view row, quotes an excerpt its record does not hold, hands off to a file that is absent or does not name the finding, measures from a run other than its evidence, with receipts the scores do not bear out or with an after run another this-pr finding does not share, or decides this-pr a problem the rerun showed. A behavior the contract does not declare and a probe `probes/` does not hold are `reference` findings, a repeated ID is `duplicate-id`, and a shape the schema refuses is `schema`. Under `--ready`, the readiness items below are findings too.                                                                                                                                    |
+| `preflight-plan`           | seeded probes whose preflight legs eval-quality refuses to plan, such as two manifestation witnesses that claim one `legId`; see [Offline preflight planning](#offline-preflight-planning)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `ci-plan` family           | A malformed plan; duplicate checks; commands, triggers, placements, defaults, or tier lists that disagree; `evaluation.json` `tiers` that differ from the tiers the plan places a check on; missing reasons; unresolved placeholders; invalid gate IDs; checks that do not apply to the evaluation; deterministic checks placed off `pr`; or live checks placed on `pr`. See [The plan](#the-plan).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 An evaluator of an unknown kind, and a `command` or `sealed-brief-agent` evaluator with no `timeoutMs`, fail the `evaluation.json` schema (`schema`).
@@ -318,6 +322,21 @@ warning: target-findings.json: [target-findings] finding T-002 is undecided; dec
 
 A `baseline/qualification/` reference must resolve to a regular file inside the folder.
 The `compare` command runs the `baseline-digest` rule too, before it reads a baseline's evidence (see [Comparing](#comparing)).
+
+### Offline preflight planning
+
+eval-quality plans the preflight legs from the qualified probes, so on its own `preflight` meets a plan the engine refuses only after it has qualified every seeded probe against the target.
+`check` makes the same plan first, offline: it builds the qualified probe each seeded probe would become, with placeholder digests and evidence the plan never reads, and asks eval-quality to plan the legs, launching nothing.
+It plans each partition the evaluation runs: the whole evaluation when `evaluation.json` declares no `partitionPlan`, and otherwise the development partition, the held-out partition and both together, since `run` with no `--partition` runs both.
+A `check` that `preflight --partition development` runs plans the development partition alone and opens nothing held out.
+A refused plan is a `preflight-plan` finding on the probe file the refusal names, with eval-quality's own reason, and `check`, `estimate`, `preflight` and `run` exit 10 before any target runs.
+The plan runs on a folder with no other finding, because it reads the contract, the probes and their mutations as the other rules accepted them.
+
+```text
+probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refuses the seeded probes: malformed-operator-expression in Probe[probeId=P-003].defects[defectId=D-003].manifestationWitness.legId: leg id "manifest-lenient" is already claimed by another planned leg; two legs sharing a probeId cannot be told apart (AD-10, NFR9); preflight and run would stop here only after qualifying every seeded probe against the target
+```
+
+Give every seeded probe's manifestation witness its own `legId`.
 
 ## target-findings
 
@@ -396,6 +415,63 @@ The path is relative to the evaluation folder.
 It exits 64 with one line on stderr for an absolute path, a path with a `..` segment, a symbolic link at any component, a directory, a file the folder does not hold, a path that cannot be read, an entry that is not a regular file or a file that changed while it was read, and for `--file` together with `--calibration-inputs`.
 Change one byte of the file and the printed digest changes.
 
+## estimate
+
+`estimate` checks the folder, then prints, as JSON, the fewest and the most times `preflight` and `run` launch the target for each partition they run.
+It launches nothing and writes nothing under the evaluation folder.
+Run it before a live `preflight` or `run`, and give the maximum to whoever approves the spend.
+
+```bash
+npm exec --prefix evals -- tea-evaluate estimate --evaluation evals/my-evaluation
+npm exec --prefix evals -- tea-evaluate estimate --evaluation evals/my-evaluation --partition development
+```
+
+| Option                | Meaning                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--evaluation <path>` | The evaluation folder, or its `evaluation.json`. Required.                                                                                                    |
+| `--partition <name>`  | `development` or `held-out`. Omitted, every partition the evaluation runs: the whole evaluation, or under a `partitionPlan` each partition and both together. |
+
+Exit codes:
+
+- `0`: the estimate is printed.
+- `10`: a `check` finding, printed as `check` prints it, or a held-out partition with no probe.
+- `12`: `eval-quality` is not installed.
+- `64`: `--evaluation` is missing or `--partition` names an unknown partition.
+
+One target invocation is one interaction-plan step of one arm, or one preflight leg. The figures follow the runtime's own steps:
+
+- `preflight`: each `controlled-mutation` probe runs its clean arm, its mutated arm and one restored re-pass, and up to `1 + reExecutionCap` re-passes when a re-pass does not hold; each `historical` probe runs its fail-before and pass-after arms; a gameability probe launches nothing; then one invocation per planned leg ([Offline preflight planning](#offline-preflight-planning) counts them).
+- `run`: the whole preflight, one clean arm that qualifies every clean control, and `trials` trials of each arm that launches the target: the clean arm, one arm per mutation and one per pre-fix revision or release. A gameability arm and a `records` evaluator's imported trials launch nothing.
+
+The minimum is a run that passes with each restored re-pass holding at its first attempt, and the maximum spends every re-pass.
+A step the runtime does not issue (an `after` step that never ran, a captured value that is absent) and a historical probe the runtime refuses lower both figures.
+A run that stops part way has spent part of them, and a rerun starts again from the first probe.
+Calls an evaluator makes (a rubric judge, a sealed-brief agent and its qualification attempts, a command evaluator) are not target invocations: `notes` names them, uncounted.
+
+Output over the verdict evaluation of one controlled-mutation probe and one clean control, one plan step, three trials and `reExecutionCap` 2 (abridged):
+
+```json
+{
+  "unit": "target invocations",
+  "partitions": [
+    {
+      "partition": "both",
+      "planSteps": 1,
+      "trials": 3,
+      "reExecutionCap": 2,
+      "probes": { "controlledMutation": 1, "historical": 0, "cleanControls": 1, "gameability": 0 },
+      "preflight": { "minimum": 8, "maximum": 10, "qualification": { "minimum": 3, "maximum": 5 }, "legs": 5 },
+      "run": { "minimum": 15, "maximum": 17, "cleanControlQualification": 1, "trials": { "arms": 2, "invocations": 6 } },
+      "notes": []
+    }
+  ]
+}
+```
+
+Standard error carries one summary line per partition, such as `tea-evaluate estimate: evaluation: preflight 8 to 10, run 15 to 17 target invocations (run includes its preflight)`.
+`partition` is `both` for an evaluation with no `partitionPlan`.
+`--max-calls` on `preflight` and `run` holds a command to this maximum before it starts.
+
 ## preflight
 
 `preflight` qualifies each seeded probe in a disposable workspace, drives the preflight legs against the real target and takes the verdict from `eval-quality preflight`.
@@ -403,7 +479,7 @@ Change one byte of the file and the printed digest changes.
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition development|held-out]
+tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition development|held-out] [--probe <probeId>]... [--max-calls <n>]
 ```
 
 Examples, for an evaluation with no `partitionPlan` and for the development partition of one that declares it:
@@ -418,6 +494,8 @@ npm exec --prefix evals -- tea-evaluate preflight --evaluation evals/my-evaluati
 | `--evaluation <path>` | The evaluation folder, or its `evaluation.json`. Required.                                                                                 |
 | `--from-working-tree` | Evaluate the working tree, uncommitted work included, in a temporary copy recorded as `dirty: true`. A dirty run cannot become a baseline. |
 | `--partition <name>`  | `development` or `held-out`. Required when `evaluation.json` declares a `partitionPlan`; otherwise omitting it qualifies every probe.      |
+| `--probe <probeId>`   | Qualify only this seeded probe, and plan the legs over it alone. Repeat it to name several. `run.json` records them as `probeSelection`.   |
+| `--max-calls <n>`     | Refuse to start, with exit 64, when the preflight can launch the target more than `n` times (see [estimate](#estimate)).                   |
 
 Exit codes:
 
@@ -427,7 +505,7 @@ Exit codes:
 - `10`: an authoring defect: a `check` finding, a leg the registry does not authorize, or a mutation whose `find` text does not occur exactly once.
 - `11`: an evaluation weakness: a seeded probe whose clean arm does not pass or whose mutated arm does not fail, a historical probe that does not fail before its fix or pass after it, or a gameability probe whose degenerate response the naive oracle rejects or the disciplined oracle accepts.
 - `12`: infrastructure: a workspace that cannot be made, a target that cannot launch, a restore that fails, a change to your project during the run, or an engine stage that cannot run.
-- `64`: `--evaluation` is missing, `--partition` names an unknown partition, or `--partition` is missing over a `partitionPlan`.
+- `64`: `--evaluation` is missing, `--partition` names an unknown partition, `--partition` is missing over a `partitionPlan`, `--probe` names no committed probe, a probe outside the partition or one that is no seeded probe, or `--max-calls` is below the preflight's maximum target invocations.
 
 Output of a passing preflight over the one-skill evaluation in [The evaluation.json fields](/docs/reference/tea-evaluate-manifest.md#the-evaluationjson-fields) (the invocation ID differs on every run):
 
@@ -460,6 +538,13 @@ With `--partition`, only that partition's seeded probes are qualified, over the 
 When `evaluation.json` declares a `partitionPlan`, `--partition` is required: a `preflight` with no `--partition` exits 64 and names the flag and both values, because it would derive the both view and launch the held-out request.
 Preflight `development` while you author, and `held-out` after the development review.
 An evaluation with no `partitionPlan` preflights with no flag and qualifies every probe.
+
+`--probe` is the cheap check of one seeded probe before the whole suite: it qualifies the named probes alone, plans the legs over them alone, and takes a verdict that covers them alone.
+A clean control or a gameability probe is refused, since `preflight` qualifies seeded probes.
+`run` always qualifies every probe of its partition, so preflight the whole partition, or let `run` do it, before you read a run's result.
+
+`--max-calls <n>` holds the preflight to a budget: when [estimate](#estimate)'s maximum for it is above `n`, it exits 64 naming both, before any workspace is made or any target launched.
+Within the budget it prints `call budget: this preflight makes <minimum> to <maximum> target invocations, within --max-calls <n>` and goes on.
 
 `preflight` checks the harness against the real target before trials begin.
 Each invocation writes `runs/<invocationId>/` and creates `runs/.gitignore` on the first run.
@@ -511,7 +596,7 @@ It starts with the whole preflight, so a run that cannot qualify its probes stop
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-evaluate run --evaluation <path> [--from-working-tree] [--partition development|held-out] [--seed <value>] [--before-state]
+tea-evaluate run --evaluation <path> [--from-working-tree] [--partition development|held-out] [--seed <value>] [--before-state] [--max-calls <n>]
 ```
 
 Examples, over both partitions and over the development partition with the uncommitted working tree:
@@ -528,6 +613,7 @@ npm exec --prefix evals -- tea-evaluate run --evaluation evals/my-evaluation --p
 | `--partition <name>`  | `development` or `held-out`. Omitted, `run` runs both partitions.                                                                                                                                                        |
 | `--seed <value>`      | Seed the `matcher` bindings of the interaction plan and record the seed in `run.json`. The same seed repeats the same bytes.                                                                                             |
 | `--before-state`      | Record the starting point of a target with known defects: a clean control that declares its defect may fail its baseline. The run is never accepted as a baseline (see [Record a before state](#record-a-before-state)). |
+| `--max-calls <n>`     | Refuse to start, with exit 64, when the run can launch the target more than `n` times, its preflight included (see [estimate](#estimate)).                                                                               |
 
 Exit codes:
 
@@ -537,7 +623,7 @@ Exit codes:
 - `10`: an authoring defect: a trial request the registry does not authorize, no scoring policy, a clean control whose behavior declares no oracle, a probe `eval-quality` refuses, an evaluation layer it cannot use, or records a `records` evaluator imported that are missing or off their schema.
 - `11`: an evaluation weakness: a clean control whose baseline does not pass (under `--before-state`, one that does not declare a known defect, or whose oracles cannot decide), a rubric scorer below `judgeCalibration.minimumAgreement`, or a sealed-brief agent below `evaluatorQualification.minimumAgreement`, besides the causes `preflight` lists.
 - `12`: infrastructure: a trial that cannot run, exits an infrastructure code or is stopped by a signal from outside, a rubric judge or an evaluator that cannot answer, a run whose every probe was refused, a change to your project during the run, or a run directory holding an entry the runtime did not write, besides the causes `preflight` lists.
-- `64`: `--evaluation` is missing, `--partition` names an unknown partition, or `--before-state` finds no clean control that declares a known defect in the evaluation or the selected partition.
+- `64`: `--evaluation` is missing, `--partition` names an unknown partition, `--before-state` finds no clean control that declares a known defect in the evaluation or the selected partition, or `--max-calls` is below the run's maximum target invocations.
 
 The last lines of a run over the same one-skill evaluation, which seals three trial sets of three trials:
 
@@ -1254,4 +1340,4 @@ For `ci`, the final exit is the most severe blocking result in the order given b
 | 11   | Evaluation weakness: a probe fails to distinguish its arms, a clean control fails, judge calibration falls below `judgeCalibration.minimumAgreement`, or a sealed-brief agent fails `evaluatorQualification.minimumAgreement`. `ci` also uses 11 for oracle disagreement or a stale baseline on `release`.                                                                                                                                                                                                                                                                                                                                                                 |
 | 12   | infrastructure: a process cannot run, a resource ceiling is exceeded, evidence cannot be verified, or the baseline cannot be swapped safely. For `score`: a staged evidence artifact that fails eval-quality's published schema, names another corpus or carries no outcome for its probe; an input that changed or appeared while a call ran; or a call whose staged artifact, exit or `eval-quality:` diagnostic lines the held inputs do not reproduce. For evaluator qualification: an input that changed or was not the bytes the runtime wrote, or a staged artifact, exit or `eval-quality:` line the held bytes do not give. `ci` uses it when a check cannot run. |
 | 13   | `ci`: evaluation evidence drift. Replaying the committed baseline changed, added, or omitted verdicts, evidence artifacts, score call records, strength aggregates, or floors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, or an invalid `ci` tier. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, an invalid `ci` tier, or a `--max-calls` budget below the command's maximum target invocations. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                                                                             |

@@ -137,10 +137,26 @@ const PHASE_INTERFACE = 'tea-atdd-runner';
 const PHASE_OPERATION = 'generate-red-phase-tests';
 
 /** Declares the valid fixture's operation on a second interface too, phased as `secondPhase`, with a registry entry to serve it. */
+/**
+ * A copy of `operation` whose sensitivity witness legs carry `suffix`, so a cloned operation plans legs of its own: two planned
+ * legs that share an ID are a plan eval-quality refuses, which `check` reports as `preflight-plan`.
+ */
+function withOwnWitnessLegs(operation, suffix) {
+  const copy = structuredClone(operation);
+  if (!copy.sensitivityWitness) return copy;
+  let text = JSON.stringify(copy.sensitivityWitness);
+  for (const { legId } of operation.sensitivityWitness.legs) {
+    text = text.replaceAll(`"${legId}"`, `"${legId}-${suffix}"`).replaceAll(`/interactions/${legId}/`, `/interactions/${legId}-${suffix}/`);
+  }
+  copy.sensitivityWitness = JSON.parse(text);
+  return copy;
+}
+
 function declareOnSecondInterface(folder, secondPhase = 'process') {
   editJson(folder, 'contract.json', (value) => {
     const other = structuredClone(value.permittedInterfaces[0]);
     other.logicalId = 'second-interface';
+    other.operations = other.operations.map((operation) => withOwnWitnessLegs(operation, 'second'));
     value.permittedInterfaces.push(other);
   });
   editJson(folder, 'evaluation.json', (value) => {
@@ -1116,7 +1132,11 @@ async function checkReportCollidingWithAnyOperation() {
     value.permittedInterfaces.push({
       ...structuredClone(grader),
       logicalId: 'status',
-      operations: ['status-a', 'status-b'].map((operationId) => ({ ...structuredClone(original), operationId, pathTemplate: '/status/x' })),
+      operations: ['status-a', 'status-b'].map((operationId) => ({
+        ...withOwnWitnessLegs(original, operationId),
+        operationId,
+        pathTemplate: '/status/x',
+      })),
     });
   });
   editJson(unrelated, 'evaluation.json', (value) => {

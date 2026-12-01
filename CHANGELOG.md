@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `tea-evaluate estimate --evaluation <folder> [--partition <name>]` prints, as JSON, the minimum and maximum target invocations of `preflight` and `run` for each partition, derived from the runtime's own steps: qualification arms and restored re-passes up to `reExecutionCap`, the planned preflight legs, the clean-control qualification and every launching trial. It launches nothing.
+- `preflight` and `run` take `--max-calls <n>` and exit 64 before anything starts when their maximum target invocations exceed it.
+- `preflight --probe <probeId>`, repeatable, qualifies only the named seeded probes and plans the legs over them alone; `run.json` records them as `probeSelection`.
+
+### Changed
+
+- `tea-evaluate check` plans the preflight legs offline over each partition's seeded probes through eval-quality, so a plan the engine refuses, such as two manifestation witnesses claiming one `legId`, is a `preflight-plan` finding (exit 10) before any target runs. Before, `preflight` and `run` found it only after qualifying every seeded probe against the target.
+- The Evaluate skill's run guidance budgets target calls with `estimate` and `--max-calls`, and proves a single repaired probe with `preflight --probe`.
+
 ## [4.7.1] - 2026-12-01
 
 ### Fixed

@@ -94,6 +94,7 @@ const { chanceMountNotes, lossyLegs, mountRefusal, mountsOfEveryLeg } = require(
 const { MANIFEST_NAME } = require('./folder');
 const { engineVersion, loadEngine } = require('./engine');
 const { runEngineStage } = require('./engine-cli');
+const { estimateView } = require('./estimate');
 const { evaluateOracles, oraclesOfBehaviors } = require('./evaluator');
 const { answersForView, degenerateResponsePath, qualifyGameabilityProbes } = require('./gameability');
 const {
@@ -462,9 +463,13 @@ function writeQualificationEvidence(writer, directory, { probe, evidence, worksp
  *   `partitionPlan`, since it would derive the both view and launch the held-out request (Story 1.111).
  *   The command line sets it.
  *   The CI `preflight-live` check, which is no authoring step, calls with the both view
+ * @param {string[]} [options.probes] qualify only these seeded probes (`--probe`), each one the partition selects; the legs are
+ *   planned over them alone and `run.json` names them in `probeSelection`. A name that is no seeded probe of the partition exits 64
+ * @param {number} [options.maxCalls] refuse with exit 64, before anything starts, a preflight whose maximum target invocations
+ *   (`estimate.js`) exceed it
  * @returns {Promise<PreflightOutcome>}
  */
-function runPreflightCommand(folder, { partition, requirePartition = false, ...options } = {}) {
+function runPreflightCommand(folder, { partition, requirePartition = false, probes, ...options } = {}) {
   const unknown = unknownPartition(partition);
   if (unknown !== null) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...unknown }));
   let selection;
@@ -485,7 +490,41 @@ function runPreflightCommand(folder, { partition, requirePartition = false, ...o
   if (selection.refusal !== undefined) {
     return Promise.resolve(new PreflightOutcome({ stage: 'check', ...selection.refusal }));
   }
-  return runPipeline(folder, { ...options, command: 'preflight', partition, selectedProbeIds: selection.selectedProbeIds });
+  if (probes === undefined) {
+    return runPipeline(folder, { ...options, command: 'preflight', partition, selectedProbeIds: selection.selectedProbeIds });
+  }
+  const named = namedProbes(folder, { probes, partition, selectedProbeIds: selection.selectedProbeIds });
+  if (named.refusal !== undefined) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...named.refusal }));
+  return runPipeline(folder, {
+    ...options,
+    command: 'preflight',
+    partition,
+    selectedProbeIds: named.selectedProbeIds,
+    probeSelection: [...named.selectedProbeIds].sort(),
+  });
+}
+
+/**
+ * The seeded probes `--probe` names, or the usage refusal (exit 64) for a name that is no committed probe, one the partition does
+ * not select, or one that seeds no defect on a route this release qualifies. A clean control or a gameability probe is refused:
+ * a preflight qualifies seeded probes, and `run` qualifies the rest.
+ *
+ * @returns {{ selectedProbeIds: Set<string> } | { refusal: { exitCode: number, message: string } }}
+ */
+function namedProbes(folder, { probes, partition, selectedProbeIds }) {
+  const committed = new Map(committedProbes(folder).map(({ probe }) => [probe.probeId, probe]));
+  const problems = [];
+  for (const probeId of new Set(probes)) {
+    const probe = committed.get(probeId);
+    if (probe === undefined) problems.push(`${probeId} is no committed probe`);
+    else if (selectedProbeIds !== null && !selectedProbeIds.has(probeId)) problems.push(`${probeId} is not in the ${partition} partition`);
+    else if (!(Array.isArray(probe.defects) && probe.defects.length > 0) || !QUALIFIED_ROUTES.includes(probe.qualification?.route))
+      problems.push(
+        `${probeId} is a ${probe.qualification?.route ?? 'probe with no route'}, and --probe names seeded probes on the ${QUALIFIED_ROUTES.join(' or ')} route`,
+      );
+  }
+  if (problems.length > 0) return { refusal: { exitCode: 64, message: `--probe: ${problems.join('; ')}` } };
+  return { selectedProbeIds: new Set(probes) };
 }
 
 /**
@@ -511,6 +550,10 @@ function runPreflightCommand(folder, { partition, requirePartition = false, ...o
  * @param {string} [options.seed] matcher seed recorded in run.json
  * @param {'development'|'held-out'} [options.partition] the partition whose contract the run derives (`partition.js`); both when absent
  * @param {Set<string>|null} [options.selectedProbeIds] the probes the partition selects; every probe when null
+ * @param {string[]} [options.probeSelection] the seeded probes `--probe` named, recorded in run.json
+ * @param {number} [options.maxCalls] the most target invocations the command may make; one whose maximum estimate exceeds it is
+ *   refused (exit 64) before anything starts
+ * @param {number} [options.trials] trials per arm, for the estimate of a run that asks for a count other than evaluation.json's
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {(line: string) => void} [options.log]
  * @param {number} [options.progressIntervalMs] heartbeat interval, for tests and long-running runs
@@ -576,6 +619,9 @@ async function pipeline(
     prepare = () => null,
     afterVerdict = null,
     selectedProbeIds = null,
+    probeSelection,
+    maxCalls,
+    trials,
     partition,
     seed,
     progressIntervalMs = 30_000,
@@ -607,6 +653,27 @@ async function pipeline(
       exitCode: 12,
       message: `${unqualifiable.map(({ file, probe }) => `${file} (route ${probe.qualification?.route})`).join(', ')} seed a defect on a route this release does not qualify; it qualifies seeded probes on the ${QUALIFIED_ROUTES.join(' and ')} routes only, so a retry cannot pass`,
     });
+  }
+  // The call budget, held before anything starts: the most target invocations this command can make (`estimate.js`), over the
+  // contract and probes it runs.
+  if (maxCalls !== undefined) {
+    const estimate = await estimateView({
+      engine: await loadEngine(),
+      folder,
+      evaluation,
+      contract: view.contract,
+      selectedProbeIds,
+      trials,
+    });
+    const { minimum, maximum } = estimate[command];
+    if (maximum > maxCalls) {
+      return new PreflightOutcome({
+        stage: 'check',
+        exitCode: 64,
+        message: `this ${command} can make up to ${maximum} target invocations (at least ${minimum}), over --max-calls ${maxCalls}, so nothing was started; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
+      });
+    }
+    log(`call budget: this ${command} makes ${minimum} to ${maximum} target invocations, within --max-calls ${maxCalls}`);
   }
   // How every process the command starts is confined (Story 1.31), decided before anything starts: a host with no
   // mechanism refuses the command unless the evaluation opted out.
@@ -761,6 +828,7 @@ async function pipeline(
     }
     return await runInWorkspaces({
       command,
+      probeSelection,
       httpPort,
       confinement,
       evaluationDirty,
@@ -823,6 +891,7 @@ async function pipeline(
 
 async function runInWorkspaces({
   command,
+  probeSelection,
   httpPort,
   confinement,
   evaluationDirty,
@@ -893,6 +962,8 @@ async function runInWorkspaces({
     logins: registry.logins.map(({ scrubFile, ...login }) => ({ ...login, file: login.file === null ? null : CREDENTIALS_FILE })),
     adopterTree: { repository: before.repository === null ? null : REPOSITORY, unchanged: null },
     refused: [],
+    // The seeded probes `--probe` named: this preflight qualified them alone, so its verdict covers no other probe.
+    ...(probeSelection === undefined ? {} : { probeSelection }),
   };
   const progressStarted = progressStartedAt ?? Date.now();
   const progressCreatedAt = Date.now();

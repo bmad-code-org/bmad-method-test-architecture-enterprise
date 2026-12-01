@@ -16,10 +16,15 @@
  *                                             item's label-free scorerInput; with --file write nothing and print
  *                                             eval-quality's digestBytes over the bytes of one file the folder
  *                                             holds, named relative to the folder (--file and --calibration-inputs cannot be combined)
+ *   tea-evaluate estimate --evaluation <path> [--partition <development|held-out>]
+ *                                             check the folder, then print, as JSON, the fewest and the most target
+ *                                             invocations preflight and run make, per partition, launching nothing
  *   tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition <development|held-out>]
- *                                             qualify the seeded probes in a disposable workspace, drive the
- *                                             preflight legs and take the verdict from eval-quality
- *   tea-evaluate run --evaluation <path> [--from-working-tree] [--partition <development|held-out>]
+ *                          [--probe <probeId>]... [--max-calls <n>]
+ *                                             qualify the seeded probes (with --probe, only the named ones) in a
+ *                                             disposable workspace, drive the preflight legs and take the verdict
+ *                                             from eval-quality
+ *   tea-evaluate run --evaluation <path> [--from-working-tree] [--partition <development|held-out>] [--max-calls <n>]
  *                                             the preflight, then each arm (clean, mutated, historical,
  *                                             gameability) `trials` times in fresh workspaces, judged by the
  *                                             deterministic evaluator and any rubric judge, sealed as one
@@ -57,7 +62,9 @@
  *   2-5 also ci: the exit of each stage it runs (compile, seal, the replay's preflight and score, a live check's
  *       preflight, run and score), passed through the same way; 2 is also a probe class below its strength floor
  *       on the release tier
- *   10  authoring defect: every finding is printed, one per line (digest: an indexed entry it cannot digest, and with
+ *   10  authoring defect: every finding is printed, one per line (check, estimate, preflight and run: also a preflight
+ *       plan eval-quality refuses over a partition's seeded probes, found offline before any target runs; digest: an
+ *       indexed entry it cannot digest, and with
  *       --calibration-inputs an evaluator that is not records, a contract with no rubric, an unusable labelled file
  *       or a harness configuration that is absent, a link, not JSON or not an EvaluatorConfiguration;
  *       preflight: a leg the registry does not authorize, or a mutation whose find text does not occur
@@ -115,6 +122,8 @@
  *       command would derive the both view and launch the held-out request; the refusal names --partition and both
  *       values, and a folder with no partitionPlan preflights with no flag
  *   64  also run: --before-state over an evaluation, or a partition of it, with no clean control that declares a known defect
+ *   64  also preflight and run: --max-calls below the most target invocations the command can make, before anything starts;
+ *       preflight --probe naming no committed probe, a probe outside the partition, or one that is no seeded probe
  *   64  also digest --file: a path outside the folder, through a symbolic link, to a directory, to a file the folder
  *       does not hold or to something that is not a regular file, and --file with --calibration-inputs
  *   64  wiring defect: no --evaluation resolves, or the command line is malformed (preflight, run and score: or
@@ -141,6 +150,8 @@ const { runStatusCommand } = require('./lib/evaluate/status');
 const { TIERS } = require('./lib/evaluate/ci-plan');
 const { escapeUnprintable, findingLine } = require('./lib/evaluate/finding-lines');
 const { calibrationInputsOf } = require('./lib/evaluate/records-calibration');
+const { estimateView, planningViews } = require('./lib/evaluate/estimate');
+const { committedProbes, selectPartition, unknownPartition } = require('./lib/evaluate/partition');
 
 const EXIT_CODES = {
   ok: 0,
@@ -247,6 +258,56 @@ async function runDigest(options) {
 }
 
 /**
+ * Prints, as JSON, the target invocations preflight and run make over each partition they run (`estimate.js`); launches nothing
+ * and writes nothing under the folder. A folder `check` refuses is refused the same way (exit 10), since no estimate of a run
+ * that would stop at its check means anything.
+ */
+async function runEstimate(options) {
+  const unknown = unknownPartition(options.partition);
+  if (unknown !== null) throw new UsageError(unknown.message);
+  const folder = folderFrom(options);
+  const findings = await checkEvaluation(folder, { partition: options.partition });
+  if (findings.length > 0) {
+    for (const finding of findings) process.stdout.write(findingLine(finding.file, finding.rule, finding.message));
+    process.stderr.write(`${NAME} estimate: ${findings.length} authoring defect(s) in ${folder}; run tea-evaluate check\n`);
+    return EXIT_CODES.authoring;
+  }
+  const evaluation = JSON.parse(readFolderFile(folder, 'evaluation.json').bytes.toString('utf8'));
+  if (options.partition !== undefined) {
+    const selection = selectPartition({
+      partition: options.partition,
+      heldOutProbes: evaluation.heldOutProbes ?? [],
+      probes: committedProbes(folder),
+    });
+    if (selection.refusal !== undefined) {
+      process.stderr.write(`${NAME} estimate: ${selection.refusal.message}\n`);
+      return selection.refusal.exitCode;
+    }
+  }
+  const engine = await loadEngine();
+  const partitions = [];
+  for (const { partition, view, selectedProbeIds } of planningViews({ folder, evaluation, partition: options.partition })) {
+    partitions.push({ partition, ...(await estimateView({ engine, folder, evaluation, contract: view.contract, selectedProbeIds })) });
+  }
+  process.stdout.write(`${JSON.stringify({ unit: 'target invocations', partitions }, null, 2)}\n`);
+  for (const entry of partitions) {
+    const label = entry.partition === 'both' && evaluation.partitionPlan === undefined ? 'evaluation' : `${entry.partition} partition`;
+    process.stderr.write(
+      `${NAME} estimate: ${label}: preflight ${entry.preflight.minimum} to ${entry.preflight.maximum}, run ${entry.run.minimum} to ${entry.run.maximum} target invocations (run includes its preflight)\n`,
+    );
+  }
+  return EXIT_CODES.ok;
+}
+
+/** A --max-calls value: a non-negative integer, written in decimal digits. */
+function maxCallsOf(value) {
+  if (value === undefined) return;
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+    throw new UsageError(`--max-calls ${value} is not a whole number of calls`);
+  return Number(value);
+}
+
+/**
  * Runs one of the commands that drive the engine and prints its outcome.
  * Anything unexpected that stops one (an unwritable run directory, a
  * workspace that fails part way) is infrastructure, and exit 1 means nothing
@@ -289,6 +350,8 @@ function preflightCommand(options) {
     fromWorkingTree: options.fromWorkingTree === true,
     partition: options.partition,
     requirePartition: true,
+    probes: options.probe,
+    maxCalls: maxCallsOf(options.maxCalls),
   });
 }
 
@@ -298,6 +361,7 @@ function runCommand(options) {
     partition: options.partition,
     seed: options.seed,
     beforeState: options.beforeState === true,
+    maxCalls: maxCallsOf(options.maxCalls),
   });
 }
 
@@ -333,7 +397,9 @@ function buildProgram(run) {
   const program = new Command();
   program
     .name(NAME)
-    .description('Validate, digest, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.')
+    .description(
+      'Validate, digest, estimate, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.',
+    )
     .showHelpAfterError()
     .exitOverride()
     .configureOutput({ writeErr: (text) => process.stderr.write(text) });
@@ -362,6 +428,14 @@ function buildProgram(run) {
     .option('--file <path>', "print, and write nothing: eval-quality's digestBytes over this file, named relative to the evaluation folder")
     .action((options) => run(runDigest, options));
   program
+    .command('estimate')
+    .description(
+      'Check the folder, then print, as JSON, the fewest and the most target invocations preflight and run make per partition; launches nothing.',
+    )
+    .option('--evaluation <path>', 'the evaluation folder, or its evaluation.json')
+    .option('--partition <name>', 'development or held-out; omitted estimates every partition the evaluation runs')
+    .action((options) => run(runEstimate, options));
+  program
     .command('preflight')
     .description(
       'Qualify the seeded probes in a disposable workspace, drive the preflight legs and take the verdict from eval-quality preflight.',
@@ -372,6 +446,12 @@ function buildProgram(run) {
       '--partition <name>',
       'development or held-out; required when evaluation.json declares a partitionPlan, otherwise omitted qualifies every probe',
     )
+    .option(
+      '--probe <probeId>',
+      'qualify only this seeded probe; repeat it to name several (the verdict covers the named probes alone)',
+      (value, previous) => [...(previous ?? []), value],
+    )
+    .option('--max-calls <n>', 'refuse to start (exit 64) when the preflight can make more target invocations than this')
     .action((options) => run(preflightCommand, options));
   program
     .command('run')
@@ -380,6 +460,7 @@ function buildProgram(run) {
     .option('--from-working-tree', 'evaluate the working tree, uncommitted work included, in a temp copy recorded as dirty')
     .option('--partition <name>', 'development or held-out; omitted runs both')
     .option('--seed <value>', 'seed matcher bindings and record it in run.json')
+    .option('--max-calls <n>', 'refuse to start (exit 64) when the run can make more target invocations than this')
     .option(
       '--before-state',
       'record a before state: a clean control whose noKnownDefectStatement begins "Known defect at this revision:" may fail its baseline; the run is never accepted as a baseline',
@@ -467,7 +548,7 @@ async function main(argv) {
   } catch (error) {
     if (error instanceof UsageError) {
       process.stderr.write(
-        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
+        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|estimate|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
       );
       return EXIT_CODES.usage;
     }
