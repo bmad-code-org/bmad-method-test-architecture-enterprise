@@ -345,7 +345,8 @@ async function runDriven(name, command, options, extra) {
   return outcome.exitCode;
 }
 
-function preflightCommand(options) {
+// Async, so a usage error in an option (an unreadable --max-calls) rejects the command's promise and prints its diagnostic.
+async function preflightCommand(options) {
   return runDriven('preflight', runPreflightCommand, options, {
     fromWorkingTree: options.fromWorkingTree === true,
     partition: options.partition,
@@ -355,7 +356,7 @@ function preflightCommand(options) {
   });
 }
 
-function runCommand(options) {
+async function runCommand(options) {
   return runDriven('run', runRunCommand, options, {
     fromWorkingTree: options.fromWorkingTree === true,
     partition: options.partition,

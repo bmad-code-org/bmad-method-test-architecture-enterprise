@@ -237,6 +237,7 @@ function checkMaxCalls() {
   }
   const malformed = test.cli(project.folder, 'preflight', ['--max-calls', 'ten'], project.env);
   assert.equal(malformed.status, 64, malformed.output);
+  assert.match(malformed.stderr, /--max-calls ten is not a whole number of calls/);
   const allowed = test.cli(project.folder, 'preflight', ['--max-calls', String(estimate.preflight.maximum)], project.env);
   assert.equal(allowed.status, 0, allowed.output);
   assert.match(allowed.stderr, /call budget: this preflight makes \d+ to \d+ target invocations, within --max-calls/);
@@ -269,6 +270,14 @@ function checkProbeSelection() {
   assert.ok(!legs.some((leg) => leg.endsWith('-manifest-lenient.json')));
   // Three qualification arms of one step, and the legs planned over the one probe.
   assert.equal(launches(project) - before, 3 + legs.length);
+
+  // Two probes sharing one witness leg refuse the whole suite's plan, and `--probe` plans the one it names alone.
+  const shared = test.project('probe-shared-leg', ({ folder }) => addSeededProbe(folder, 'P-003', 'manifest-lenient'), {
+    marker: true,
+  });
+  assert.equal(test.cli(shared.folder, 'check', [], shared.env).status, 10);
+  const alone = test.cli(shared.folder, 'preflight', ['--probe', 'P-003'], shared.env);
+  assert.equal(alone.status, 0, alone.output);
 
   const heldOut = test.project('probe-outside-partition', ({ folder }) => {
     const manifest = path.join(folder, 'evaluation.json');

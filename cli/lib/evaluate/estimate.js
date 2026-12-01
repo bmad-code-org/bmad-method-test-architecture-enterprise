@@ -259,11 +259,12 @@ function refusalFile(refusal, probeFiles, legFiles) {
  *
  * @returns {Promise<Array<{ file: string, rule: string, message: string }>>}
  */
-async function planFindings({ engine, folder, evaluation, partition }) {
+async function planFindings({ engine, folder, evaluation, partition, probeIds }) {
   const findings = [];
   const reported = new Set();
   for (const { partition: name, view, selectedProbeIds } of planningViews({ folder, evaluation, partition })) {
-    const { seeded } = selectedRoles(folder, selectedProbeIds);
+    // `preflight --probe` plans the named probes alone, which its partition already holds.
+    const { seeded } = selectedRoles(folder, probeIds ?? selectedProbeIds);
     const { refusal, probeFiles, legFiles } = await planSelection({ engine, folder, evaluation, contract: view.contract, seeded });
     if (refusal === null) continue;
     // The both view repeats a refusal a partition already reported; it is reported once.

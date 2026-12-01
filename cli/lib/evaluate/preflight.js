@@ -493,7 +493,13 @@ function runPreflightCommand(folder, { partition, requirePartition = false, prob
   if (probes === undefined) {
     return runPipeline(folder, { ...options, command: 'preflight', partition, selectedProbeIds: selection.selectedProbeIds });
   }
-  const named = namedProbes(folder, { probes, partition, selectedProbeIds: selection.selectedProbeIds });
+  let named;
+  try {
+    named = namedProbes(folder, { probes, partition, selectedProbeIds: selection.selectedProbeIds });
+  } catch {
+    // A probe file that does not parse is an authoring finding the pipeline's check reports (exit 10).
+    return runPipeline(folder, { ...options, command: 'preflight', partition, selectedProbeIds: selection.selectedProbeIds });
+  }
   if (named.refusal !== undefined) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...named.refusal }));
   return runPipeline(folder, {
     ...options,
@@ -629,7 +635,12 @@ async function pipeline(
   },
   state,
 ) {
-  const findings = await checkEvaluation(folder, { env, partition });
+  // A `--probe` preflight plans its legs over the named probes alone, as it runs them; every other rule reads the whole folder.
+  const findings = await checkEvaluation(folder, {
+    env,
+    partition,
+    planProbeIds: probeSelection === undefined ? undefined : selectedProbeIds,
+  });
   if (findings.length > 0) {
     return new PreflightOutcome({ stage: 'check', exitCode: 10, message: `${findings.length} authoring defect(s)`, findings });
   }

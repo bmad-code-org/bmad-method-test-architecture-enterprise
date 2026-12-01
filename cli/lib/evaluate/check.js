@@ -2594,11 +2594,12 @@ function checkOperationPhases(report, evaluation, contract) {
  * @param {string[]} [options.scratch] the caller's list of directories it removes however it ends, a signal included, which holds the directory the engine's compile stage works in
  * @param {boolean} [options.ready] the pre-PR check (`check --ready`): what keeps `target-findings.json` from being ready for the pull request is a finding
  * @param {Array<{ file: string, rule: string, message: string }>} [options.readiness] without `ready`, receives those readiness items, which `check` prints as warnings
+ * @param {Set<string>} [options.planProbeIds] the seeded probes `preflight --probe` named: the offline preflight plan covers them alone
  * @returns {Promise<Array<{ file: string, rule: string, message: string }>>}
  */
 async function checkEvaluation(
   folder,
-  { platform = process.platform, env = process.env, partition, scratch, ready = false, readiness } = {},
+  { platform = process.platform, env = process.env, partition, scratch, ready = false, readiness, planProbeIds } = {},
 ) {
   const report = createFindings();
   const evaluation = parseInto(report, folder, MANIFEST_NAME);
@@ -2689,7 +2690,7 @@ async function checkEvaluation(
   // (`estimate.js`), on a folder with no other finding, since it reads the contract, the probes and their mutations as the checks
   // above accepted them.
   if (report.findings.length === 0) {
-    for (const found of await planFindings({ engine: context.engine, folder, evaluation, partition }))
+    for (const found of await planFindings({ engine: context.engine, folder, evaluation, partition, probeIds: planProbeIds }))
       report.add(found.file, found.rule, found.message);
   }
   const targetFindings = reviewTargetFindings(folder, {
