@@ -99,7 +99,8 @@ function planningProbe(folder, evaluation, probe) {
     digests,
     baselinePassEvidence: placeholderReference(probe.probeId, 'baseline-pass'),
     mutatedFailEvidence: placeholderReference(probe.probeId, 'mutated-fail'),
-    rollbackVerified: true,
+    // No rollback ran, so none is verified: the schema parses `false`, and the plan never reads the qualification gate.
+    rollbackVerified: false,
   });
 }
 
