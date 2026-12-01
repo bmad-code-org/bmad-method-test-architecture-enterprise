@@ -659,6 +659,66 @@ function checkFailures() {
   }
 }
 
+/** A runner timeout keeps scrubbed diagnostics in the failed arm's fault. */
+function checkFailedArmDiagnostics() {
+  for (const phase of ['baseline', 'mutated', 're-pass-1']) {
+    const fixture = makeProject(`fault-${phase}`, {
+      edit: ({ project, folder }) => {
+        const runner = 'bin/timeout-verdict.js';
+        editJson(path.join(folder, 'evaluation.json'), ({ registry: [entry] }) => {
+          entry.target = runner;
+          entry.infrastructureExitCodes.push(4);
+        });
+        // The fixture's mutated arm leaves residue in the workspace, which identifies the restored re-pass.
+        fs.writeFileSync(
+          path.join(project, runner),
+          `#!/usr/bin/env node
+const fs = require('node:fs');
+const policy = fs.readFileSync('rules/policy.txt', 'utf8');
+const phase = policy.includes('mode: lenient') ? 'mutated' : fs.existsSync('residue.txt') ? 're-pass-1' : 'baseline';
+if (phase === ${JSON.stringify(phase)}) {
+  process.stdout.write('runner started with ' + process.env.VERDICT_SECRET + '\\n');
+  process.stderr.write('Codex timed out using ' + process.env.VERDICT_SECRET + '\\n');
+  process.exitCode = 4;
+} else {
+  require('./verdict.js');
+}
+`,
+          { mode: 0o755 },
+        );
+      },
+    });
+    const before = adopterState(fixture.project);
+    const result = evaluate(['preflight', '--evaluation', fixture.folder], { ...fixture.temp.env, VERDICT_SECRET: SECRET });
+    const label = `a runner timeout in ${phase}`;
+    check(result.status === 12, `${label}: expected exit 12, got ${result.status}\n${result.output}`);
+    check(result.stdout.includes('infrastructure exit code'), `${label}: the CLI did not classify the exit as infrastructure`);
+    checkUntouched(label, fixture, before);
+    const runDirectory = runDirectoryOf(fixture.folder);
+    check(runDirectory !== null, `${label}: no run directory`);
+    if (runDirectory === null) continue;
+    check(qualifiedProbes(runDirectory).length === 0, `${label}: wrote a qualified probe`);
+    const qualification = path.join(runDirectory, 'qualification', 'P-002');
+    const fault = evidenceOf(path.join(qualification, 'fault.json'));
+    check(fault.phase === phase && fault.code === null, `${label}: the fault did not retain its phase and code`);
+    const step = fault.steps?.[0];
+    check(fault.steps?.length === 1 && step?.stepId === 'judge-run', `${label}: missing the failed interaction step`);
+    check(step?.request?.executable === 'verdict', `${label}: missing the failed request`);
+    check(step?.observation?.exitCode === 4, `${label}: missing the runner's exit code`);
+    check(step?.observation?.stdout?.value?.trim() === 'runner started with [redacted]', `${label}: missing scrubbed stdout`);
+    check(step?.observation?.stderr?.value?.trim() === 'Codex timed out using [redacted]', `${label}: missing scrubbed timeout stderr`);
+    for (const { file, text } of textsUnder(runDirectory)) {
+      check(!text.includes(SECRET), `${label}: ${path.relative(runDirectory, file)} holds the host credential`);
+    }
+    const rollback = evidenceOf(path.join(qualification, 'rollback.json'));
+    check(rollback.rollbackVerified === false && rollback.rePasses?.length === 0, `${label}: recorded a successful re-pass`);
+    check(
+      rollback.restoredDigest === (phase === 'baseline' ? null : rollback.preDigest),
+      `${label}: rollback evidence does not match the phase reached`,
+    );
+  }
+}
+
 /**
  * A target that writes outside its workspace (a path the host environment
  * hands it) during the mutated arm changes the adopter's tree, which the
@@ -2521,6 +2581,7 @@ const CASES = [
   { name: 'checkUncommittedWork', group: 'qualification-basics', run: () => checkUncommittedWork() },
   { name: 'checkCopyWorkspaces', group: 'qualification-basics', run: () => checkCopyWorkspaces() },
   { name: 'checkFailures', group: 'qualification-basics', run: () => checkFailures() },
+  { name: 'checkFailedArmDiagnostics', group: 'qualification-basics', run: () => checkFailedArmDiagnostics() },
   { name: 'checkAdopterTreeGuard', group: 'qualification-guards', run: () => checkAdopterTreeGuard() },
   { name: 'checkHookEnvironment', group: 'qualification-guards', run: () => checkHookEnvironment() },
   { name: 'checkRound2', group: 'qualification-guards', run: () => checkRound2() },

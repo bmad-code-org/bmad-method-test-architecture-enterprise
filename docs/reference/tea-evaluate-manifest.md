@@ -559,6 +559,8 @@ A probe that seeds a defect on the `controlled-mutation` route names its mutatio
 
 `rollbackVerified` is true only when step 5's digest and mode match and step 6 passes.
 The evidence goes to `runs/<invocationId>/qualification/<probeId>/`: `baseline-pass.json` and `mutated-fail.json` (each arm's requests, observations and oracle resolutions), `rollback.json` (`preDigest`, `mutatedDigest` and `restoredDigest` of the `targetArtifact`, each `sha256:` and the hex SHA-256 of its bytes, and every re-run), and `fault.json` when an arm could not run.
+`fault.json` names the failed phase (`baseline`, `mutated`, or `re-pass-<n>`) and includes any redacted interaction steps the arm captured before stopping.
+For a CLI step that returns an infrastructure exit, its observation includes the runner's exit code and captured stdout and stderr.
 The qualified probe, with the runtime's digests and references to that evidence, is checked against eval-quality's probe schema and its qualification gate, handed to `eval-quality preflight`, and written to `runs/<invocationId>/probes/` only once your project is confirmed unchanged after the legs.
 A step that fails writes no qualified probe:
 
