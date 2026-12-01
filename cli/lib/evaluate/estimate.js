@@ -67,12 +67,13 @@ function placeholderReference(probeId, phase) {
 }
 
 /**
- * The qualified probe the runtime would hand `runPreflight` for one committed seeded probe, its digests and evidence
- * references placeholders. Built by the same builders the qualification uses, so a planning refusal is the engine's verdict on
- * the authored fields. Null for a route this release does not qualify (`preflight` refuses those on its own) or a mutation file
- * that does not read.
+ * The qualified probe the runtime would hand `runPreflight` for one committed seeded probe, its digests, evidence references and
+ * mutation fields placeholders: the plan reads a probe's ID, schema version and defects with their witnesses, so nothing here is
+ * read from another file, and a mutation file that cannot be read never drops a probe's legs from the plan or the count. Built by
+ * the same builders the qualification uses, so a planning refusal is the engine's verdict on the authored fields. Null for a
+ * route this release does not qualify (`preflight` refuses those on its own).
  */
-function planningProbe(folder, evaluation, probe) {
+function planningProbe(evaluation, probe) {
   const digests = { implementationDigest: PLACEHOLDER_DIGEST, commitDigest: PLACEHOLDER_DIGEST, artifactDigest: PLACEHOLDER_DIGEST };
   if (probe.qualification?.route === 'historical') {
     return historicalProbe({
@@ -86,12 +87,12 @@ function planningProbe(folder, evaluation, probe) {
     });
   }
   if (probe.qualification?.route !== 'controlled-mutation') return null;
-  let mutation;
-  try {
-    mutation = readJson(path.join(folder, 'mutations', `${probe.qualification.mutation}.mutation.json`));
-  } catch {
-    return null;
-  }
+  const mutation = {
+    mutationSource: PLANNING_RUN_ID,
+    operator: { find: PLANNING_RUN_ID, replace: PLANNING_RUN_ID, occurrences: 1 },
+    targetArtifact: `mutations/${probe.qualification.mutation}.mutation.json`,
+    expectedObservableFailure: PLANNING_RUN_ID,
+  };
   return qualifiedProbe({
     probe,
     mutation,
@@ -243,13 +244,13 @@ function selectedRoles(folder, selectedProbeIds) {
  *
  * @returns {Promise<{ refusal: object|null, legIds: string[], probeFiles: Map<string, string>, legFiles: Map<string, string> }>}
  */
-async function planSelection({ engine, folder, evaluation, contract, seeded }) {
+async function planSelection({ engine, evaluation, contract, seeded }) {
   const probeFiles = new Map();
   const legFiles = new Map();
   const probes = [];
   for (const { file, probe } of seeded) {
     if (!QUALIFIED_ROUTES.has(probe.qualification?.route)) continue;
-    const planned = planningProbe(folder, evaluation, probe);
+    const planned = planningProbe(evaluation, probe);
     if (planned === null) continue;
     probes.push(planned);
     probeFiles.set(probe.probeId, file);
@@ -279,7 +280,7 @@ async function planFindings({ engine, folder, evaluation, partition, probeIds })
   for (const { partition: name, view, selectedProbeIds } of planningViews({ folder, evaluation, partition })) {
     // `preflight --probe` plans the named probes alone, which its partition already holds.
     const { seeded } = selectedRoles(folder, probeIds ?? selectedProbeIds);
-    const { refusal, probeFiles, legFiles } = await planSelection({ engine, folder, evaluation, contract: view.contract, seeded });
+    const { refusal, probeFiles, legFiles } = await planSelection({ engine, evaluation, contract: view.contract, seeded });
     if (refusal === null) continue;
     // The both view repeats a refusal a partition already reported; it is reported once.
     if (reported.has(refusal.message)) continue;
@@ -340,7 +341,7 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   // A folder with no controlled-mutation probe may hold no scoring policy, and then no re-pass is counted.
   const policyPath = path.join(folder, 'policy', 'scoring-policy.json');
   const reExecutionCap = fs.existsSync(policyPath) ? (readJson(policyPath).reExecutionCap ?? 0) : 0;
-  const { refusal, legIds } = await planSelection({ engine, folder, evaluation, contract, seeded: roles.seeded });
+  const { refusal, legIds } = await planSelection({ engine, evaluation, contract, seeded: roles.seeded });
   const mutationArms = new Set(roles.mutation.map(({ probe }) => probe.qualification.mutation)).size;
   // One historical arm per pre-fix revision (its fix commit's parent) or pre-fix release.
   const historicalArms = new Set(

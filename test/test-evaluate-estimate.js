@@ -283,7 +283,10 @@ function checkProbeSelection() {
   const flaky = path.join(__dirname, 'fixtures', 'evaluate', 'flaky-probe-read.cjs');
   const beforeFlaky = launches(project);
   const runsBefore = runDirectories(project.folder).length;
-  const unread = test.cli(project.folder, 'preflight', ['--probe', 'P-003'], { ...project.env, NODE_OPTIONS: `--require ${flaky}` });
+  const unread = test.cli(project.folder, 'preflight', ['--probe', 'P-003'], {
+    ...project.env,
+    NODE_OPTIONS: `--require ${JSON.stringify(flaky)}`,
+  });
   assert.equal(unread.status, 12, unread.output);
   assert.match(unread.stdout, /the probes --probe selects could not be read, so nothing was launched/);
   assert.equal(launches(project), beforeFlaky, 'a preflight whose selection could not be read launched the target');
