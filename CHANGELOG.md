@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.7.1] - 2026-12-01
+
 ### Fixed
 
 - `tea-evaluate preflight` saves redacted requests and observations in `qualification/<probeId>/fault.json` when a mutation qualification arm stops. A runner timeout reported on stderr is visible even during the restored re-pass.
