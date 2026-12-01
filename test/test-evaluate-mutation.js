@@ -693,6 +693,7 @@ if (phase === ${JSON.stringify(phase)}) {
     const label = `a runner timeout in ${phase}`;
     check(result.status === 12, `${label}: expected exit 12, got ${result.status}\n${result.output}`);
     check(result.stdout.includes('infrastructure exit code'), `${label}: the CLI did not classify the exit as infrastructure`);
+    check(!result.output.includes(SECRET), `${label}: CLI output holds the host credential`);
     checkUntouched(label, fixture, before);
     const runDirectory = runDirectoryOf(fixture.folder);
     check(runDirectory !== null, `${label}: no run directory`);
@@ -704,6 +705,8 @@ if (phase === ${JSON.stringify(phase)}) {
     const step = fault.steps?.[0];
     check(fault.steps?.length === 1 && step?.stepId === 'judge-run', `${label}: missing the failed interaction step`);
     check(step?.request?.executable === 'verdict', `${label}: missing the failed request`);
+    const environment = step?.request?.channels?.environment;
+    check(Array.isArray(environment) && environment.includes('VERDICT_SECRET'), `${label}: the request does not record environment keys`);
     check(step?.observation?.exitCode === 4, `${label}: missing the runner's exit code`);
     check(step?.observation?.stdout?.value?.trim() === 'runner started with [redacted]', `${label}: missing scrubbed stdout`);
     check(step?.observation?.stderr?.value?.trim() === 'Codex timed out using [redacted]', `${label}: missing scrubbed timeout stderr`);
@@ -868,6 +871,39 @@ async function checkCycle() {
     capped.error?.exitCode === 12 && capped.error.evidence?.rePasses?.length === 1,
     `a baseline that fails its only re-run under reExecutionCap 0 stopped with ${capped.error?.exitCode ?? 'no error'} after ${capped.error?.evidence?.rePasses?.length} re-run(s); expected 12 (an unfit harness) after 1`,
   );
+
+  const interrupted = scripted({ mutated: 'violated', 're-pass-1': 'violated' });
+  const steps = [{ stepId: 'judge-run' }];
+  const timedOut = await outcome({
+    reExecutionCap: 2,
+    runArm: async (phase) => {
+      const result = await interrupted.runArm(phase);
+      if (phase === 're-pass-2') throw Object.assign(new ArmError('runner timed out'), { steps });
+      return result;
+    },
+  });
+  check(timedOut.error?.exitCode === 12 && timedOut.error.fault?.phase === 're-pass-2', 'the second re-pass fault lost its exit or phase');
+  check(timedOut.error?.fault?.steps === steps, 'the second re-pass fault lost its steps');
+  check(timedOut.error?.evidence?.rePasses?.length === 1, 'the completed first re-pass was lost');
+  check(interrupted.phases.at(-1) === 're-pass-2', 'the cycle retried a re-pass after an infrastructure fault');
+
+  for (const [thrown, exitCode, code] of [
+    [Object.assign(new Error('request refused'), { exitCode: 10, code: 'forbidden-target', steps: [SECRET] }), 10, 'forbidden-target'],
+    [new ArmError('no observation'), 12, null],
+    [Object.assign(new ArmError('invalid steps'), { steps: SECRET }), 12, null],
+  ]) {
+    const { error } = await outcome({
+      reExecutionCap: 0,
+      runArm: async () => {
+        throw thrown;
+      },
+    });
+    check(
+      error?.exitCode === exitCode && error.fault?.code === code,
+      `a fault without safe steps lost its classification for exit ${exitCode}`,
+    );
+    check(Array.isArray(error?.fault?.steps) && error.fault.steps.length === 0, 'a fault without safe steps recorded unexpected steps');
+  }
 }
 
 /**

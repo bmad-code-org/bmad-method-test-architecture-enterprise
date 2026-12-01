@@ -374,7 +374,7 @@ async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, log 
       stop.fault = {
         phase,
         ...faultRecord(error),
-        steps: error instanceof ArmError ? (error.steps ?? []) : [],
+        steps: error instanceof ArmError && Array.isArray(error.steps) ? error.steps : [],
       };
       throw stop;
     }
