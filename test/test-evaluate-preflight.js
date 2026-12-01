@@ -1058,7 +1058,10 @@ class FakePowerShell {
       `a Windows runner with delayed Job Object readiness ${ending === null ? `waited over ${(windowsSetupMs + 20_000) / 1000} s` : `returned ${ending.code}`}; expected timeout\n${setupRaceStderr}\n${setupTrace}`,
     );
     check(
-      setupTrace.includes('guardian-agent-spawned') && Number.isFinite(readyAt) && Number.isFinite(timedAt) && timedAt - readyAt >= 500,
+      // The leader arms its 500 ms timer after it stamps ready, and both stamps are whole milliseconds of the wall clock, while
+      // libuv measures the timer on its own millisecond-rounded monotonic clock: a timer that ran its full 500 ms can read 499
+      // between the stamps (seen on a Windows runner), never less.
+      setupTrace.includes('guardian-agent-spawned') && Number.isFinite(readyAt) && Number.isFinite(timedAt) && timedAt - readyAt >= 499,
       `the delayed helper did not let the agent start and run for its 500 ms wall clock: ready=${readyAt}, timed out=${timedAt}, PIDs=${JSON.stringify(setupRacePids)}\n${setupTrace}`,
     );
   } finally {
