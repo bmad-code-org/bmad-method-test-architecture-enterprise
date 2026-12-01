@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const TOML = require('smol-toml');
+const { parseToml } = require('./lib/toml');
 
 const NAMES = ['automate', 'evaluate', 'framework', 'nfr', 'test-design', 'test-review', 'trace'];
 const PAIRS = [
@@ -55,7 +56,7 @@ function conflictAt(oldValue, newValue, key = '') {
 
 function parse(file, source) {
   try {
-    return TOML.parse(source);
+    return parseToml(source);
   } catch (error) {
     throw new Error(`Cannot parse ${file}: ${error.message}`);
   }
@@ -63,7 +64,7 @@ function parse(file, source) {
 
 function tryParse(source) {
   try {
-    return TOML.parse(source);
+    return parseToml(source);
   } catch {
     return null;
   }

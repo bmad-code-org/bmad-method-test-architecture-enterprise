@@ -5,7 +5,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const yaml = require('js-yaml');
 const MarkdownIt = require('markdown-it');
-const TOML = require('smol-toml');
+const { parseToml } = require('./toml');
 const { WorkflowError, readInput } = require('./workflow-cli');
 const { normalizedSha, liveAliasMap, liveReference, localId } = require('./trace-live');
 
@@ -101,7 +101,7 @@ function frontmatter(text) {
 
 function readToml(file) {
   try {
-    return TOML.parse(fs.readFileSync(file, 'utf8'));
+    return parseToml(fs.readFileSync(file, 'utf8'));
   } catch (error) {
     throw inputError(`Cannot read ${file}: ${error.message}`);
   }

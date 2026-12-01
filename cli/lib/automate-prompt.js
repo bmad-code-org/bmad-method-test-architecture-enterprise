@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const yaml = require('js-yaml');
-const TOML = require('smol-toml');
+const { parseToml } = require('./toml');
 const { readTeaConfigFile, readWorkflowCustomization, configSource, MODULE_DEFAULTS, SNAPSHOT_DEFAULTS } = require('./resolve-tea-config');
 const { RESULT_KEYS, unusableCriteriaPolicy } = require('./automate-result');
 
@@ -69,7 +69,7 @@ function resolveGenerationConfig(projectRoot, checkpointPath, operation, skillRo
 }
 
 function defaultsAgree(moduleRoot) {
-  const source = TOML.parse(fs.readFileSync(path.join(moduleRoot, 'bmod.toml'), 'utf8'));
+  const source = parseToml(fs.readFileSync(path.join(moduleRoot, 'bmod.toml'), 'utf8'));
   const configured = {
     ...source.bmod.config_defaults,
     ...Object.fromEntries((source.bmod.config_questions ?? []).map((question) => [question.key, question.default])),

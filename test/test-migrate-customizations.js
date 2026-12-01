@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
-const TOML = require('smol-toml');
+const { parseToml } = require('../cli/lib/toml');
 const { migrate } = require('../cli/migrate-customizations');
 
 const CLI = path.join(__dirname, '..', 'cli', 'migrate-customizations.js');
@@ -52,6 +52,34 @@ function cli(args, cwd) {
   return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
 }
 
+test('the shared TOML parser returns ordinary objects, keeps dates, and leaves a __proto__ key inert', () => {
+  const parsed = parseToml('when = 2026-12-01\n[workflow.red]\nfacts = [{ a = 1 }]\n"__proto__" = { polluted = true }\n');
+  assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
+  assert.equal(Object.getPrototypeOf(parsed.workflow.red), Object.prototype);
+  assert.equal(Object.getPrototypeOf(parsed.workflow.red.facts[0]), Object.prototype);
+  assert.ok(parsed.when instanceof Date);
+  assert.ok(Object.hasOwn(parsed.workflow.red, '__proto__'));
+  assert.equal(Object.getPrototypeOf(parsed.workflow.red), Object.prototype);
+  assert.equal({}.polluted, undefined);
+  assert.deepStrictEqual(parseToml('[workflow.red]\non_complete = "x"\n'), { workflow: { red: { on_complete: 'x' } } });
+});
+
+test('merging a retired stem into an existing table with comments verifies against the parsed result', () => {
+  withProject(({ custom }) => {
+    write(path.join(custom, 'bmad-tea-automate.toml'), '[workflow.red]\non_complete = "kept"\n');
+    write(
+      path.join(custom, 'bmad-tea-atdd.toml'),
+      '# payments policy\n[workflow]\nactivation_steps_prepend = ["Respect the payments acceptance policy"]\n',
+    );
+    const result = spawnSync(process.execPath, [CLI, '--project-root', path.dirname(path.dirname(custom))], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepStrictEqual(parseToml(read(path.join(custom, 'bmad-tea-automate.toml'))).workflow.red, {
+      on_complete: 'kept',
+      activation_steps_prepend: ['Respect the payments acceptance policy'],
+    });
+  });
+});
+
 test('moves every pre-3.0 customization namespace and preserves values', () => {
   withProject(({ root, custom }) => {
     const names = ['automate', 'evaluate', 'framework', 'nfr', 'test-design', 'test-review', 'trace'];
@@ -64,8 +92,8 @@ test('moves every pre-3.0 customization namespace and preserves values', () => {
     assert.equal(migrate(root).length, 0);
     for (const name of [...names, 'teach-me-testing']) {
       const prefix = `bmad-tea-${name}`;
-      assert.equal(TOML.parse(read(path.join(custom, `${prefix}.toml`))).workflow.on_complete, 'retain me');
-      assert.deepEqual(TOML.parse(read(path.join(custom, `${prefix}.user.toml`))).workflow.persistent_facts, ['my fact']);
+      assert.equal(parseToml(read(path.join(custom, `${prefix}.toml`))).workflow.on_complete, 'retain me');
+      assert.deepEqual(parseToml(read(path.join(custom, `${prefix}.user.toml`))).workflow.persistent_facts, ['my fact']);
     }
     for (const retired of ['bmad-tea-atdd', 'bmad-tea-ci']) {
       assert.equal(fs.existsSync(path.join(custom, `${retired}.toml`)), false);
@@ -90,7 +118,7 @@ test('moves red-mode settings into [workflow.red], keeping team and user layers 
     assert.equal(read(userTarget), user.replace('[workflow]', '[workflow.red]'));
     assert.equal(fs.statSync(teamTarget).mode & 0o777, 0o640);
     assert.equal(fs.statSync(userTarget).mode & 0o777, 0o600);
-    assert.equal(TOML.parse(read(userTarget)).workflow.red.on_complete, undefined);
+    assert.equal(parseToml(read(userTarget)).workflow.red.on_complete, undefined);
     assert.equal(fs.existsSync(path.join(custom, 'bmad-tea-atdd.toml')), false);
     assert.equal(fs.existsSync(path.join(custom, 'bmad-tea-atdd.user.toml')), false);
     assert.equal(migrate(root).length, 0);
@@ -109,7 +137,7 @@ test('appends [workflow.ci] from a pre-3.0 CI file to a framework file without t
       read(target),
       `${targetText}\n[workflow.ci]\n# platform note\nci_platform = 'gitlab-ci'\n\n[workflow.ci.extra]\nflag = true\n`,
     );
-    assert.deepEqual(TOML.parse(read(target)).workflow, {
+    assert.deepEqual(parseToml(read(target)).workflow, {
       on_complete: 'framework done',
       ci: { ci_platform: 'gitlab-ci', extra: { flag: true } },
     });
@@ -152,7 +180,7 @@ test('merges both retired stems of one layer when their values agree', () => {
     write(path.join(custom, 'bmad-tea-atdd.toml'), '[workflow]\non_complete = "red"\n');
     write(path.join(custom, 'bmad-testarch-atdd.toml'), '[workflow]\non_complete = "red"\npersistent_facts = ["older"]\n');
     migrate(root);
-    assert.deepEqual(TOML.parse(read(path.join(custom, 'bmad-tea-automate.toml'))).workflow.red, {
+    assert.deepEqual(parseToml(read(path.join(custom, 'bmad-tea-automate.toml'))).workflow.red, {
       on_complete: 'red',
       persistent_facts: ['older'],
     });
@@ -187,7 +215,7 @@ test('restores from the newest backup that holds the file, after live files, and
     const teamTarget = path.join(custom, 'bmad-tea-automate.toml');
     assert.equal(read(teamTarget), '[workflow.red]\non_complete = "older"\n');
     assert.equal(fs.statSync(teamTarget).mode & 0o777, 0o644);
-    assert.equal(TOML.parse(read(path.join(custom, 'bmad-tea-automate.user.toml'))).workflow.red.on_complete, 'live');
+    assert.equal(parseToml(read(path.join(custom, 'bmad-tea-automate.user.toml'))).workflow.red.on_complete, 'live');
     assert.deepEqual(tree(path.join(root, '.v6-v7-migration-backup-2026-09-01')), backups);
     assert.equal(
       read(path.join(backupCustom(root, '.v6-v7-migration-backup-2026-10-01'), 'bmad-tea-atdd.toml')),
@@ -254,7 +282,7 @@ test('a backup value that differs from the target is a conflict until --keep-exi
       result.stdout,
       /^Kept on_complete = "mine" in bmad-tea-automate\.toml \[workflow\.red\]; ignoring "backup" from bmad-tea-atdd\.toml \(from \.v6-v7-migration-backup-a\)$/m,
     );
-    assert.deepEqual(TOML.parse(read(target)).workflow.red, { on_complete: 'mine', persistent_facts: ['restored'] });
+    assert.deepEqual(parseToml(read(target)).workflow.red, { on_complete: 'mine', persistent_facts: ['restored'] });
     const recordText = read(record);
     assert.deepEqual(JSON.parse(recordText), {
       version: 1,
@@ -275,7 +303,7 @@ test('a backup value that differs from the target is a conflict until --keep-exi
     const afterEdit = cli(['--project-root', root], root);
     assert.equal(afterEdit.status, 0, afterEdit.stderr);
     assert.equal(afterEdit.stdout, 'No legacy TEA customizations found.\n');
-    assert.deepEqual(TOML.parse(read(target)).workflow.red, { on_complete: 'mine again', persistent_facts: ['edited later'] });
+    assert.deepEqual(parseToml(read(target)).workflow.red, { on_complete: 'mine again', persistent_facts: ['edited later'] });
     assert.equal(read(record), recordText);
   });
 });
@@ -346,7 +374,7 @@ test('comments of a legacy file survive when its values are already present in t
     const text = read(path.join(custom, 'bmad-tea-automate.toml'));
     assert.match(text, /# keep this note/);
     assert.match(text, /# persistent_facts = \["x"\]/);
-    assert.deepEqual(TOML.parse(text).workflow.red, { on_complete: 'same' });
+    assert.deepEqual(parseToml(text).workflow.red, { on_complete: 'same' });
   });
 });
 
@@ -571,7 +599,7 @@ test('restores a pre-3.0 owning-skill file from a backup and moves its ci_platfo
     );
     assert.match(result.stdout, /^bmad-tea-framework\.toml \[workflow\]\.ci_platform -> bmad-tea-framework\.toml \[workflow\.ci\]$/m);
     const target = path.join(custom, 'bmad-tea-framework.toml');
-    assert.deepEqual(TOML.parse(read(target)), { workflow: { on_complete: 'x', ci: { ci_platform: 'gitlab-ci' } } });
+    assert.deepEqual(parseToml(read(target)), { workflow: { on_complete: 'x', ci: { ci_platform: 'gitlab-ci' } } });
     assert.match(read(target), /^# framework note\n/);
     assert.equal(fs.statSync(target).mode & 0o777, 0o600);
     assert.deepEqual(tree(path.join(root, folder)), before);
@@ -615,7 +643,7 @@ test('rewrites quoted [workflow] headers and keeps comments when only a fresh re
       '["workflow".red]\n# quoted note\non_complete = "q"\n\n[workflow.red."sub"]\nx = 1\n',
     );
     const user = read(path.join(custom, 'bmad-tea-automate.user.toml'));
-    assert.deepEqual(TOML.parse(user), { workflow: { red: { on_complete: 'dotted' } } });
+    assert.deepEqual(parseToml(user), { workflow: { red: { on_complete: 'dotted' } } });
     assert.match(user, /# Comments from bmad-tea-atdd\.user\.toml\n# top comment\n$/);
   });
 });
@@ -806,7 +834,7 @@ test('CLI migrates a project from another working directory', () => {
       assert.equal(fs.existsSync(path.join(custom, 'bmad-tea-teach-me-testing.toml')), false);
       const result = cli(['--project-root', root], elsewhere);
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(TOML.parse(read(path.join(custom, 'bmad-tea-teach-me-testing.toml'))).workflow.on_complete, 'from elsewhere');
+      assert.equal(parseToml(read(path.join(custom, 'bmad-tea-teach-me-testing.toml'))).workflow.on_complete, 'from elsewhere');
     });
   } finally {
     fs.rmSync(elsewhere, { recursive: true, force: true });
@@ -1015,7 +1043,7 @@ fs.linkSync = function (...args) {
     );
     const rerun = cli(['--project-root', root]);
     assert.equal(rerun.status, 0, rerun.stderr);
-    assert.equal(TOML.parse(read(path.join(custom, 'bmad-tea-automate.toml'))).workflow.red.on_complete, 'red');
+    assert.equal(parseToml(read(path.join(custom, 'bmad-tea-automate.toml'))).workflow.red.on_complete, 'red');
     assert.equal(read(path.join(custom, 'bmad-tea-trace.toml')), '[workflow]\non_complete="trace"\n');
   } finally {
     // A failed assertion must not leave the paused child spinning and holding this test's pipes open.
