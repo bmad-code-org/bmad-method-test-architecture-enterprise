@@ -147,6 +147,7 @@ When rules conflict, resolve them in this order: technical correctness and evide
 
 - Replace filler with a concrete statement, or delete it when no information is lost.
 - State the actor, action, condition, and expected result whenever the sources provide them. When a needed detail is missing, keep the gap visible as `UNKNOWN`, an open assumption, or a clarification item, and leave it unfilled.
+- Write each handoff acceptance criterion that TEA authors as one testable statement: the scenario ID, its risk ID when the coverage plan links one (`- P0-001 (R-001):`, or `- P0-003:` for a `Risk Link` of `-`), a named actor, one observable response, and the trigger or state that applies. Use `When <trigger>, the <actor> shall <response>.`, `While <state>, the <actor> shall <response>.`, `If <unwanted condition>, then the <actor> shall <response>.`, or `The <actor> shall <response>.` when the sources state no trigger. Split a criterion that promises several responses into one statement per response; ATDD maps each criterion to one red-phase test and its first failing assertion. A criterion that is a Given/When/Then scenario or is quoted from a source keeps its own form and wording, with only its scenario ID and risk ID in front. Never add a trigger, actor, threshold, or obligation the sources do not state.
 - Use one name per concept. Keep the exact repository names and domain terms the sources use.
 - Put prerequisites, conditions, and warnings before the action they govern.
 - Split an instruction that combines several actions or conditions into separate steps. Keep complete sentences and the context a reader needs; a shorter sentence that loses a condition is a defect.
@@ -158,6 +159,7 @@ When rules conflict, resolve them in this order: technical correctness and evide
 
 Keep these exact, in meaning and in text, through every edit:
 
+- Given/When/Then scenarios, and requirements or criteria quoted from sources.
 - Requirement, risk, and test IDs; requirement-to-test mappings; source links and evidence references; explicit exclusions.
 - Risk category, probability, impact, score, owner, mitigation, and timeline decisions.
 - Test levels and priorities; preconditions, test data, sequence, assertions, negative cases, cleanup, and dependencies.
@@ -203,7 +205,7 @@ Ensure the outputs include:
 2. Populate all sections from the test design output:
    - Fill TEA Artifacts Inventory with actual paths
    - Extract P0/P1 risks into Epic-Level guidance
-   - Map critical test scenarios to Story-Level guidance
+   - Write each P0 and P1 test scenario as Story-Level acceptance criteria, in the form the Editorial Contract sets for handoff acceptance criteria
    - Build risk-to-story mapping table from risk register
 3. Save alongside the test design document
 

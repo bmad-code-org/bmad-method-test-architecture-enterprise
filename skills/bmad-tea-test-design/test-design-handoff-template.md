@@ -37,7 +37,7 @@ This document bridges TEA's test design outputs with BMAD's epic/story decomposi
 
 ### P0/P1 Test Scenarios → Story Acceptance Criteria
 
-<!-- TEA will populate: critical test scenarios that MUST be acceptance criteria -->
+<!-- TEA will populate: each P0/P1 test scenario as acceptance criteria, one observable response per criterion, citing its scenario ID and, when the coverage plan links one, its risk ID -->
 
 ### Data-TestId Requirements
 

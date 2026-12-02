@@ -13,6 +13,13 @@
  *   literal, adds the wording its edit claims and drops the filler it names.
  *   The system-level after files agree on risk IDs, categories and scores
  *   across the architecture document, the QA document and the handoff.
+ * - The handoff acceptance criteria: each one cites one scenario and exactly
+ *   the risk the QA coverage plan links to it (none for `-`), and states one
+ *   active response from a named actor, or keeps its Given/When/Then form. An
+ *   unlinked scenario, a repository name as actor and a trigger holding a
+ *   comma pass. A merged criterion, a criterion with no actor, a passive
+ *   response, a wrong or invented risk link and a rewritten Given/When/Then
+ *   scenario are each caught.
  * - The negative controls: broken edits of the epic pair (a renamed priority
  *   heading, an `Example:` label over the register, a dropped score band, a
  *   changed score, a weakened operator, an invented threshold, a planned test
@@ -74,6 +81,11 @@ for (const rule of [
   /technical correctness and evidence, then the template and parser contracts, then reviewer comprehension, then style/,
   /actor, action, condition, and expected result/,
   /keep the gap visible as `UNKNOWN`/,
+  /Write each handoff acceptance criterion that TEA authors as one testable statement/,
+  /A criterion that is a Given\/When\/Then scenario or is quoted from a source keeps its own form and wording/,
+  /Split a criterion that promises several responses into one statement per response/,
+  /Given\/When\/Then scenarios, and requirements or criteria quoted from sources/,
+  /Never add a trigger, actor, threshold, or obligation the sources do not state/,
   /Put prerequisites, conditions, and warnings before the action they govern/,
   /A test that has not run never reads as run, verified, or passing/,
   /Thresholds, units, comparison operators, timeouts, retry counts, quantifiers, and negations/,
@@ -85,6 +97,10 @@ for (const rule of [
   assert.match(contract, rule, `the Editorial Contract lost the rule ${rule}`);
 }
 assert.match(section(step5, '## 2. Populate Templates'), /Editorial Contract applied from the start/);
+assert.match(
+  section(step5, '## 3. Generate BMAD Handoff Document (System-Level Mode Only)'),
+  /Write each P0 and P1 test scenario as Story-Level acceptance criteria, in the form the Editorial Contract sets/,
+);
 assert.match(section(step5, '## 4. Polish Output'), /including the handoff in system-level mode, and finish all edits before section 5/);
 const validation = section(step5, '## 5. Validate Final Outputs');
 assert.match(validation, /Validate after the last edit to every output/);
@@ -205,6 +221,154 @@ assert.ok(
   'a QA category that disagrees with the architecture register was not caught',
 );
 
+/** The risk link the QA coverage plan gives each test ID: `R-###`, or null for `-`. */
+function riskLinks(qa) {
+  const links = new Map();
+  for (const table of parseTables(qa)) {
+    const [idColumn, linkColumn] = ['Test IDs', 'Risk Link'].map((name) => table.header.indexOf(name));
+    if (idColumn === -1 || linkColumn === -1) continue;
+    for (const row of table.rows) links.set(row[idColumn], row[linkColumn] === '-' ? null : row[linkColumn]);
+  }
+  return links;
+}
+
+/** `shall be` with a regular or common irregular past participle. */
+const PASSIVE =
+  /^be\s+(?:\w+(?:ed|en)|sent|made|kept|left|put|set|built|held|told|sold|paid|read|run|shown|known|done|found|lost|met|brought|bought|caught|spent|cut|shut|won|begun|stuck|struck|dealt|meant|led|fed|bound|said)\b/;
+/** Words that can follow `and` inside one response: determiners, pronouns, numbers and connectives. */
+const NOT_A_VERB = new Set([
+  'a',
+  'an',
+  'the',
+  'its',
+  'their',
+  'each',
+  'every',
+  'all',
+  'no',
+  'any',
+  'one',
+  'two',
+  'both',
+  'it',
+  'with',
+  'without',
+  'only',
+  'exactly',
+  'at',
+  'in',
+  'on',
+  'for',
+  'from',
+  'to',
+]);
+
+/** Every handoff acceptance criterion that breaks the contract's form, as readable problems. */
+function acceptanceCriteriaProblems(handoff, qa) {
+  const heading = '\n### P0/P1 Test Scenarios → Story Acceptance Criteria\n';
+  const start = handoff.indexOf(heading);
+  if (start === -1) return ['the handoff has no story acceptance criteria'];
+  const end = handoff.indexOf('\n#', start + heading.length);
+  const criteria = handoff
+    .slice(start + heading.length, end === -1 ? undefined : end)
+    .split('\n')
+    .filter((line) => line.startsWith('- '));
+  if (criteria.length === 0) return ['the handoff lists no acceptance criteria'];
+  const links = riskLinks(qa);
+  const found = [];
+  for (const line of criteria) {
+    const match = /^- (P[0-3]-\d{3})(?: \((R-\d{3})\))?: (.+)$/.exec(line);
+    if (!match) {
+      found.push(`an acceptance criterion cites no single scenario: ${line}`);
+      continue;
+    }
+    const [, scenario, risk = null, statement] = match;
+    if (!links.has(scenario)) found.push(`${scenario} is not in the QA coverage plan`);
+    else if (links.get(scenario) !== risk)
+      found.push(`${scenario} cites ${risk ?? 'no risk'}; the QA coverage plan links ${links.get(scenario) ?? 'none'}`);
+    if (/^Given\b.*?\bWhen\b.*?\bThen\b/.test(statement)) continue;
+    const responses = statement.match(/\bshall\b/g)?.length ?? 0;
+    if (responses !== 1) {
+      found.push(`${scenario} states ${responses} responses`);
+      continue;
+    }
+    const [subject, response] = statement.split(/\bshall\b/).map((part) => part.trim());
+    // The actor is the subject after the last comma of a leading trigger or state clause.
+    const actor = /^(?:When|While|If)\b/.test(subject)
+      ? subject.includes(',')
+        ? subject.slice(subject.lastIndexOf(',') + 1)
+        : ''
+      : subject;
+    if (actor.replace(/^\s*then\b/, '').trim() === '') found.push(`${scenario} names no actor`);
+    if (PASSIVE.test(response)) found.push(`${scenario} states a passive response`);
+    // A second bare verb after `and` or `then` is a second promise under the same `shall`.
+    const second = /(?:,? and|,? then)\s+([a-z]+)\b/.exec(response)?.[1];
+    if (second && !NOT_A_VERB.has(second)) found.push(`${scenario} states 2 responses`);
+  }
+  return found;
+}
+
+// The handoff acceptance criteria keep the contract's form, and each broken form is caught.
+assert.deepEqual(acceptanceCriteriaProblems(system.handoff, system.qa), [], 'the handoff acceptance criteria break the contract');
+const handoffCase = cases.get('handoff');
+const unlinkedQa = system.qa.replace(/(\| P0-001 .*?\| API +\| )R-001( +\|)/, '$1-    $2');
+assert.notEqual(unlinkedQa, system.qa, 'the unlinked-scenario mutation did not apply');
+// Valid forms: an unlinked scenario with no risk ID, a repository name as actor, a trigger holding a comma,
+// and a single response joined by `and`.
+const validForms = handoffCase.after
+  .replace(
+    '- P0-001 (R-001): When a batch fails partway, the Ledger Export Service shall',
+    '- P0-001: When a batch fails partway, LedgerExportWorker shall',
+  )
+  .replace("When a request for tenant B's export carries", "When a request for tenant B's export, signed or not, carries")
+  .replace('respond `401` with the body', 'respond `401` and the body');
+assert.notEqual(validForms, handoffCase.after, 'the valid-forms mutation did not apply');
+assert.deepEqual(acceptanceCriteriaProblems(validForms, unlinkedQa), [], 'a valid acceptance criterion form was rejected');
+const criterionBreaks = {
+  'merged criteria': [(text) => text.replace(/file\.\n- P0-002 \(R-002\): When/, 'file, and when'), 'P0-001 states 2 responses'],
+  'two responses under one shall': [
+    (text) =>
+      text.replace('shall leave no consumer-visible file.', 'shall leave no consumer-visible file and send a failure notification.'),
+    'P0-001 states 2 responses',
+  ],
+  'irregular passive response': [
+    (text) =>
+      text.replace(
+        'the Ledger Export Service shall leave no consumer-visible file',
+        'the Ledger Export Service shall be sent a failure notification',
+      ),
+    'P0-001 states a passive response',
+  ],
+  'criterion with no actor': [
+    (text) => text.replace('When a batch fails partway, the Ledger Export Service shall leave', 'When a batch fails partway shall leave'),
+    'P0-001 names no actor',
+  ],
+  'passive response': [
+    (text) => text.replace('the Ledger Export Service shall leave no consumer-visible file', 'the consumer-visible file shall be removed'),
+    'P0-001 states a passive response',
+  ],
+  'wrong risk link': [
+    (text) => text.replace('- P0-001 (R-001):', '- P0-001 (R-002):'),
+    'P0-001 cites R-002; the QA coverage plan links R-001',
+  ],
+  'invented risk link': [(text) => text, 'P0-001 cites R-001; the QA coverage plan links none', unlinkedQa],
+};
+for (const [name, [mutate, expected, qa = system.qa]] of Object.entries(criterionBreaks)) {
+  const broken = mutate(handoffCase.after);
+  if (qa === system.qa) assert.notEqual(broken, handoffCase.after, `the ${name} mutation did not apply`);
+  const found = acceptanceCriteriaProblems(broken, qa);
+  assert.ok(found.includes(expected), `the ${name} edit was not caught as "${expected}": ${found.join('; ') || 'no problem'}`);
+}
+const rewrittenScenario = handoffCase.after.replace(
+  'Then it finishes in < 15 minutes.',
+  'the Ledger Export Service shall finish it in < 15 minutes.',
+);
+assert.notEqual(rewrittenScenario, handoffCase.after, 'the Given/When/Then mutation did not apply');
+assert.ok(
+  problems(handoffCase.spec, handoffCase.before, rewrittenScenario).some((problem) => problem.includes('lost protected - P1-001')),
+  'a rewritten Given/When/Then scenario was not caught',
+);
+
 // Every scored risk in a successful fixture sits under a heading whose range holds its score.
 for (const { spec, after } of cases.values()) {
   for (const risk of structure(after).risks) {
@@ -244,4 +408,6 @@ for (const [name, [mutate, expected]] of Object.entries(breaks)) {
   );
 }
 
-console.log(`test-design Editorial Contract holds across ${cases.size} fixture pairs and ${Object.keys(breaks).length} broken edits`);
+console.log(
+  `test-design Editorial Contract holds across ${cases.size} fixture pairs and ${Object.keys(breaks).length + Object.keys(criterionBreaks).length + 1} broken edits`,
+);

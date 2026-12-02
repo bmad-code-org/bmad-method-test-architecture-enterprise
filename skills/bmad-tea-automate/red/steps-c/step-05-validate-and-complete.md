@@ -73,10 +73,14 @@ Execution failures follow the shared bounded loop; retain its intended red failu
 
 ## 2. Polish Output
 
-Before finalizing, review the complete output document for quality:
+Before finalizing, review the complete output document for quality.
+
+Edit wording only. Keep these exact: the YAML frontmatter, acceptance criterion IDs and text, unusable-criterion IDs and reasons, Given/When/Then scenarios, `test.skip()` markers and their reason comments, commands, paths, `data-testid` names, and the recorded RED and execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
+
+Then make these edits:
 
 1. **Remove duplication**: Progressive-append workflow may have created repeated sections — consolidate
-2. **Verify consistency**: Ensure terminology, risk scores, and references are consistent throughout
+2. **Verify consistency**: Ensure terminology, criterion IDs, test file paths, and `data-testid` names are consistent throughout
 3. **Check completeness**: All template sections should be populated or explicitly marked N/A
 4. **Format cleanup**: Ensure markdown formatting is clean (tables aligned, headers consistent, no orphaned references)
 

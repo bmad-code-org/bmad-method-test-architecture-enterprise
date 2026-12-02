@@ -81,10 +81,14 @@ risks, actions, compliance results, or gate entries for recorded-only criteria.
 
 ## 2. Polish Output
 
-Before finalizing, review the complete output document for quality:
+Before finalizing, review the complete output document for quality.
+
+Edit wording only. Keep these exact: the YAML frontmatter, every `Threshold`, `Threshold Source`, `Evidence`, `Supports`, and `Status` value, the Evidence Gaps and Recorded-Only NFR Criteria entries, finding counts, and the Gate YAML Snippet. Section 3 checks several of them against the evidence ledger character for character.
+
+Then make these edits:
 
 1. **Remove duplication**: Progressive-append workflow may have created repeated sections — consolidate
-2. **Verify consistency**: Ensure terminology, risk scores, and references are consistent throughout
+2. **Verify consistency**: Ensure terminology, domain statuses, thresholds, and evidence references are consistent throughout
 3. **Check completeness**: All template sections should be populated or explicitly marked N/A
 4. **Format cleanup**: Ensure markdown formatting is clean (tables aligned, headers consistent, no orphaned references)
 

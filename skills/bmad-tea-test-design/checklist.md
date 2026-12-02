@@ -256,6 +256,7 @@
 
 ### Protected Content
 
+- [ ] Given/When/Then scenarios, and requirements or criteria quoted from sources, keep their exact wording
 - [ ] Requirement, risk, and test IDs, requirement-to-test mappings, source links, evidence references, and exclusions match the decisions of steps 3 and 4
 - [ ] Risk categories, probabilities, impacts, scores, owners, mitigations, and timelines match the decisions of steps 3 and 4
 - [ ] Test levels, priorities, preconditions, test data, sequences, assertions, negative cases, cleanup, and dependencies are intact
@@ -417,7 +418,7 @@
 - [ ] Handoff document generated at `{test_artifacts}/test-design/{project_name}-handoff.md`
 - [ ] TEA Artifacts Inventory table populated with actual paths
 - [ ] Epic-Level Integration Guidance populated with P0/P1 risks
-- [ ] Story-Level Integration Guidance populated with critical test scenarios
+- [ ] Story-Level Integration Guidance lists each P0 and P1 test scenario as acceptance criteria, each with its scenario ID, the risk ID the coverage plan links (none for a `Risk Link` of `-`), and no trigger or threshold the sources do not state; each criterion TEA authors names an actor and one observable response, and each Given/When/Then or quoted criterion keeps its source wording
 - [ ] Risk-to-Story Mapping table populated from risk register
 - [ ] Recommended workflow sequence is accurate
 - [ ] Phase transition quality gates are defined

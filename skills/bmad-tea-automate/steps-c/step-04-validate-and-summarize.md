@@ -63,10 +63,14 @@ Execution failures follow the shared bounded loop; retain its product defects, u
 
 ## 2. Polish Output
 
-Before finalizing, review the complete output document for quality:
+Before finalizing, review the complete output document for quality.
+
+Edit wording only. Keep these exact: the YAML frontmatter, test priorities and levels, `file:line: reason` deviation lines, commands, paths, and the recorded execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
+
+Then make these edits:
 
 1. **Remove duplication**: Progressive-append workflow may have created repeated sections — consolidate
-2. **Verify consistency**: Ensure terminology, risk scores, and references are consistent throughout
+2. **Verify consistency**: Ensure terminology, priorities, test levels, test file paths, and references are consistent throughout
 3. **Check completeness**: All template sections should be populated or explicitly marked N/A
 4. **Format cleanup**: Ensure markdown formatting is clean (tables aligned, headers consistent, no orphaned references)
 
