@@ -39,7 +39,8 @@
  *     score subtree is the one `scores/` entry that is new after the call; `baseline/scores/` must hold the accepted
  *     invocation alone, and the manifest's ids must be invocation ids, since each names a directory. The produced
  *     verdict and the per-probe evidence artifacts, strength aggregate and floors file are compared byte for byte with
- *     the baseline's. The stage exits pass through; when they are 0 or 2 and
+ *     the baseline's. The stage exits pass through (AD-10), so a baseline whose verdict is FAIL replays to exit 2 with no
+ *     difference; when they are 0 or 2 and
  *     a file differs, is missing or is extra, the check exits 13 (evaluation evidence drift). Every file `score`
  *     writes under `scores/<id>/` is compared, the call records (each probe's `score.json` and `aggregate-strength.json`)
  *     included, since they record neutral path forms (`recorded-paths.js`) that a replay of the same records writes
@@ -48,7 +49,9 @@
  *   - `gameability` scores the gameability arm of every gameability probe through `score` over the baseline's records;
  *     no target launches.
  *   - `oracle-agreement` reads the `corroboration` the engine recorded on each oracle outcome of the baseline evidence.
- *     `disagrees`, or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11.
+ *     `disagrees` on an oracle the probe discharges (one of its own behavior's or its defects' behaviors', or one no
+ *     behavior names), or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11. A
+ *     `disagrees` on another behavior's oracle is counted in the summary line and blocks nothing (`dischargedOracles`).
  *
  * The live tiers (`merge`, `scheduled`, `release`) drive the commands Epic 1 ships: a live preflight, a twin run (a run
  * of the partition the baseline recorded, so everything for the default `both`, at the scoring policy's
@@ -70,6 +73,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { probeBehaviors } = require('./arm-scope');
 const { checkEvaluation } = require('./check');
 const {
   BASELINE,
@@ -1377,6 +1381,29 @@ function requiredOracles(contract) {
   return new Set((Array.isArray(contract?.behaviors) ? contract.behaviors : []).flatMap((behavior) => behavior?.oracles ?? []));
 }
 
+/**
+ * The oracles whose `disagrees` a probe answers for: every oracle of the probe's own behavior and its defects' behaviors,
+ * which its trials file findings against (`judgeTrial`), and every oracle no behavior names.
+ *
+ * An oracle another behavior names is left out. A probe's judgment files no finding on it (a finding names the probe it
+ * arose during, and eval-quality would score it against that probe's signature), so whenever that oracle is violated on
+ * the probe's arm, eval-quality records `disagrees` on the probe by construction. The oracle's own behavior's probes are
+ * scored on it: a violation on the clean arm is that behavior's clean control's false positive, which those probes'
+ * outcomes carry.
+ */
+function dischargedOracles(contract, probe) {
+  const behaviors = Array.isArray(contract?.behaviors) ? contract.behaviors : [];
+  const own = new Set(probeBehaviors(probe));
+  const other = new Set();
+  const discharged = new Set();
+  for (const behavior of behaviors) {
+    for (const oracleId of Array.isArray(behavior?.oracles) ? behavior.oracles : []) {
+      (own.has(behavior.id) ? discharged : other).add(oracleId);
+    }
+  }
+  return (oracleId) => discharged.has(oracleId) || !other.has(oracleId);
+}
+
 async function oracleAgreementCheck(context) {
   const baseline = locateBaseline(context);
   if (baseline.problem !== undefined) return baseline.problem();
@@ -1399,16 +1426,29 @@ async function oracleAgreementCheck(context) {
           findings,
           label: `${BASELINE}/`,
         });
+  // Each probe's own file names the behaviors it discharges.
+  const probeFiles = new Map();
+  for (const probeId of evidence.keys()) {
+    const file = `probes/${probeId}.probe.json`;
+    const probe = readBaselineJson(baseline.directory, file, findings);
+    if (probe !== null && probe?.probeId !== probeId)
+      findings.push({ file: `${BASELINE}/${file}`, rule: 'baseline-file', message: `does not name probe ${probeId}` });
+    probeFiles.set(probeId, probe);
+  }
   if (findings.length > 0) {
     return result(AUTHORING, { stdout: findings.map((entry) => findingLine(entry.file, entry.rule, entry.message)).join('') });
   }
   const required = requiredOracles(contract);
   const problems = [];
+  let otherBehaviors = 0;
   for (const [probeId, artifact] of evidence) {
+    const discharges = dischargedOracles(contract, probeFiles.get(probeId));
     for (const outcome of artifact.outcomes) {
       const where = `${BASELINE}/scores/${baseline.manifest.scoreInvocationId}/${probeId}/evidence-artifact.json`;
       const name = `${probeId} oracle ${outcome.oracleId}`;
-      if (outcome.corroboration === 'disagrees') {
+      const disagrees = outcome.corroboration === 'disagrees';
+      if (disagrees && !discharges(outcome.oracleId)) otherBehaviors += 1;
+      if (disagrees && discharges(outcome.oracleId)) {
         problems.push(
           findingLine(
             where,
@@ -1433,7 +1473,8 @@ async function oracleAgreementCheck(context) {
   }
   const out = [
     ...problems,
-    `tea-evaluate ci oracle-agreement: ${evidence.size} probe(s) of the baseline read, ${problems.length} oracle outcome(s) that disagree or cannot be evaluated\n`,
+    `tea-evaluate ci oracle-agreement: ${evidence.size} probe(s) of the baseline read, ${problems.length} oracle outcome(s) that disagree or cannot be evaluated` +
+      `${otherBehaviors > 0 ? `; ${otherBehaviors} disagreement(s) on an oracle of another behavior than the probe's, not counted` : ''}\n`,
   ];
   return result(problems.length === 0 ? OK : WEAKNESS, { stdout: out.join(''), notes: gapNotes(baseline) });
 }

@@ -3104,6 +3104,62 @@ function checkOracleAgreement() {
     const optional = ci(mutated, 'pr');
     assert.equal(optional.status, 0, `${label} on an oracle no behavior requires: ${optional.output}`);
   }
+  checkOracleAgreementByBehavior();
+}
+
+/**
+ * `disagrees` counts only on an oracle the probe discharges. The baseline gains a behavior B-002 with oracle O-002, and P-002's
+ * first outcome is moved onto O-002 as a disagreement: P-002 discharges B-001 alone, so its judgment filed no finding on O-002
+ * and the disagreement is noted, not counted (revert: counting every `disagrees` blocks the first case). A probe whose defect
+ * names B-002, an oracle no behavior names, and another behavior's oracle left `unreached` still block.
+ */
+function checkOracleAgreementByBehavior() {
+  const variant = (label, { outcome, defectBehavior = null, removeProbe = false }) => {
+    const folder = copyFixture('verdict', `agreement-${label}`);
+    writePlan(folder, { schemaVersion: planModule.PLAN_SCHEMA_VERSION, checks: [entry('oracle-agreement', 'pr')] });
+    const contractFile = path.join(folder, 'baseline', 'contract.json');
+    const contract = read(contractFile);
+    contract.behaviors.push({ ...contract.behaviors[0], id: 'B-002', oracles: ['O-002'] });
+    write(contractFile, contract);
+    const evidenceFile = path.join(scoreDirectory(folder), 'P-002', 'evidence-artifact.json');
+    const artifact = read(evidenceFile);
+    Object.assign(artifact.outcomes[0], outcome);
+    write(evidenceFile, artifact);
+    const probeFile = path.join(folder, 'baseline', 'probes', 'P-002.probe.json');
+    if (defectBehavior !== null) {
+      const probe = read(probeFile);
+      probe.defects[0].behaviorId = defectBehavior;
+      write(probeFile, probe);
+    }
+    if (removeProbe) fs.rmSync(probeFile);
+    const result = ci(folder, 'pr');
+    const captured = path.join(latestCi(folder).directory, 'checks', 'oracle-agreement', 'stdout');
+    return { status: result.status, output: result.output, stdout: fs.readFileSync(captured, 'utf8') };
+  };
+
+  const other = variant('other-behavior', { outcome: { oracleId: 'O-002', corroboration: 'disagrees' } });
+  assert.equal(other.status, 0, other.output);
+  assert.match(
+    other.stdout,
+    /0 oracle outcome\(s\) that disagree or cannot be evaluated; 1 disagreement\(s\) on an oracle of another behavior/,
+  );
+
+  const defect = variant('defect-behavior', { outcome: { oracleId: 'O-002', corroboration: 'disagrees' }, defectBehavior: 'B-002' });
+  assert.equal(defect.status, 11, defect.output);
+  assert.match(defect.stdout, /P-002 oracle O-002: eval-quality records corroboration disagrees/);
+
+  const unnamed = variant('unnamed-oracle', { outcome: { oracleId: 'O-009', corroboration: 'disagrees' } });
+  assert.equal(unnamed.status, 11, unnamed.output);
+  assert.match(unnamed.stdout, /P-002 oracle O-009: eval-quality records corroboration disagrees/);
+
+  const unreached = variant('other-unreached', { outcome: { oracleId: 'O-002', corroboration: 'disagrees', state: 'unreached' } });
+  assert.equal(unreached.status, 11, unreached.output);
+  assert.match(unreached.stdout, /P-002 oracle O-002: eval-quality records the outcome unreached/);
+
+  // The probe's own file names its behaviors, so a baseline without it is an authoring defect.
+  const missing = variant('probe-missing', { outcome: { oracleId: 'O-002', corroboration: 'disagrees' }, removeProbe: true });
+  assert.equal(missing.status, 10, missing.output);
+  assert.match(missing.stdout, /probes\/P-002\.probe\.json/);
 }
 
 function gameabilityProject() {
