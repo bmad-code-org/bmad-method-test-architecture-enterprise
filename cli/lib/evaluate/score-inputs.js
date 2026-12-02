@@ -39,7 +39,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { EngineUnavailableError, loadAdapters } = require('./engine');
+const { EngineUnavailableError, loadAdapters, loadEngine } = require('./engine');
 const { BEHAVIOR_ID, named, oraclesListed, sameOracles } = require('./partition');
 
 /** The exits `eval-quality score` takes outside a verdict: a structural failure, a runtime fault and a usage error. */
@@ -142,8 +142,8 @@ function scoreInputList({ runDirectory, index, record }) {
 
 /**
  * The engine's adapters, refused as unavailable when the engine predates `score --scored-at` and `createFixedClockAdapter`
- * (eval-quality 10.1.0). Every path that scores asks this first, pinned or not, so an older engine is refused before any
- * call or evaluator trial runs.
+ * (eval-quality 10.1.0) or `score --oracle-scope` and `OracleScopeRefusal` (10.2.0). Every path that scores asks this first,
+ * pinned or not, so an older engine is refused before any call or evaluator trial runs.
  *
  * @returns {Promise<Record<string, unknown>>}
  */
@@ -152,6 +152,11 @@ async function scoringClockAdapters() {
   if (typeof adapters.createFixedClockAdapter !== 'function') {
     throw new EngineUnavailableError(
       new Error('the installed eval-quality has no createFixedClockAdapter, so its score takes no --scored-at (added in 10.1.0)'),
+    );
+  }
+  if (typeof (await loadEngine()).OracleScopeRefusal !== 'function') {
+    throw new EngineUnavailableError(
+      new Error('the installed eval-quality has no OracleScopeRefusal, so its score takes no --oracle-scope (added in 10.2.0)'),
     );
   }
   return adapters;
@@ -325,6 +330,8 @@ class HeldInputs {
     args.push('--evaluator-configuration', pathOf(this.index.evaluatorConfiguration));
     const { oracleId } = this.designation(set);
     if (oracleId !== null) args.push('--designated-oracle', oracleId);
+    // A set whose trials ran its probe's steps alone (`arm-scope.js` `trialScope`) is scored against its own behaviors' oracles.
+    if (set.oracleScope === 'probe') args.push('--oracle-scope', 'probe');
     if (this.scoredAt !== null) args.push('--scored-at', this.scoredAt);
     args.push('--out', out);
     return args;
@@ -422,6 +429,7 @@ class HeldInputs {
         privateManifest: null,
         corpusDigest: this.index.corpusDigest,
         ...(oracleId === null ? {} : { designatedOracleId: oracleId }),
+        ...(set.oracleScope === 'probe' ? { oracleScope: 'probe' } : {}),
         port: undefined,
         // The instant a contract waiver's `expiresAt` is tested against: the one the CLI call was handed as `--scored-at`.
         clock: this.#clock,

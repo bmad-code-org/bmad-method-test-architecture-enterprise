@@ -2218,16 +2218,26 @@ try {
     /** One qualified run's workspaces: a trial runs each authorized step once; a qualification runs each step it reads once per arm. */
     const assertLaunches = (partition, launches, { trials }) => {
       // A preflight's qualifications run only the steps their probes' oracles read (`arm-scope.js`), so the step both partitions
-      // share runs there only when a probe reads it; a run's trials run every authorized step.
+      // share runs there only when a probe reads it.
+      // A mutated arm's trials narrow the same way, so the shared step runs in a run only when a clean arm runs or a probe reads it;
+      // each clean trial's workspace is held to every authorized step below.
       const launched = sorted(launches.map(({ request }) => request));
       const expected = sorted(PREFLIGHT_REQUESTS[partition]);
       assert.deepEqual(
-        trials ? launched : launched.filter((request) => request !== SHARED_REQUEST),
-        trials ? expected : expected.filter((request) => request !== SHARED_REQUEST),
+        launched.filter((request) => request !== SHARED_REQUEST),
+        expected.filter((request) => request !== SHARED_REQUEST),
         `${partition}: launched requests`,
       );
       for (const [workspace, requests] of requestsByWorkspace(launches)) {
-        if (trials && workspace?.startsWith('trial-')) {
+        if (trials && workspace?.startsWith('trial-mutated-')) {
+          // A mutated arm's trials run the steps its probes' oracles read (`arm-scope.js` `trialScope`), each once.
+          assert.ok(
+            requests.length > 0 &&
+              new Set(requests).size === requests.length &&
+              requests.every((request) => PARTITION_REQUESTS[partition].includes(request)),
+            `${partition}: ${workspace} launched ${requests.join(' | ')}`,
+          );
+        } else if (trials && workspace?.startsWith('trial-')) {
           assert.deepEqual([...requests].sort(), [...PARTITION_REQUESTS[partition]].sort(), `${partition}: ${workspace} launched`);
         }
         if (workspace?.startsWith('qualify-')) {

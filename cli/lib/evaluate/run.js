@@ -115,6 +115,7 @@ const { holdDeployment, recordRefusal } = require('./historical');
 const { JudgeError, answerNonce, judgeConfigurationFor, judgeRubrics, recordedJudgeModel } = require('./judge');
 const { EvaluatorError, judgmentFromRows, setRecommendationOf, trialRecommendation } = require('./judgment-rows');
 const { QualificationError, applyReplaceExact } = require('./mutation');
+const { trialScope } = require('./arm-scope');
 const { bothViewDesignation, committedProbes, loadContractView, selectPartition, unknownPartition } = require('./partition');
 const { PreflightOutcome, readJson, runPipeline } = require('./preflight');
 const { importRecords } = require('./records-evaluator');
@@ -743,7 +744,16 @@ async function runTrial(context) {
     const began = Date.now();
     let executed;
     try {
-      executed = await runArm({ contract, port, registry, label: observationLabel, provenance, seed: run?.seed, signal });
+      // A scoped mutated arm runs its probes' steps alone (`arm-scope.js` `trialScope`); every other arm runs the whole plan.
+      executed = await runArm({
+        contract: arm.contract ?? contract,
+        port,
+        registry,
+        label: observationLabel,
+        provenance,
+        seed: run?.seed,
+        signal,
+      });
     } catch (error) {
       writer.writeJson(evidenceFile, {
         conditionArm: arm.conditionArm,
@@ -1305,12 +1315,18 @@ async function runTrialSets(given) {
     arms.push({ conditionArm: 'clean', slug: 'clean', mutation: null, mutatedDigest: null, probes: cleanControls });
   for (const mutationId of [...routesByMutation.keys()].sort()) {
     const seededOn = qualified.filter((entry) => entry.mutation?.mutationId === mutationId);
+    const probes = seededOn.map((entry) => entry.probe);
+    // The trials run the steps the probes' oracles read when that is sound (`arm-scope.js`), and the probes are then scored
+    // against their own behaviors' oracles alone.
+    const scope = trialScope({ contract, probes, evaluatorKind: snapshot.layer.evaluator.kind });
+    if (scope.scoped) log(`mutated:${mutationId}: its trials run step(s) ${scope.steps.join(', ')} of the plan`);
     arms.push({
       conditionArm: `mutated:${mutationId}`,
       slug: `mutated-${mutationId}`,
       mutation: seededOn[0].mutation,
       mutatedDigest: seededOn[0].mutatedDigest,
-      probes: seededOn.map((entry) => entry.probe),
+      probes,
+      ...(scope.scoped ? { contract: scope.contract } : {}),
     });
   }
   // A historical arm per pre-fix revision or release: its trials reproduce the pre-fix worktree its witness legs ran
@@ -1713,6 +1729,8 @@ async function runTrialSets(given) {
         probe: writeQualifiedProbe({ writer, stop }, probe),
         records: set.records,
         isolationManifest: set.manifestFile,
+        // `score` hands the engine the probe's own oracle scope for a set whose trials ran its steps alone.
+        ...(arm.contract === undefined ? {} : { oracleScope: 'probe' }),
       });
     }
   }

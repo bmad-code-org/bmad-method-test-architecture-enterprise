@@ -6,6 +6,7 @@
   "severityFloor": null,
   "confidenceThreshold": 0.5,
   "catchThreshold": null,
+  "cleanControlTolerance": 0,
   "minimumTrialCount": null,
   "reExecutionCap": 2,
   "remediationCap": 3,

@@ -1329,6 +1329,10 @@
           "reason": "an eval-quality package export, not a TEA declaration"
         },
         {
+          "token": "cleanControlTolerance",
+          "reason": "an eval-quality scoring-policy field, not a TEA declaration"
+        },
+        {
           "token": "minimumTrialCount",
           "reason": "an eval-quality scoring-policy field, not a TEA declaration"
         },

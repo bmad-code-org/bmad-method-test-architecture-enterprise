@@ -21,7 +21,8 @@
  *   - run: the preflight, then one clean arm qualifying every clean control (`run.js` `qualifyCleanControls`), a sealed-brief
  *     agent's `evaluatorQualification.attempts` trials on the clean arm and each mutated arm, then `trials` trials of every arm
  *     that launches the target (the clean arm when a clean control is selected, one arm per mutation, one per pre-fix revision
- *     or release), and each pre-fix release asked once more after its trials. A gameability arm answers from its degenerate
+ *     or release), each over the whole plan except a mutated arm `trialScope` narrows to its probes' steps, and each pre-fix
+ *     release asked once more after its trials. A gameability arm answers from its degenerate
  *     response, and a `records` evaluator imports its trials, so neither launches the target. A sealed-brief agent's bridge
  *     sends up to `budgets.maxToolCalls` further requests to the target in each of its trials and attempts.
  *
@@ -37,7 +38,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { qualificationScope } = require('./arm-scope');
+const { qualificationScope, trialScope } = require('./arm-scope');
 const { reusableProbe } = require('./reuse');
 const { toleranceArms } = require('./clean-tolerance');
 const { historicalProbe } = require('./historical');
@@ -395,8 +396,23 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   // The sealed-brief agent's qualification: `evaluatorQualification.attempts` trials on the clean arm and on each mutated arm.
   const attempts = sealedBrief ? (evaluation.evaluatorQualification?.attempts ?? 0) * (cleanArm + mutationArms) : 0;
   const evaluatorQualification = { attempts, minimum: attempts * planSteps, maximum: attempts * (planSteps + toolCalls) };
-  const trialCount = trials * launchingArms;
-  const trialInvocations = { arms: launchingArms, minimum: trialCount * planSteps, maximum: trialCount * (planSteps + toolCalls) };
+  // Each launching arm's trials run the whole plan, except a mutated arm whose probes' steps the deterministic evaluator can judge
+  // alone (`arm-scope.js` `trialScope`), which runs those.
+  const byMutation = new Map();
+  for (const { probe } of roles.mutation) {
+    const mutationId = probe.qualification.mutation;
+    if (!byMutation.has(mutationId)) byMutation.set(mutationId, []);
+    byMutation.get(mutationId).push(probe);
+  }
+  const mutationTrialSteps = [...byMutation.values()].map((probes) => trialScope({ contract, probes, evaluatorKind }).steps.length);
+  const armSteps =
+    evaluatorKind === 'records' ? [] : [...Array.from({ length: cleanArm + historicalArms }, () => planSteps), ...mutationTrialSteps];
+  const stepsPerRound = armSteps.reduce((total, steps) => total + steps, 0);
+  const trialInvocations = {
+    arms: launchingArms,
+    minimum: trials * stepsPerRound,
+    maximum: trials * (stepsPerRound + launchingArms * toolCalls),
+  };
   const afterRun = cleanControlQualification + reports.afterTrials;
   const run = {
     minimum: preflight.minimum + afterRun + evaluatorQualification.minimum + trialInvocations.minimum,
