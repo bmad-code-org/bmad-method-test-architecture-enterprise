@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- TeA runs on eval-quality 10.2.0 (peer `>=10.2.0`), which adds `--oracle-scope` and `cleanControlTolerance`. The accepted baselines and engine seals were re-measured on it from their sealed observations with no target or model run.
+- TeA runs on eval-quality 10.2.0 (peer `>=10.2.0`), which adds `--oracle-scope` and `cleanControlTolerance`; every path that scores reports an older engine as not installed (exit 12) before any call. The accepted baselines and engine seals were re-measured on it from their sealed observations with no target or model run.
 
 ## [4.9.1] - 2026-12-02
 
