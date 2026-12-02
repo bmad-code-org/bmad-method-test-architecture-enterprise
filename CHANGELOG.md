@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.9.1] - 2026-12-02
+
 ### Fixed
 
 - `tea-evaluate ci` `oracle-agreement` blocks on a `disagrees` only for an oracle the probe discharges: its own behavior's, its defects' behaviors', or one no behavior names. A trial files no finding against a probe on another behavior's oracle, so eval-quality records `disagrees` there whenever that oracle is violated, and ordinary drift on unrelated behaviors kept a baseline from ever passing (81 such outcomes on one adopter's baseline of 8 one-behavior steps). The check now counts those in its summary line; `not-evaluable` and `unreached` on a required oracle still block on every probe. It reads each probe's behaviors from `baseline/probes/`, and a missing probe file exits 10.
