@@ -97,14 +97,24 @@
         "R-002 (score 6)",
         "Epic 2: Atomic export writes",
         "Epic 3: Per-tenant signing",
-        "are the P0 risks"
+        "are the P0 risks",
+        "P0-001",
+        "P0-002",
+        "tenant A's key",
+        "`401`",
+        "`{\"error\":\"signature_tenant_mismatch\"}`",
+        "- P1-001 (R-003): Given a 1,000,000-row export, When the export runs, Then it finishes in < 15 minutes."
       ],
       "afterContains": [
-        "Every epic that touches exports carries them"
+        "Every epic that touches exports carries them",
+        "- P0-001 (R-001): When a batch fails partway, the Ledger Export Service shall leave no consumer-visible file.",
+        "- P0-002 (R-002): When a request for tenant B's export carries a signature made with tenant A's key"
       ],
       "removed": [
         "super helpful",
-        "really need to be front and center"
+        "really need to be front and center",
+        "robust and secure in every situation",
+        "P0-001 and P0-002"
       ]
     }
   ],

@@ -13,6 +13,11 @@
  *   literal, adds the wording its edit claims and drops the filler it names.
  *   The system-level after files agree on risk IDs, categories and scores
  *   across the architecture document, the QA document and the handoff.
+ * - The handoff acceptance criteria: each one cites one scenario and the risk
+ *   the QA coverage plan links it to, and states one response from a named
+ *   actor, or keeps its Given/When/Then form. A merged criterion, a criterion
+ *   with no actor, a wrong risk link and a rewritten Given/When/Then scenario
+ *   are each caught.
  * - The negative controls: broken edits of the epic pair (a renamed priority
  *   heading, an `Example:` label over the register, a dropped score band, a
  *   changed score, a weakened operator, an invented threshold, a planned test
@@ -74,6 +79,10 @@ for (const rule of [
   /technical correctness and evidence, then the template and parser contracts, then reviewer comprehension, then style/,
   /actor, action, condition, and expected result/,
   /keep the gap visible as `UNKNOWN`/,
+  /Write each handoff acceptance criterion as one testable statement/,
+  /Split a criterion that promises several responses into one statement per response/,
+  /Keep Given\/When\/Then scenarios and criteria quoted from sources exactly as written/,
+  /Never add a trigger, actor, threshold, or obligation the sources do not state/,
   /Put prerequisites, conditions, and warnings before the action they govern/,
   /A test that has not run never reads as run, verified, or passing/,
   /Thresholds, units, comparison operators, timeouts, retry counts, quantifiers, and negations/,
@@ -85,6 +94,10 @@ for (const rule of [
   assert.match(contract, rule, `the Editorial Contract lost the rule ${rule}`);
 }
 assert.match(section(step5, '## 2. Populate Templates'), /Editorial Contract applied from the start/);
+assert.match(
+  section(step5, '## 3. Generate BMAD Handoff Document (System-Level Mode Only)'),
+  /Write each P0 and P1 test scenario as Story-Level acceptance criteria, in the form the Editorial Contract sets/,
+);
 assert.match(section(step5, '## 4. Polish Output'), /including the handoff in system-level mode, and finish all edits before section 5/);
 const validation = section(step5, '## 5. Validate Final Outputs');
 assert.match(validation, /Validate after the last edit to every output/);
@@ -205,6 +218,66 @@ assert.ok(
   'a QA category that disagrees with the architecture register was not caught',
 );
 
+/** Every handoff acceptance criterion that breaks the contract's form, as readable problems. */
+function acceptanceCriteriaProblems(handoff, qa) {
+  const heading = '\n### P0/P1 Test Scenarios → Story Acceptance Criteria\n';
+  const start = handoff.indexOf(heading);
+  if (start === -1) return ['the handoff has no story acceptance criteria'];
+  const end = handoff.indexOf('\n#', start + heading.length);
+  const criteria = handoff
+    .slice(start + heading.length, end === -1 ? undefined : end)
+    .split('\n')
+    .filter((line) => line.startsWith('- '));
+  if (criteria.length === 0) return ['the handoff lists no acceptance criteria'];
+  const found = [];
+  for (const line of criteria) {
+    const match = /^- (P[0-3]-\d{3}) \((R-\d{3})\): (.+)$/.exec(line);
+    if (!match) {
+      found.push(`an acceptance criterion cites no single scenario and risk: ${line}`);
+      continue;
+    }
+    const [, scenario, risk, statement] = match;
+    if (!new RegExp(`^\\| ${scenario} +\\|[^\\n]*\\| ${risk} +\\|`, 'm').test(qa)) {
+      found.push(`${scenario} does not link ${risk} in the QA coverage plan`);
+    }
+    if (/^Given\b.*\bWhen\b.*\bThen\b/.test(statement)) continue;
+    const responses = statement.match(/\bshall\b/g)?.length ?? 0;
+    if (responses !== 1) found.push(`${scenario} states ${responses} responses`);
+    if (!/^(?:(?:When|While) [^,]+, )?[Tt]he [^,]+? shall \S/.test(statement)) found.push(`${scenario} names no actor`);
+  }
+  return found;
+}
+
+// The handoff acceptance criteria keep the contract's form, and each broken form is caught.
+assert.deepEqual(acceptanceCriteriaProblems(system.handoff, system.qa), [], 'the handoff acceptance criteria break the contract');
+const handoffCase = cases.get('handoff');
+const criterionBreaks = {
+  'merged criteria': [(text) => text.replace(/file\.\n- P0-002 \(R-002\): When/, 'file, and when'), 'P0-001 states 2 responses'],
+  'criterion with no actor': [
+    (text) => text.replace('the Ledger Export Service shall leave no consumer-visible file', 'no consumer-visible file shall remain'),
+    'P0-001 names no actor',
+  ],
+  'wrong risk link': [
+    (text) => text.replace('- P0-001 (R-001):', '- P0-001 (R-002):'),
+    'P0-001 does not link R-002 in the QA coverage plan',
+  ],
+};
+for (const [name, [mutate, expected]] of Object.entries(criterionBreaks)) {
+  const broken = mutate(handoffCase.after);
+  assert.notEqual(broken, handoffCase.after, `the ${name} mutation did not apply`);
+  const found = acceptanceCriteriaProblems(broken, system.qa);
+  assert.ok(found.includes(expected), `the ${name} edit was not caught as "${expected}": ${found.join('; ') || 'no problem'}`);
+}
+const rewrittenScenario = handoffCase.after.replace(
+  'Then it finishes in < 15 minutes.',
+  'the Ledger Export Service shall finish it in < 15 minutes.',
+);
+assert.notEqual(rewrittenScenario, handoffCase.after, 'the Given/When/Then mutation did not apply');
+assert.ok(
+  problems(handoffCase.spec, handoffCase.before, rewrittenScenario).some((problem) => problem.includes('lost protected - P1-001')),
+  'a rewritten Given/When/Then scenario was not caught',
+);
+
 // Every scored risk in a successful fixture sits under a heading whose range holds its score.
 for (const { spec, after } of cases.values()) {
   for (const risk of structure(after).risks) {
@@ -244,4 +317,6 @@ for (const [name, [mutate, expected]] of Object.entries(breaks)) {
   );
 }
 
-console.log(`test-design Editorial Contract holds across ${cases.size} fixture pairs and ${Object.keys(breaks).length} broken edits`);
+console.log(
+  `test-design Editorial Contract holds across ${cases.size} fixture pairs and ${Object.keys(breaks).length + Object.keys(criterionBreaks).length + 1} broken edits`,
+);

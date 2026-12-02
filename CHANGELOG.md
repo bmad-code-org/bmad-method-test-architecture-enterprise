@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Test Design writes the handoff's story acceptance criteria in a testable form. Each P0 and P1 scenario becomes one criterion per observable response, citing its scenario ID and risk link, with a named actor and the trigger or state that applies (`When <trigger>, the <actor> shall <response>.`). ATDD maps each criterion to one red-phase test, so a criterion that promised two responses left the second without its own test. Given/When/Then scenarios and criteria quoted from sources keep their exact wording, and no trigger, actor, threshold or obligation is added that the sources do not state. The step, template and checklist now say "P0 and P1" where they said "critical". The editorial fixtures cover the section with a compound criterion that is split and a Given/When/Then criterion that stays unchanged, and `test:eval-test-design-data` catches a merged criterion, a criterion with no actor, a wrong risk link and a rewritten Given/When/Then scenario.
+
 ## [4.8.1] - 2026-12-01
 
 ### Fixed

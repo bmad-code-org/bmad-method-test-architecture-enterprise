@@ -417,7 +417,7 @@
 - [ ] Handoff document generated at `{test_artifacts}/test-design/{project_name}-handoff.md`
 - [ ] TEA Artifacts Inventory table populated with actual paths
 - [ ] Epic-Level Integration Guidance populated with P0/P1 risks
-- [ ] Story-Level Integration Guidance populated with critical test scenarios
+- [ ] Story-Level Integration Guidance lists each P0 and P1 test scenario as acceptance criteria, each with its scenario ID, one observable response, and no trigger or threshold the sources do not state
 - [ ] Risk-to-Story Mapping table populated from risk register
 - [ ] Recommended workflow sequence is accurate
 - [ ] Phase transition quality gates are defined
