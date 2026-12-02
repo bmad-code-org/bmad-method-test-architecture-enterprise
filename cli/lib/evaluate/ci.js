@@ -20,7 +20,9 @@
  *
  * The plan's `compile` and `seal` checks run the engine over `contract.json` and, under a `partitionPlan`, over each of the
  * development, held-out and both views (`engineStageCheck`, Story 1.108), so a held-out plan the engine refuses fails the
- * `pr` tier.
+ * `pr` tier. A both view the engine refuses only because the two partitions together pass its scripting bound
+ * (`plan-exceeds-scripting-bound`) is a note: the bound holds one contract, each partition's view is held to it on its own, and
+ * `preflight-live` then preflights each partition on its own.
  *
  * Persistence: `runs/<invocationId>/` is created through `RunDirectory`, so the write rules of Story 1.8 hold. Per
  * check it holds `checks/<id>/exit-code`, `stdout` and `stderr` byte for byte, and `ci.json` (the tier, whether the
@@ -52,6 +54,9 @@
  *     `disagrees` on an oracle the probe discharges (one of its own behavior's or its defects' behaviors', or one no
  *     behavior names), or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11. A
  *     `disagrees` on another behavior's oracle is counted in the summary line and blocks nothing (`dischargedOracles`).
+ *     Neither does a clean control's `false-positive` the scoring policy's `cleanControlTolerance` absorbed: eval-quality
+ *     records it in the probe's `cleanControl` (`withinTolerance`, `falsePositiveTrials`), and the check prints it and
+ *     warns (`absorbedFalsePositives`). One past the tolerance, or under a policy with none, blocks.
  *
  * The live tiers (`merge`, `scheduled`, `release`) drive the commands Epic 1 ships: a live preflight, a twin run (a run
  * of the partition the baseline recorded, so everything for the default `both`, at the scoring policy's
@@ -122,6 +127,14 @@ const INFRASTRUCTURE = 12;
 const DRIFT = 13;
 const FLOOR_BREACH = 2;
 const OK = 0;
+
+/** The exit of an eval-quality stage that refuses a contract as a structural failure. */
+const COMPILE_REFUSED = 4;
+/**
+ * eval-quality's refusal of an interaction plan past its published scripting bound (AD-5, AD-39 of eval-quality): the bound holds one
+ * contract, and under a `partitionPlan` each partition's view is the contract its own run compiles.
+ */
+const SCRIPTING_BOUND = 'plan-exceeds-scripting-bound';
 
 const CONTRACT_NAME = 'contract.json';
 const POLICY_NAME = 'policy/scoring-policy.json';
@@ -485,7 +498,7 @@ function finish({ folder, tier, writer, rows, baseline }) {
     message:
       rows.length === 0
         ? `the ${tier} tier has no checks in the plan; nothing ran`
-        : `${rows.length} check(s) of the ${tier} tier ran, ${blocked} blocking, ${warned} warning${pending > 0 ? `, ${pending} pending a baseline` : ''}; the evidence is in ${relativeTo(folder, writer.root)}`,
+        : `${rows.length} check(s) of the ${tier} tier ran, ${blocked} blocking, ${warned} warning(s)${pending > 0 ? `, ${pending} pending a baseline` : ''}; the evidence is in ${relativeTo(folder, writer.root)}`,
   });
 }
 
@@ -625,6 +638,13 @@ async function checkCheck(context) {
   return result(findings.length === 0 ? OK : AUTHORING, { stdout: text.join('') });
 }
 
+/** Whether an eval-quality stage's stderr refuses its contract for the interaction plan's scripting bound alone. */
+function pastScriptingBound(stderr) {
+  return String(stderr ?? '')
+    .split('\n')
+    .some((line) => line.startsWith(`eval-quality: ${SCRIPTING_BOUND}:`));
+}
+
 /**
  * The views the engine stage checks run over (Story 1.108): one entry, `contract.json`, for a folder with no `partitionPlan`
  * (and for one whose `evaluation.json` cannot be read, which is the `check` check's finding), and under a `partitionPlan` one
@@ -685,6 +705,13 @@ function stageViews(context) {
  * exits, so the engine's exit class reaches `ci` unchanged. A view that cannot be derived is a finding of that view with exit 10, its
  * stage does not run, and every other view still runs. Sealing recompiles first (eval-quality's own rule), so the engine refuses to seal
  * a view it refuses to compile, and a refused view leaves no produced artifact.
+ *
+ * The both view is the contract a run of both partitions together compiles, so the stage holds it to the engine only while it can be one
+ * contract. eval-quality's scripting bound holds one contract, and the two partitions' plans together can pass it while each partition's
+ * own view, the contract its own run compiles, is within it (nine behaviors, each with a development-only and a held-out step). A
+ * refusal of the both view for that bound alone (`plan-exceeds-scripting-bound`) is therefore a note and blocks nothing: no run can
+ * compile both partitions as one contract, each partition's view is held to the engine on its own, `check` holds what the two plans
+ * share (IDs, the steps each reads), and `preflight-live` runs each partition on its own. Its record stays beside the other views'.
  */
 async function engineStageCheck(context, entry, stage, produced) {
   const views = stageViews(context);
@@ -714,6 +741,7 @@ async function engineStageCheck(context, entry, stage, produced) {
   }
   const exits = [];
   const artifacts = [];
+  const notes = [];
   // What each view's summary says comes first, and the development view's own streams follow, so the engine's bytes stay exact and last.
   let summary = '';
   let faults = '';
@@ -745,11 +773,21 @@ async function engineStageCheck(context, entry, stage, produced) {
       continue;
     }
     const { called, artifacts: written, record } = ran;
-    exits.push(called.exitCode);
     artifacts.push(...written);
-    summary += `${stage} over the ${view} view: eval-quality exited ${called.exitCode}${
-      called.exitCode === 0 ? '' : `; its record is ${relativeTo(context.folder, context.writer.pathOf(record))}`
-    }\n`;
+    const where = relativeTo(context.folder, context.writer.pathOf(record));
+    if (view === 'both' && called.exitCode === COMPILE_REFUSED && pastScriptingBound(called.stderr)) {
+      exits.push(OK);
+      summary +=
+        `${stage} over the both view: eval-quality exited ${called.exitCode} (${SCRIPTING_BOUND}), which blocks nothing: the two partitions ` +
+        `together are past eval-quality's scripting bound, so no run compiles them as one contract, and each partition runs on its own; ` +
+        `its record is ${where}\n`;
+      notes.push(
+        `${stage}: the both view is past eval-quality's scripting bound (${SCRIPTING_BOUND}); each partition's view is compiled on its own, and a run names its --partition`,
+      );
+      continue;
+    }
+    exits.push(called.exitCode);
+    summary += `${stage} over the ${view} view: eval-quality exited ${called.exitCode}${called.exitCode === 0 ? '' : `; its record is ${where}`}\n`;
     // What an engine message of the held-out or both view says can quote the held-out plan, so it stays in that view's own record.
     if (view === 'development') {
       developmentStdout = called.stdout;
@@ -758,7 +796,7 @@ async function engineStageCheck(context, entry, stage, produced) {
   }
   const stdout = `${summary}${developmentStdout}`;
   const stderr = `${faults}${developmentStderr}`;
-  return result(mostSevere(exits), { stdout, stderr, artifacts });
+  return result(mostSevere(exits), { stdout, stderr, artifacts, notes });
 }
 
 /** eval-quality's environment-probe conformance suite over the evaluation's HTTP port, against a loopback stub it starts and closes itself. */
@@ -1440,15 +1478,27 @@ async function oracleAgreementCheck(context) {
   }
   const required = requiredOracles(contract);
   const problems = [];
+  const tolerated = [];
+  const warnings = [];
   let otherBehaviors = 0;
   for (const [probeId, artifact] of evidence) {
     const discharges = dischargedOracles(contract, probeFiles.get(probeId));
+    const absorbed = absorbedFalsePositives(artifact, probeId);
     for (const outcome of artifact.outcomes) {
       const where = `${BASELINE}/scores/${baseline.manifest.scoreInvocationId}/${probeId}/evidence-artifact.json`;
       const name = `${probeId} oracle ${outcome.oracleId}`;
       const disagrees = outcome.corroboration === 'disagrees';
       if (disagrees && !discharges(outcome.oracleId)) otherBehaviors += 1;
-      if (disagrees && discharges(outcome.oracleId)) {
+      if (disagrees && discharges(outcome.oracleId) && absorbed?.absorbs(outcome)) {
+        const { tolerance, falsePositiveCount, validCount } = absorbed;
+        tolerated.push(
+          `${name} trial ${outcome.trialIndex}: eval-quality records corroboration disagrees (state ${outcome.state}), a clean-control false positive ` +
+            `the scoring policy's cleanControlTolerance ${tolerance} absorbs (${falsePositiveCount} of ${validCount} valid trials)\n`,
+        );
+        warnings.push(
+          `oracle-agreement: ${name} trial ${outcome.trialIndex} is a clean-control false positive within cleanControlTolerance ${tolerance}; the evaluator's judgment and the evidence disagree there`,
+        );
+      } else if (disagrees && discharges(outcome.oracleId)) {
         problems.push(
           findingLine(
             where,
@@ -1473,10 +1523,36 @@ async function oracleAgreementCheck(context) {
   }
   const out = [
     ...problems,
+    ...tolerated,
     `tea-evaluate ci oracle-agreement: ${evidence.size} probe(s) of the baseline read, ${problems.length} oracle outcome(s) that disagree or cannot be evaluated` +
+      `${tolerated.length > 0 ? `; ${tolerated.length} tolerated clean-control false positive(s), not counted` : ''}` +
       `${otherBehaviors > 0 ? `; ${otherBehaviors} disagreement(s) on an oracle of another behavior than the probe's, not counted` : ''}\n`,
   ];
-  return result(problems.length === 0 ? OK : WEAKNESS, { stdout: out.join(''), notes: gapNotes(baseline) });
+  return result(problems.length === 0 ? OK : WEAKNESS, { stdout: out.join(''), warnings, notes: gapNotes(baseline) });
+}
+
+/**
+ * The clean-control false positives of one probe's evidence that the scoring policy's `cleanControlTolerance` absorbed (eval-quality
+ * 10.2.0), or null when it absorbed none. eval-quality records the probe's `cleanControl` on its reduced outcome only when the policy
+ * declares a tolerance and the probe is a clean control, and `withinTolerance` only when every false-positive trial cast a valid vote
+ * and their share of the valid trials is within the tolerance. An outcome is absorbed when it resolved `false-positive` in a trial of
+ * `falsePositiveTrials`: the tolerance moves the verdict and leaves the outcome as eval-quality recorded it, so its `disagrees` stays,
+ * and is the judgment the policy accepted. A false positive past the tolerance, or under a policy that declares none, is absorbed by
+ * nothing and blocks.
+ */
+function absorbedFalsePositives(artifact, probeId) {
+  const reduced = (Array.isArray(artifact?.reducedProbeOutcomes) ? artifact.reducedProbeOutcomes : []).find(
+    (entry) => entry?.probeId === probeId,
+  );
+  const control = reduced?.cleanControl;
+  if (control?.withinTolerance !== true || !Array.isArray(control.falsePositiveTrials)) return null;
+  const trials = new Set(control.falsePositiveTrials);
+  return {
+    tolerance: control.tolerance,
+    falsePositiveCount: control.falsePositiveCount,
+    validCount: reduced.validCount,
+    absorbs: (outcome) => outcome.state === 'false-positive' && trials.has(outcome.trialIndex),
+  };
 }
 
 // --- the live checks
@@ -1561,19 +1637,53 @@ function liveOutcome(context, live, label) {
   return result(exitCode, { stdout, stderr: parts.stderr, runs, warnings, notes: [`${label}: run ${live.runId ?? 'none'}`] });
 }
 
-async function preflightLiveCheck(context) {
+/** One live `preflight` over `partition` (undefined for every partition at once): its outcome, and what the check prints of it. */
+async function livePreflight(context, partition) {
   const logged = [];
   const outcome = await runPreflightCommand(context.folder, {
+    partition,
     env: context.env,
     log: (line) => {
       logged.push(line);
       context.log(line);
     },
   });
-  const parts = printedOutcome('preflight', outcome, logged);
-  return result(outcome.exitCode, {
-    ...parts,
-    runs: outcome.runDirectory === null ? [] : [relativeTo(context.folder, outcome.runDirectory)],
+  const parts = printedOutcome(partition === undefined ? 'preflight' : `preflight --partition ${partition}`, outcome, logged);
+  return { outcome, parts, runs: outcome.runDirectory === null ? [] : [relativeTo(context.folder, outcome.runDirectory)] };
+}
+
+/** Whether the evaluation folder declares a `partitionPlan`; an `evaluation.json` that cannot be read declares none. */
+function declaresPartitionPlan(context) {
+  try {
+    return readJson(path.join(context.folder, 'evaluation.json')).partitionPlan !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `preflight` over the real target, over every partition at once: under a `partitionPlan` that is the both view. When eval-quality
+ * refuses the both view for its scripting bound alone (`plan-exceeds-scripting-bound`, before any target launches), no run can compile
+ * both partitions as one contract, so the check runs the development and the held-out preflight one after the other, and its exit is
+ * the more severe of theirs. A plain contract past the bound still exits as eval-quality refused it.
+ */
+async function preflightLiveCheck(context) {
+  const whole = await livePreflight(context);
+  const { outcome } = whole;
+  const refusedForBound = outcome.stage === 'engine' && outcome.exitCode === COMPILE_REFUSED && pastScriptingBound(outcome.message);
+  if (!refusedForBound || !declaresPartitionPlan(context)) return result(outcome.exitCode, { ...whole.parts, runs: whole.runs });
+  const partitions = [];
+  for (const partition of ['development', 'held-out']) partitions.push(await livePreflight(context, partition));
+  const said =
+    `tea-evaluate preflight: eval-quality refused both partitions together as past its scripting bound (${SCRIPTING_BOUND}), ` +
+    'before any target launched, so each partition ran on its own\n';
+  return result(mostSevere(partitions.map((entry) => entry.outcome.exitCode)), {
+    stdout: `${said}${partitions.map((entry) => entry.parts.stdout).join('')}`,
+    stderr: [whole, ...partitions].map((entry) => entry.parts.stderr).join(''),
+    runs: [whole, ...partitions].flatMap((entry) => entry.runs),
+    notes: [
+      `preflight-live: the both view is past eval-quality's scripting bound (${SCRIPTING_BOUND}); each partition was preflighted on its own`,
+    ],
   });
 }
 

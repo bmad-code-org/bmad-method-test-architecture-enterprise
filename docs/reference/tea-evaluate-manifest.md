@@ -194,6 +194,7 @@ With no `partitionPlan` every view is the folder's own bytes.
 A development run neither parses the held-out plan nor hashes anything under `corpus/held-out/` for the corpus-index comparison, so a plan the run cannot read stops only a held-out or both run, `check` and the `compile` and `seal` checks of `ci` (exit 10).
 `check` compiles nothing.
 The `compile` and `seal` checks of the `pr` tier of [`ci`](/docs/reference/tea-evaluate-cli.md#ci) run the engine over the development, held-out and both views, so a held-out plan the engine refuses fails the pull request that wrote it, and the engine's `compile` over the held-out view also runs inside `preflight` and `run`.
+eval-quality's scripting bound (16 steps, among its other limits) holds one contract, and each partition's view is the contract its own run compiles; when only the both view passes it, the both view's refusal blocks nothing, and every run names its `--partition`.
 
 A held-out probe's behavior names exactly one oracle in the held-out view.
 A behavior with a development oracle and a held-out oracle lists both in the both view, and eval-quality designates an oracle for a probe only when its behavior lists exactly one.

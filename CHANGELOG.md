@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tea-evaluate ci` `compile` and `seal` no longer fail the `pr` tier when only the both view passes eval-quality's scripting bound. The bound holds one contract and each partition's view is the contract its own run compiles, so an adopter with nine behaviors split across the partitions compiled both views at 9 steps and was refused at 18. A both view the engine refuses for `plan-exceeds-scripting-bound` alone is now a note naming its record; a refusal of either partition's view, or of the both view for any other reason, still blocks. `preflight-live` under such a plan preflights the development and held-out partitions one after the other, since eval-quality refuses the both view before any target launches.
+- `tea-evaluate ci` `oracle-agreement` no longer blocks on a clean control's false positive that the scoring policy's `cleanControlTolerance` absorbed (`reducedProbeOutcomes[].cleanControl.withinTolerance` true and the trial in `falsePositiveTrials`). It prints each one with the tolerance and the share of valid trials, counts it in the summary line and warns. A false positive past the tolerance, or under a policy that declares none, still exits 11.
+
 ## [4.10.0] - 2026-12-02
 
 ### Added

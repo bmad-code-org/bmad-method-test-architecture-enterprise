@@ -1200,6 +1200,9 @@ Validation exits 10 (and `check` reports the same findings) for: a `tier` and a 
   `disagrees` on an oracle the probe discharges (one of its own behavior's or its defects' behaviors', or one no behavior names), or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11.
   A `disagrees` on another behavior's oracle is counted in the check's summary line and blocks nothing: the probe's judgment files no finding on that oracle, so eval-quality records `disagrees` there whenever it is violated, and the oracle's own behavior's probes are scored on it.
   The check reads each probe's behaviors from `baseline/probes/<probeId>.probe.json`; a missing or unreadable one exits 10.
+  A clean control's `false-positive` that the scoring policy's `cleanControlTolerance` absorbed blocks nothing either: eval-quality records the probe's `cleanControl` with `withinTolerance` true and the trial in `falsePositiveTrials`, so the policy accepted that disagreement.
+  The check prints each one with the tolerance and the share of valid trials, counts them in its summary line and warns on each, so the row reads `warn` and the tier still exits 0.
+  A false positive past the tolerance, or under a policy that declares none, still exits 11.
 - `gameability` scores every gameability probe's arm through `score` over the baseline's records.
   No target launches.
 - A **stale baseline**: when the current contract (compiled), corpus or `policy/scoring-policy.json` digest, or the strength floors in `evaluation.json`, differ from the ones the baseline recorded, the tier warns; on `release` the same state exits 11.
@@ -1222,6 +1225,7 @@ Every other tier keeps exit 64 for an absent baseline.
 ### The live tiers
 
 `preflight-live` runs `preflight` over every partition and exits as it does; CI is no authoring step, so a `partitionPlan` does not require it to name one.
+Under a `partitionPlan` that is the both view, and when eval-quality refuses it only because the two partitions together pass its scripting bound (`plan-exceeds-scripting-bound`, before any target launches), the check runs `preflight --partition development` and then `preflight --partition held-out`, exits with the more severe of their exits, lists all three run directories and notes why.
 The plan records the argv `tea-evaluate preflight --evaluation <folder>` for the check, and `ci` runs the check by its id, so under a `partitionPlan` that argv exits 64 when typed by hand.
 `twin-run` runs the evaluation (`run`, then `score`) over the partition the baseline recorded, at the scoring policy's `minimumTrialCount` trials per arm.
 A baseline of `both`, the default of `run`, is a run of everything, held-out probes included, because a development run against it would be a `refused` comparison; `held-out` applies the floor to that partition on its own.
@@ -1262,6 +1266,10 @@ The check's stdout names each view and its exit, and the row's exit is the most 
 A view the engine refuses leaves its `engine.json` and no compiled contract or sealed brief, and eval-quality recompiles a contract before it seals it, so a view that does not compile is never sealed.
 What the engine said about the held-out or both view stays in that view's `engine.json`, since it can quote the held-out plan: the console summary and the development view's files carry no held-out ID.
 A view that cannot be derived, because the held-out plan or `contract.json` is absent, does not parse or is off its shape, is a finding that names the view (exit 10); its stage does not run and the other views still run.
+eval-quality's scripting bound holds one contract, and each partition's view is the contract its own run compiles, so the two plans together can pass it while each view is within it: nine behaviors with a development-only and a held-out step each make two views of 9 steps and a both view of 18, past the bound of 16.
+A both view the engine refuses for that bound alone (`plan-exceeds-scripting-bound`) blocks nothing: the stdout names the refusal and its record, the row carries a note, and its exit counts as 0.
+No run can then compile both partitions as one contract, so every `run` and `preflight` names its `--partition`, a baseline records `development` or `held-out`, and `preflight-live` preflights each partition on its own.
+A refusal of the development or held-out view, and a both view refused for any other reason, blocks as before.
 A folder with no `partitionPlan`, and one whose `evaluation.json` cannot be read, runs each stage once over `contract.json` and writes the one `engine.json` and the one artifact.
 Upload the evaluation folder's `runs/`, which holds every invocation's `<invocationId>/` directory, as a pipeline artifact whatever the result.
 `bmad-tea-framework`'s CI setup renders the plan into the pipeline as one `tea-evaluate ci` step per tier with that upload under `if: always()` (see [Framework CI Setup](/docs/how-to/workflows/setup-test-framework.md#evaluation-plans)).

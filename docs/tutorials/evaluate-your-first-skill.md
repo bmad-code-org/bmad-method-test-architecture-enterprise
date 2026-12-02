@@ -389,7 +389,7 @@ compile: exit 0 (pass), pass
 seal: exit 0 (pass), pass
 oracle-agreement: exit 0 (pass), pass
 replay: exit 0 (pass), pass
-tea-evaluate ci: 5 check(s) of the pr tier ran, 0 blocking, 0 warning; the evidence is in runs/…
+tea-evaluate ci: 5 check(s) of the pr tier ran, 0 blocking, 0 warning(s); the evidence is in runs/…
 ```
 
 Each line is one check:

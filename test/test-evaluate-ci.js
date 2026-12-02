@@ -3033,14 +3033,17 @@ async function checkInterruptedReplay() {
 // ---------------------------------------------------------------------------
 // Oracle agreement and the gameability arm
 
-/** The baseline of `folder` placed in a scratch copy of it, with `edit` applied to the placed run directory, scored through the CLI; the produced score subtree. */
-function rescored(folder, edit) {
+/**
+ * The baseline of `folder` placed in a scratch copy of it, with `edit` applied to the placed run directory, scored through the CLI; the
+ * produced score subtree. `status` is the exit the score gives: 2 when the edit makes the verdict FAIL.
+ */
+function rescored(folder, edit, { status = 0 } = {}) {
   const copy = copyFixture('verdict', 'rescore');
   const accepted = acceptedRun(copy);
   const runDirectory = baselines.placeBaseline(copy, accepted);
   edit(runDirectory);
   const result = cli(copy, 'score', ['--run', accepted]);
-  assert.equal(result.status, 0, result.output);
+  assert.equal(result.status, status, result.output);
   const scores = fs.readdirSync(path.join(runDirectory, 'scores')).sort();
   return path.join(runDirectory, 'scores', scores.at(-1));
 }
@@ -3105,6 +3108,106 @@ function checkOracleAgreement() {
     assert.equal(optional.status, 0, `${label} on an oracle no behavior requires: ${optional.output}`);
   }
   checkOracleAgreementByBehavior();
+  checkToleratedCleanFalsePositive();
+}
+
+/**
+ * A clean control's false positive that the scoring policy's `cleanControlTolerance` absorbed is a note and blocks nothing; one
+ * past the tolerance, and one under a policy that declares none, still blocks. The baseline's clean control P-001 files a finding
+ * on its own oracle O-001 in the first of its three trials, which the evidence contradicts, and the run is re-scored under the
+ * policy each case names, so every evidence artifact the check reads is eval-quality's own: the outcome `disagrees` in state
+ * `false-positive`, and the probe's `cleanControl` decides `withinTolerance` (revert: a check that blocks every disagreement fails
+ * the tolerated case; one that reads no `falsePositiveTrials` passes the case past the tolerance).
+ */
+function checkToleratedCleanFalsePositive() {
+  const variant = (label, tolerance, withinTolerance) => {
+    const produced = rescored(
+      null,
+      (runDirectory) => {
+        const recordFile = path.join(runDirectory, 'trial-sets', 'P-001', 'record-1.json');
+        const record = read(recordFile);
+        const [observation] = record.observations;
+        for (const disposition of record.oracleDispositions) disposition.disposition = 'violated';
+        record.findings = [
+          {
+            behaviorId: 'B-001',
+            confidence: 1,
+            evidenceArtifacts: [],
+            findingId: 'F-001',
+            findingType: 'defect',
+            observationIds: [observation.observationId],
+            oracleId: 'O-001',
+            probeId: 'P-001',
+            quotedEvidence: [{ artifactId: null, channel: 'stdout', quote: 'verdict: accepted' }],
+            severity: 'critical',
+            summary: 'O-001 is violated: the evaluator read the accepted verdict as a defect.',
+          },
+        ];
+        write(recordFile, record);
+        const runFile = path.join(runDirectory, 'run.json');
+        const run = read(runFile);
+        run.artifacts.records['trial-sets/P-001/record-1.json'] = sha(fs.readFileSync(recordFile));
+        if (tolerance !== null) {
+          const policyFile = path.join(runDirectory, 'scoring-policy.json');
+          write(policyFile, { ...read(policyFile), cleanControlTolerance: tolerance });
+          run.policyDigest = sha(fs.readFileSync(policyFile));
+        }
+        write(runFile, run);
+      },
+      { status: withinTolerance ? 0 : 2 },
+    );
+    const evidence = read(path.join(produced, 'P-001', 'evidence-artifact.json'));
+    const falsePositive = evidence.outcomes.find((outcome) => outcome.oracleId === 'O-001' && outcome.trialIndex === 1);
+    assert.deepEqual([falsePositive.corroboration, falsePositive.state], ['disagrees', 'false-positive'], `${label}: the premise`);
+    const folder = copyFixture('verdict', `agreement-tolerance-${label}`);
+    const target = scoreDirectory(folder);
+    for (const name of [
+      'P-001/evidence-artifact.json',
+      'P-002/evidence-artifact.json',
+      'strength-aggregate.json',
+      'strength-floors.json',
+    ]) {
+      fs.copyFileSync(path.join(produced, name), path.join(target, name));
+    }
+    writePlan(folder, { schemaVersion: planModule.PLAN_SCHEMA_VERSION, checks: [entry('oracle-agreement', 'pr')] });
+    const result = ci(folder, 'pr');
+    const { json, directory } = latestCi(folder);
+    const stdout = fs.readFileSync(path.join(directory, 'checks', 'oracle-agreement', 'stdout'), 'utf8');
+    return { result, row: rowOf(json, 'oracle-agreement'), stdout, cleanControl: evidence.reducedProbeOutcomes[0].cleanControl };
+  };
+
+  // One false positive in three valid trials is within a tolerance of 0.5: eval-quality records the disagreement and the policy
+  // absorbs it, so the check warns and passes.
+  const tolerated = variant('within', 0.5, true);
+  assert.deepEqual(tolerated.cleanControl, { falsePositiveCount: 1, falsePositiveTrials: [1], tolerance: 0.5, withinTolerance: true });
+  assert.equal(tolerated.result.status, 0, tolerated.result.output);
+  assert.deepEqual([tolerated.row.exit, tolerated.row.action], [0, 'warn']);
+  assert.doesNotMatch(tolerated.stdout, /\[oracle-agreement\]/);
+  assert.match(
+    tolerated.stdout,
+    /^P-001 oracle O-001 trial 1: eval-quality records corroboration disagrees \(state false-positive\), a clean-control false positive the scoring policy's cleanControlTolerance 0\.5 absorbs \(1 of 3 valid trials\)$/m,
+  );
+  assert.match(
+    tolerated.stdout,
+    /0 oracle outcome\(s\) that disagree or cannot be evaluated; 1 tolerated clean-control false positive\(s\), not counted/,
+  );
+  const warning =
+    "oracle-agreement: P-001 oracle O-001 trial 1 is a clean-control false positive within cleanControlTolerance 0.5; the evaluator's judgment and the evidence disagree there";
+  assert.deepEqual(tolerated.row.warnings, [warning]);
+  assert.ok(tolerated.result.stdout.includes(`warning: ${warning}\n`), tolerated.result.output);
+
+  // The same false positive past a tolerance of 0.2, and under a policy with no tolerance, blocks as before.
+  for (const [label, tolerance, withinTolerance] of [
+    ['past', 0.2, false],
+    ['absent', null, undefined],
+  ]) {
+    const blocked = variant(label, tolerance, false);
+    assert.equal(blocked.cleanControl?.withinTolerance, withinTolerance, `${label}: the premise`);
+    assert.equal(blocked.result.status, 11, `${label}: ${blocked.result.output}`);
+    assert.deepEqual([blocked.row.exit, blocked.row.action], [11, 'block'], label);
+    assert.match(blocked.stdout, /P-001 oracle O-001: eval-quality records corroboration disagrees \(state false-positive\)/, label);
+    assert.doesNotMatch(blocked.stdout, /tolerated/, label);
+  }
 }
 
 /**

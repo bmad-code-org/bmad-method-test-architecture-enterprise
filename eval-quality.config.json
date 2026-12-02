@@ -1337,6 +1337,14 @@
           "reason": "an eval-quality scoring-policy field, not a TEA declaration"
         },
         {
+          "token": "withinTolerance",
+          "reason": "an eval-quality evidence-artifact field of a clean control's cleanControl record, not a TEA declaration"
+        },
+        {
+          "token": "falsePositiveTrials",
+          "reason": "an eval-quality evidence-artifact field of a clean control's cleanControl record, not a TEA declaration"
+        },
+        {
           "token": "evaluatorQualification",
           "reason": "an evaluation.json field the runtime's JSON schema declares (cli/lib/evaluate/schemas/evaluation.schema.json), which this gate does not scan"
         },
