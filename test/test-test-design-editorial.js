@@ -81,7 +81,7 @@ for (const rule of [
   /keep the gap visible as `UNKNOWN`/,
   /Write each handoff acceptance criterion as one testable statement/,
   /Split a criterion that promises several responses into one statement per response/,
-  /Keep Given\/When\/Then scenarios and criteria quoted from sources exactly as written/,
+  /Given\/When\/Then scenarios, and requirements or criteria quoted from sources/,
   /Never add a trigger, actor, threshold, or obligation the sources do not state/,
   /Put prerequisites, conditions, and warnings before the action they govern/,
   /A test that has not run never reads as run, verified, or passing/,
@@ -243,7 +243,7 @@ function acceptanceCriteriaProblems(handoff, qa) {
     if (/^Given\b.*\bWhen\b.*\bThen\b/.test(statement)) continue;
     const responses = statement.match(/\bshall\b/g)?.length ?? 0;
     if (responses !== 1) found.push(`${scenario} states ${responses} responses`);
-    if (!/^(?:(?:When|While) [^,]+, )?[Tt]he [^,]+? shall \S/.test(statement)) found.push(`${scenario} names no actor`);
+    if (!/^(?:(?:When|While) [^,]+, |If [^,]+, then )?[Tt]he [^,]+? shall \S/.test(statement)) found.push(`${scenario} names no actor`);
   }
   return found;
 }

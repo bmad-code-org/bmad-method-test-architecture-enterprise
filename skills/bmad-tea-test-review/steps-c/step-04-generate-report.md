@@ -59,10 +59,14 @@ In `review_mode: pr`, the report speaks only to what the pull request changed or
 
 ## 2. Polish Output
 
-Before finalizing, review the complete output document for quality:
+Before finalizing, review the complete output document for quality.
+
+Edit wording only. Keep these exact: file paths and line numbers, the criteria table rows, scores and the recommendation value, convention fractions, the manifests, and the `**Execution Mode**:` line.
+
+Then make these edits:
 
 1. **Remove duplication**: This run's step-by-step appends may have created repeated sections. Consolidate them
-2. **Verify consistency**: Ensure terminology, risk scores, and references are consistent throughout
+2. **Verify consistency**: Ensure terminology, the quality score, finding locations, and references are consistent throughout
 3. **Check completeness**: Required template sections should be populated.
    Omit the optional Key Strengths and Advisory Observations subsections when empty;
    never fill list items with N/A.
