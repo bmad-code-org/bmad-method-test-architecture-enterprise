@@ -425,7 +425,7 @@
       "minimum": 1
     },
     "corpusLint": {
-      "description": "Settings of the corpus lint tea-evaluate check runs offline over contract.json's interaction plan and oracles (corpus-lint.js). Every lint result is a warning that leaves check's exit unchanged; tea-evaluate run makes no call while a lint warning stands that allow does not name.",
+      "description": "Settings of the corpus lint tea-evaluate check runs offline over contract.json's interaction plan and oracles (corpus-lint.js). Every lint result is a warning that leaves check's exit unchanged; tea-evaluate run makes no call while a blocking lint warning (answer-leak of an action identifier, open-vocabulary, vocabulary-mismatch) stands that allow does not name.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

@@ -24,7 +24,7 @@ In `{tea_evaluations_folder}`, create a private `package.json` with TeA and eval
 
 `tea-evaluate run` is the ladder from a checked folder to sealed trials, with one report; it needs no other command and no choice from the adopter. It stops at the first rung that fails:
 
-1. `check` with the corpus lint, offline. Every lint warning (`answer-leak`, `corpus-fanout`, `probe-fanout`, `open-vocabulary`, `vocabulary-mismatch`) stops it with exit 10 before any call. Repair the case, step or schema, or record a reviewed warning in `evaluation.json` `corpusLint.allow` with the adopter's reason.
+1. `check` with the corpus lint, offline. A blocking lint warning (an `answer-leak` of an action identifier, `open-vocabulary`, `vocabulary-mismatch`) stops it with exit 10 before any call; the fanout warnings and a phrase `answer-leak` are printed, and the run goes on, so repair them before the next run all the same. Repair the case, step or schema, or record a reviewed warning in `evaluation.json` `corpusLint.allow` with the adopter's reason.
 2. The call budget: `--max-calls`, or `evaluation.json` `maxCalls` when the command names none. A run whose maximum, less the qualifications earlier runs left reusable, exceeds it exits 64 before any target call, and its message names the maximum.
 3. Every seeded probe qualified. A probe that fails does not stop the others, so one stop names every failing probe with its triage, and no leg or trial runs while one fails. A qualification an earlier run made under the same key (same probe, mutation, steps, target bytes, registry, model and policy) is reused with no call.
 4. The preflight legs, the clean controls and the trials.
