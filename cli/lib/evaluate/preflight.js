@@ -697,7 +697,9 @@ async function pipeline(
     });
   }
   // The call budget, held before anything starts: the most target invocations this command can make (`estimate.js`), over the
-  // contract and probes it runs.
+  // contract and probes it runs. A maximum that fits only once earlier qualifications are reused (`reuse.js`) is held again
+  // after the records are looked up, before any target call: only the qualifications actually found are taken out.
+  let deferredBudget = null;
   if (maxCalls !== undefined) {
     const estimate = await estimateView({
       engine: await loadEngine(),
@@ -708,14 +710,21 @@ async function pipeline(
       trials,
     });
     const { minimum, maximum } = estimate[command];
-    if (maximum > maxCalls) {
+    const reusable = reuse ? (estimate.preflight.qualification.reusable ?? 0) : 0;
+    if (maximum > maxCalls && maximum - reusable <= maxCalls) {
+      deferredBudget = { maximum, minimum, maxCalls, byProbe: estimate.preflight.qualification.byProbe ?? {} };
+      log(
+        `call budget: this ${command} makes up to ${maximum} target invocations, within --max-calls ${maxCalls} only with earlier qualifications reused; held again once they are looked up`,
+      );
+    } else if (maximum > maxCalls) {
       return new PreflightOutcome({
         stage: 'check',
         exitCode: 64,
         message: `this ${command} can make up to ${maximum} target invocations (at least ${minimum}), over --max-calls ${maxCalls}, so nothing was started; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
       });
+    } else {
+      log(`call budget: this ${command} makes ${minimum} to ${maximum} target invocations, within --max-calls ${maxCalls}`);
     }
-    log(`call budget: this ${command} makes ${minimum} to ${maximum} target invocations, within --max-calls ${maxCalls}`);
   }
   // How every process the command starts is confined (Story 1.31), decided before anything starts: a host with no
   // mechanism refuses the command unless the evaluation opted out.
@@ -871,6 +880,7 @@ async function pipeline(
     return await runInWorkspaces({
       command,
       reuse,
+      deferredBudget,
       keepGoing,
       qualifyOnly,
       probeSelection,
@@ -937,6 +947,7 @@ async function pipeline(
 async function runInWorkspaces({
   command,
   reuse,
+  deferredBudget = null,
   keepGoing,
   qualifyOnly,
   probeSelection,
@@ -1151,7 +1162,9 @@ async function runInWorkspaces({
   progress('qualification', { detail: 'Qualifying probes and clean controls' });
   const qualified = [];
   const policyPath = path.join(folder, POLICY_PATH);
-  const policy = fs.existsSync(policyPath) ? readJson(policyPath) : null;
+  // The scoring policy's bytes, read once: the cycle's reExecutionCap and the reuse key's policy digest both come from them.
+  const policyBytes = fs.existsSync(policyPath) ? readRegularFile(policyPath) : null;
+  const policy = policyBytes === null ? null : JSON.parse(policyBytes.toString('utf8'));
   const validate = createArtifactValidator();
   const digests =
     seeded.length > 0 || gameability.length > 0 || afterVerdict !== null
@@ -1178,11 +1191,38 @@ async function runInWorkspaces({
       seed,
       teaVersion: TEA_MANIFEST.version,
       evalQualityVersion: run.evalQualityVersion,
+      policyDigest: policyBytes === null ? null : engine.digestBytes(policyBytes),
       env,
     });
   };
+  // Reuse records wait for the qualification stage's tree check: a stage whose tree changed leaves none behind.
+  const pendingRecords = [];
   // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify is recorded and the next one runs.
   const unqualified = [];
+  // The earlier qualifications a deferred call budget was held against, looked up once and used as found.
+  const foundEarlier = new Map();
+  if (deferredBudget !== null) {
+    let saved = 0;
+    for (const { file, probe } of seeded) {
+      const keyed = probe.qualification.route === 'controlled-mutation' ? keyOf(file, probe) : null;
+      if (keyed === null) continue;
+      const found = findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
+      if (found === null) continue;
+      foundEarlier.set(probe.probeId, { keyed, found });
+      saved += deferredBudget.byProbe[probe.probeId] ?? 0;
+    }
+    const maximum = deferredBudget.maximum - saved;
+    if (maximum > deferredBudget.maxCalls) {
+      return outcome({
+        stage: 'check',
+        exitCode: 64,
+        message: `this ${command} can make up to ${maximum} target invocations with the ${foundEarlier.size} qualification(s) earlier runs left reusable, over --max-calls ${deferredBudget.maxCalls}, so no target was called; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
+      });
+    }
+    log(
+      `call budget: this ${command} makes up to ${maximum} target invocations with ${foundEarlier.size} qualification(s) reused, within --max-calls ${deferredBudget.maxCalls}`,
+    );
+  }
   // One seeded probe's qualification: nothing when it qualified or was refused, or the outcome that stops the command.
   const qualifyEntry = async ({ file, probe }) => {
     if (probe.qualification.route === 'historical') {
@@ -1265,11 +1305,13 @@ async function runInWorkspaces({
       else refuse(historical.refused);
       return;
     }
-    const keyed = keyOf(file, probe);
+    const earlier = foundEarlier.get(probe.probeId);
+    const keyed = earlier?.keyed ?? keyOf(file, probe);
     const found =
-      keyed === null
+      earlier?.found ??
+      (keyed === null
         ? null
-        : findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
+        : findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes }));
     if (found !== null) {
       const entry = await reuseQualification({
         folder,
@@ -1295,28 +1337,28 @@ async function runInWorkspaces({
     // mutated arm leaves behind reaches another probe or the legs.
     const workspace = make(`qualify-${probe.probeId}`, pristine);
     try {
-      qualified.push(
-        await qualifySeededProbe({
-          folder,
-          evaluation,
-          contract,
-          file,
-          probe,
-          workspace,
-          registry,
-          policy,
-          engine,
-          validate,
-          digests,
-          writer,
-          stop,
-          log,
-          seed: run.seed,
-          signal,
-          tolerance,
-          keyed,
-        }),
-      );
+      const { reuseRecord: record, ...entry } = await qualifySeededProbe({
+        folder,
+        evaluation,
+        contract,
+        file,
+        probe,
+        workspace,
+        registry,
+        policy,
+        engine,
+        validate,
+        digests,
+        writer,
+        stop,
+        log,
+        seed: run.seed,
+        signal,
+        tolerance,
+        keyed,
+      });
+      qualified.push(entry);
+      if (record !== null) pendingRecords.push({ path: `qualification/${probe.probeId}/${REUSE_FILE}`, record });
     } finally {
       discard(workspace);
       run.cleanArmTolerance = tolerance.record();
@@ -1341,13 +1383,17 @@ async function runInWorkspaces({
       log(`${entry.file}: did not qualify (exit ${stopped.exitCode}); the next probe runs, as --keep-going asks`);
     }
     treeUnchanged('qualification');
+    for (const { path: relative, record } of pendingRecords) writer.writeJson(relative, record);
   }
   if (unqualified.length > 0) {
     const exits = new Set(unqualified.map((entry) => entry.exitCode));
     return outcome({
       stage: 'qualification',
       exitCode: exits.has(12) ? 12 : exits.has(11) ? 11 : 10,
-      message: `${unqualified.length} of ${seeded.length} seeded probe(s) did not qualify${unqualified.length === seeded.length ? '' : `; the other ${seeded.length - unqualified.length} qualified`}\n${unqualified.map((entry) => entry.message).join('\n')}`,
+      message: `${unqualified.length} of ${seeded.length} seeded probe(s) did not qualify${[
+        qualified.length > 0 ? `; ${qualified.length} qualified` : '',
+        (run.refused ?? []).length > 0 ? `; ${run.refused.length} refused (refused/)` : '',
+      ].join('')}\n${unqualified.map((entry) => entry.message).join('\n')}`,
       failures: unqualified.flatMap((entry) => entry.failures),
     });
   }
@@ -1844,9 +1890,9 @@ async function qualifySeededProbe({
           preDigest: evidence.preDigest,
           digestOf: (relative) => engine.digestBytes(writer.read(relative)),
         });
-  if (record !== null) writer.writeJson(`${directory}/${REUSE_FILE}`, record);
   log(`${file}: qualified; the restored digest matched and the baseline passed again`);
-  return { probe: candidate, mutation, mutatedDigest: evidence.mutatedDigest };
+  // The reuse record is the caller's to write, once the qualification stage's tree check passes.
+  return { probe: candidate, mutation, mutatedDigest: evidence.mutatedDigest, reuseRecord: record };
 }
 
 /**

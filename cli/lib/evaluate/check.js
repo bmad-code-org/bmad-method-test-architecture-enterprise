@@ -211,7 +211,6 @@ const {
   readRegularFile,
   stepsReadBy,
   NotRegularFileError,
-  committedProbes,
 } = require('./partition');
 const { lintCorpus } = require('./corpus-lint');
 const { outputSchemaProblem } = require('../structured-output');
@@ -2792,17 +2791,46 @@ async function checkWarnings(folder, findings = []) {
 }
 
 /**
+ * The committed probes the corpus lint reads: each `probes/*.probe.json` read as a regular file of the folder (`readFolderFile`
+ * never opens a link, a pipe or a device), and one that cannot be read or parsed left out, since its findings report it.
+ */
+function lintableProbes(folder) {
+  let names;
+  try {
+    names = fs.readdirSync(path.join(folder, 'probes'));
+  } catch {
+    return [];
+  }
+  const probes = [];
+  for (const name of names.filter((entry) => entry.endsWith('.probe.json')).sort()) {
+    const read = readFolderFile(folder, `probes/${name}`);
+    if (!read.ok) continue;
+    try {
+      probes.push({ file: `probes/${name}`, probe: JSON.parse(read.bytes.toString('utf8')) });
+    } catch {
+      // A probe that does not parse is a finding of its own.
+    }
+  }
+  return probes;
+}
+
+/**
  * The corpus lint's warnings (`corpus-lint.js`), each `[rule]` named, over `contract.json` and the committed development probes.
- * Nothing is linted while a finding leaves `evaluation.json`, the contract or a probe unreadable, and the lint never opens the
- * held-out plan.
+ * Nothing is linted while `evaluation.json` or the contract does not parse; a probe that cannot be read is left out and the rest
+ * are linted. The lint never opens the held-out plan.
  */
 function corpusLintWarnings(folder, findings) {
-  if (findings.some((finding) => ['json', 'schema-version'].includes(finding.rule))) return [];
+  const unsound = (finding) => ['json', 'schema-version'].includes(finding.rule) && [MANIFEST_NAME, CONTRACT_NAME].includes(finding.file);
+  if (findings.some(unsound)) return [];
+  const unreadable = new Set(
+    findings.filter((finding) => ['json', 'schema-version'].includes(finding.rule)).map((finding) => finding.file),
+  );
   try {
     const evaluation = folderJson(folder, MANIFEST_NAME);
     const contract = folderJson(folder, CONTRACT_NAME);
     if (evaluation === null || contract === null) return [];
-    return lintCorpus({ evaluation, contract, probes: committedProbes(folder) }).warnings.map(({ file, rule, message }) => ({
+    const probes = lintableProbes(folder).filter(({ file }) => !unreadable.has(file));
+    return lintCorpus({ evaluation, contract, probes }).warnings.map(({ file, rule, message }) => ({
       file,
       rule,
       message,

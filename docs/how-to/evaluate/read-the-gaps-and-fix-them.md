@@ -27,7 +27,7 @@ The skill authors the evaluation; `tea-evaluate` executes and records it; `eval-
 
 ## 1. Identify What Failed
 
-Keep the command, exit code, diagnostic and artifact path together. The number alone is not a diagnosis. Every stop of `preflight`, `run`, `score`, `ci` and `auto` prints `triage:` lines that name each failure's likely class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command; start from them (see [Triage](/docs/reference/tea-evaluate-cli.md#triage)).
+Keep the command, exit code, diagnostic and artifact path together. The number alone is not a diagnosis. Every stop of `preflight`, `run`, `score`, `ci` and `auto` with exit 2 to 13 prints `triage:` lines that name each failure's likely class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command; start from them (see [Triage](/docs/reference/tea-evaluate-cli.md#triage)). An exit 64 is a usage or budget stop, which prints no triage: its message names what to change, and for a budget stop the budget the next rung needs.
 
 | What the evidence shows                                                | What to do                                                                              |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

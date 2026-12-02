@@ -274,13 +274,27 @@ function caseSegment(text, key, keys) {
   if (key === null) return text;
   const start = tokenIndex(text, key);
   if (start === -1) return text;
+  const from = start + key.length;
   let end = text.length;
   for (const other of keys) {
     if (other === key) continue;
-    const at = text.indexOf(other, start + key.length);
-    if (at !== -1 && at < end && tokenIndex(text.slice(at), other) === 0) end = at;
+    // The next place the other key stands whole, past any spot where it is only part of a longer word.
+    const at = tokenIndex(text.slice(from), other);
+    if (at !== -1 && from + at < end) end = from + at;
   }
-  return text.slice(start + key.length, end);
+  return text.slice(from, end);
+}
+
+/** The operation a plan step calls, from the contract's permitted interfaces. */
+function operationOf(contract, step) {
+  for (const iface of Array.isArray(contract?.permittedInterfaces) ? contract.permittedInterfaces : []) {
+    if (iface?.logicalId !== step?.interfaceId) continue;
+    const found = (Array.isArray(iface.operations) ? iface.operations : []).find(
+      (operation) => operation?.operationId === step.operationId,
+    );
+    if (found !== undefined) return found;
+  }
+  return;
 }
 
 /** Every string an `enum` or `const` of a schema allows, and every `pattern` it declares. */
@@ -467,7 +481,14 @@ function lintCorpus({ evaluation, contract, probes = [] }) {
         (comparison.op === 'set-membership' && stringsOf(comparison.literal).every((value) => actionOf(value) !== null)),
     );
     if (actionComparisons.length === 0) continue;
-    const entry = registry.find((candidate) => candidate?.interfaceId === step.interfaceId && (candidate.kind ?? 'cli') === 'cli');
+    // The entry the step launches: its interface's, and of those the one whose executable its operation invokes.
+    const executable = operationOf(contract, step)?.invocation?.executable;
+    const entry = registry.find(
+      (candidate) =>
+        candidate?.interfaceId === step.interfaceId &&
+        (candidate.kind ?? 'cli') === 'cli' &&
+        (typeof executable !== 'string' || candidate.executable === undefined || candidate.executable === executable),
+    );
     if (entry === undefined) continue;
     const oracleIds = [...new Set(actionComparisons.map((comparison) => comparison.oracleId))];
     if (!isPlainObject(entry.outputSchema)) {
@@ -481,11 +502,22 @@ function lintCorpus({ evaluation, contract, probes = [] }) {
       continue;
     }
     const declared = schemaVocabulary(entry.outputSchema);
+    if (declared.values.size === 0 && declared.patterns.length === 0) {
+      // A schema with no enum, const or pattern constrains no action string, so the vocabulary is still open.
+      add({
+        file: 'evaluation.json',
+        rule: 'open-vocabulary',
+        step: stepId,
+        message: `step ${stepId}: ${oracleIds.join(', ')} compare action sequences, and the outputSchema of interface ${step.interfaceId} declares no enum, const or pattern for them, so an action outside the vocabulary (an invented name) still reads as a behavior failure; constrain the action strings with an enum or a pattern, or record it in evaluation.json corpusLint.allow with a reason`,
+      });
+      continue;
+    }
     const missing = new Set();
     for (const comparison of actionComparisons) {
       for (const value of stringsOf(comparison.literal)) {
         const action = actionOf(value);
-        if (action === null || declared.values.has(value) || declared.values.has(action.head)) continue;
+        // A parameterized action is allowed only whole: an enum naming its head alone does not admit `head:argument`.
+        if (action === null || declared.values.has(value)) continue;
         if (declared.patterns.some((pattern) => matchesPattern(pattern, value))) continue;
         missing.add(value);
       }

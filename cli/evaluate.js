@@ -356,7 +356,14 @@ async function runDriven(name, command, options, extra) {
   const triage =
     name === 'ci'
       ? ciTriageLines({ outcome, evaluation: options.evaluation })
-      : triageLines({ command: name, outcome, folder, evaluation: options.evaluation, partition: options.partition });
+      : triageLines({
+          command: name,
+          outcome,
+          folder,
+          evaluation: options.evaluation,
+          partition: options.partition,
+          budget: options.budget,
+        });
   for (const entry of triage) process.stdout.write(`${escapeUnprintable(entry)}\n`);
   return outcome.exitCode;
 }

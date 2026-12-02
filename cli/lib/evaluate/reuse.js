@@ -87,7 +87,10 @@ function targetDigest(pristine, digestBytes) {
   return digestBytes(Buffer.from(canonical({ content, provisioned: pristine.provisionedDigests ?? {} })));
 }
 
-/** The digests of executables already read this process, by real path, size and modification time. */
+/**
+ * The digests of executables already read this process, by real path, device, inode, size, and modification and change times:
+ * a file replaced or rewritten in place changes its inode or its change time, which no tool can set back.
+ */
 const executableBytes = new Map();
 
 /**
@@ -141,7 +144,7 @@ function fileOf(file, digestBytes) {
     const real = fs.realpathSync(file);
     const stat = fs.statSync(real);
     if (!stat.isFile()) return 'unresolved';
-    const memo = `${real}\u0000${stat.size}\u0000${stat.mtimeMs}`;
+    const memo = [real, stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join('\u0000');
     if (!executableBytes.has(memo)) executableBytes.set(memo, digestBytes(fs.readFileSync(real)));
     return executableBytes.get(memo);
   } catch {
@@ -165,7 +168,10 @@ function resolvedDigest(command, digestBytes, env) {
     } catch {
       continue;
     }
-    if (stat.isFile()) return fileOf(candidate, digestBytes);
+    if (!stat.isFile()) continue;
+    // The file PATH launches: a regular file the user may execute (any execute bit on Windows, which has none).
+    if (process.platform !== 'win32' && (stat.mode & 0o111) === 0) continue;
+    return fileOf(candidate, digestBytes);
   }
   return 'unresolved';
 }
@@ -234,6 +240,7 @@ function qualificationKey({
   seed,
   teaVersion,
   evalQualityVersion,
+  policyDigest,
   env = process.env,
 }) {
   if (probe?.qualification?.route !== 'controlled-mutation') return null;
@@ -267,7 +274,7 @@ function qualificationKey({
     agents: agentDigests(steps, entries, digestBytes, env),
     confinement,
     conditions: fileDigest(folder, 'policy/evaluator-conditions.json', digestBytes),
-    policy: fileDigest(folder, 'policy/scoring-policy.json', digestBytes),
+    policy: policyDigest === undefined ? fileDigest(folder, 'policy/scoring-policy.json', digestBytes) : policyDigest,
     tolerance: digest(evaluation.cleanArmTolerance ?? null),
     teaVersion,
     evalQualityVersion,

@@ -518,7 +518,7 @@ Output over the verdict evaluation of one controlled-mutation probe and one clea
 
 Standard error carries one summary line per partition, such as `tea-evaluate estimate: evaluation: preflight 8 to 11, run 15 to 18 target invocations (run includes its preflight)`.
 A controlled-mutation probe's arms count the steps they run: when every operation of the plan declares `stateChangeMarker: false`, only the steps its oracles read and the steps those wait for.
-The maximum adds one clean arm for each intermittent clean-arm failure the run may absorb, and `qualification.reusable` is the part of the qualification a run after a qualification of the same inputs can reuse, `byProbe` each controlled-mutation probe's share (a probe whose steps bind a principal is never reused, so it is left out of `reusable`).
+The maximum adds one clean arm for each intermittent clean-arm failure the run may absorb, and `qualification.reusable` is the part of the qualification a run after a qualification of the same inputs can reuse, `byProbe` each reusable probe's share (a probe whose steps bind a principal is never reused, so it is left out of both).
 `partition` is `both` for an evaluation with no `partitionPlan`.
 `--max-calls` on `preflight` and `run` holds a command to this maximum before it starts.
 
@@ -553,7 +553,7 @@ The rungs:
 1. `check` and the [corpus lint](#corpus-lint), offline. A finding, or a lint warning `corpusLint.allow` does not name, exits 10 with no call made.
 2. The [estimate](#estimate) of the partition. A budget below the smoke rung's maximum exits 64 with nothing started.
 3. Smoke: every seeded probe of the partition qualified on its own. A probe that does not qualify is recorded and the next one runs, so one report names every failing probe; no leg or trial runs while one fails.
-4. The full `run`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum, less the qualifications the smoke rung left a signed reuse record for, fits the budget left; a probe whose steps bind a principal, or every probe under `--no-reuse`, is counted at its full qualification.
+4. The full `run`, with what is left of the budget as its `--max-calls`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum, less the qualifications the smoke rung left a signed reuse record for, fits the budget left; a probe whose steps bind a principal, or every probe under `--no-reuse`, is counted at its full qualification.
 5. `score`, which launches no target.
 6. With `--accept`, the accept.
 
@@ -643,6 +643,8 @@ A clean control or a gameability probe is refused, since `preflight` qualifies s
 
 `--max-calls <n>` holds the preflight to a budget: when [estimate](#estimate)'s maximum for it is above `n`, it exits 64 naming both, before any workspace is made or any target launched.
 Within the budget it prints `call budget: this preflight makes <minimum> to <maximum> target invocations, within --max-calls <n>` and goes on.
+A maximum that fits only once earlier qualifications are [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) is held again after the reuse records are looked up and before any target call: only the qualifications actually found are taken out, and a command still over `n` exits 64 with no target called.
+`run` holds `--max-calls` the same way.
 
 `preflight` checks the harness against the real target before trials begin.
 Each invocation writes `runs/<invocationId>/` and creates `runs/.gitignore` on the first run.

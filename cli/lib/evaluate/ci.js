@@ -74,6 +74,7 @@ const { checkEvaluation } = require('./check');
 const {
   BASELINE,
   acceptedProbesOf,
+  baselineGapFindings,
   baselineTreeFindings,
   lstatOrNull,
   probesOf,
@@ -869,40 +870,6 @@ function locateBaseline(context) {
     }
     return { directory, manifest, record };
   });
-}
-
-/**
- * A baseline accepted with gaps (`compare --accept --allow-gaps`) is held to what that accept writes: `acceptedProbes` and
- * `gaps` share no probe, together name every probe the trial sets name, each accepted probe has its evidence artifact in the
- * accepted score and no gap has one. A manifest edited to move a probe into `gaps`, or to drop it from both lists, is refused
- * (exit 10), so no edit to `baseline.json` alone takes a probe out of enforcement.
- */
-function baselineGapFindings(directory, manifest) {
-  if (manifest?.acceptedProbes === undefined && manifest?.gaps === undefined) return [];
-  const findings = [];
-  const index = readBaselineJson(directory, 'trial-sets.json', findings);
-  if (findings.length > 0) return findings;
-  const indexed = probesOf(index);
-  const file = `${BASELINE}/baseline.json`;
-  const refuse = (message) => findings.push({ file, rule: 'baseline-gaps', message });
-  if (indexed === null) {
-    refuse('records gaps, but trial-sets.json does not name its trial sets by probe');
-    return findings;
-  }
-  const accepted = Array.isArray(manifest.acceptedProbes) ? manifest.acceptedProbes : [];
-  const gapped = (Array.isArray(manifest.gaps) ? manifest.gaps : []).map((gap) => gap?.probeId);
-  const both = accepted.filter((probeId) => gapped.includes(probeId));
-  if (both.length > 0) refuse(`names ${both.join(', ')} both as accepted and as a gap`);
-  const named = new Set([...accepted, ...gapped]);
-  const missing = indexed.filter((probeId) => !named.has(probeId));
-  if (missing.length > 0) refuse(`names neither as accepted nor as a gap ${missing.join(', ')}, which the trial sets hold`);
-  const foreign = [...named].filter((probeId) => !indexed.includes(probeId));
-  if (foreign.length > 0) refuse(`names ${foreign.join(', ')}, which no trial set holds`);
-  const evidence = (probeId) =>
-    lstatOrNull(path.join(directory, 'scores', String(manifest.scoreInvocationId), String(probeId), 'evidence-artifact.json')) !== null;
-  const evidenced = gapped.filter((probeId) => typeof probeId === 'string' && evidence(probeId));
-  if (evidenced.length > 0) refuse(`records ${evidenced.join(', ')} as a gap, yet the accepted score holds its evidence artifact`);
-  return findings;
 }
 
 /** The strength floors the baseline's score recorded (`strength-floors.json`), or null when that file is not a readable JSON object. */

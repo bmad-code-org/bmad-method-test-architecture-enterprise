@@ -7,7 +7,8 @@
  * binding, so the arm runs only the steps those oracles read and the steps they wait for (`arm.js` `dependenciesOf`). With one
  * behavior per step this is one call per arm, whatever the plan's size, and a change to another behavior's step leaves the
  * probe's qualification inputs untouched (`reuse.js`). A plan with any operation that changes state, or with no `false` marker,
- * an oracle that reads no step of the plan, or a scope that is the whole plan, runs the whole plan as before.
+ * an oracle that reads no step of the plan or reads an interaction's `sequence`, or a scope that is the whole plan, runs the
+ * whole plan as before.
  *
  * Scored trials always run the whole plan: their records are what eval-quality scores, and the clean arm's trials serve every
  * clean control at once.
@@ -31,6 +32,14 @@ function operationOf(contract, step) {
   return;
 }
 
+/** Whether any pointer under `value` reads an interaction's `sequence`. */
+function readsSequence(value) {
+  if (Array.isArray(value)) return value.some((entry) => readsSequence(entry));
+  if (value === null || typeof value !== 'object') return false;
+  if (typeof value.pointer === 'string' && /^\/interactions\/[^/]+\/sequence(?:\/|$)/.test(value.pointer)) return true;
+  return Object.values(value).some((entry) => readsSequence(entry));
+}
+
 /** The behaviors a seeded probe's qualification judges: its own and each defect's. */
 function probeBehaviors(probe) {
   return [probe.behaviorId, ...(Array.isArray(probe.defects) ? probe.defects.map((defect) => defect.behaviorId) : [])];
@@ -52,6 +61,9 @@ function qualificationScope(contract, probe) {
   const oracleIds = new Set(oraclesOfBehaviors(contract, probeBehaviors(probe)));
   const oracles = (Array.isArray(contract.oracles) ? contract.oracles : []).filter((oracle) => oracleIds.has(oracle.id));
   if (oracles.length === 0) return whole;
+  // An observation's `sequence` counts the steps the arm ran before it (`arm.js`), so an oracle that reads one judges the whole
+  // plan's order and the arm runs whole.
+  if (readsSequence(oracles)) return whole;
   const declared = new Set(plan.map((step) => step.stepId));
   const read = stepsReadBy(oracles);
   if (read.length === 0 || read.some((stepId) => !declared.has(stepId))) return whole;

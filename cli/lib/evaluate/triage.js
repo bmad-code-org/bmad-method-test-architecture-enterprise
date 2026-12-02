@@ -217,15 +217,17 @@ function scoreLines({ folder, outcome, evaluation, partition }) {
  * @param {string} options.folder the resolved evaluation folder
  * @param {string} options.evaluation the `--evaluation` value as the caller gave it, for the next commands
  * @param {string} [options.partition]
+ * @param {number|string} [options.budget] `auto`'s --budget, which its rerun command carries
  * @returns {string[]}
  */
-function triageLines({ command, outcome, folder, evaluation, partition }) {
+function triageLines({ command, outcome, folder, evaluation, partition, budget }) {
   if (outcome === null || outcome === undefined || outcome.exitCode === 0 || outcome.exitCode === 64) return [];
   const record = outcome.runDirectory ? runRecord(outcome) : null;
   const scope = partitionArgs(record, partition);
   const lines = [];
   for (const failure of outcome.failures ?? []) lines.push(...failureLines({ failure, evaluation, partition: scope }));
-  if (command === 'score') lines.push(...scoreLines({ folder, outcome, evaluation, partition: scope }));
+  // `auto` stopped at its score rung carries the score's entries, read the same way.
+  if (command === 'score' || command === 'auto') lines.push(...scoreLines({ folder, outcome, evaluation, partition: scope }));
   if (lines.length === 0 && outcome.stage === 'engine')
     lines.push(...engineLines({ folder, message: outcome.message, evaluation, partition: scope }));
   if (lines.length === 0 && [2, 3].includes(outcome.exitCode) && outcome.stage === 'verdict') {
@@ -234,7 +236,8 @@ function triageLines({ command, outcome, folder, evaluation, partition }) {
   if (lines.length > 0) return lines;
   const summary = String(outcome.message ?? '').split('\n')[0];
   const where = outcome.runDirectory ? ` (${path.relative(folder, outcome.runDirectory).split(path.sep).join('/')})` : '';
-  const again = commandOf(evaluation, command === 'auto' ? 'auto' : command, scope);
+  // `auto` needs its --budget again to run at all.
+  const again = commandOf(evaluation, command, command === 'auto' && budget !== undefined ? [...scope, '--budget', String(budget)] : scope);
   switch (outcome.exitCode) {
     case 10: {
       return [line('instrument', 'authoring', `${summary}${where}`, commandOf(evaluation, 'check'))];

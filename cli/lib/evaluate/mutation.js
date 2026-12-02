@@ -389,6 +389,11 @@ async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, clea
     log(
       `${mutation.mutationId}: the clean arm did not pass (${first.verdict}); running it once more, as an intermittent clean-arm failure`,
     );
+    // The retry runs in the cycle's one workspace, as the restored re-passes of step 5 do, with the artifact under test put back
+    // to its planned original bytes first, so whatever the first clean arm wrote to it does not carry into the retry.
+    assertContained(planned, mutation, evidence, 'after the first clean arm');
+    restoreArtifact(planned, mutation, evidence);
+    assertContained(planned, mutation, evidence, 'before the clean arm runs again');
     const retry = await arm('baseline-retry');
     if (retry.verdict === 'held') {
       evidence.baselineFirst = first;

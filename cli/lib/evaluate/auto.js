@@ -249,7 +249,9 @@ async function runAutoCommand(
       message: `stopped before run: it can make up to ${runMaximum} target invocations and ${left()} of the budget remain; the smoke's qualifications are kept for reuse, so rerun auto with --budget ${spent + runMaximum} or more`,
     });
   }
-  const ran = await runRunCommand(folder, { partition, reuse, fromWorkingTree, seed, env, log });
+  // The run's own call budget holds the rest at dispatch (`preflight.js`): a qualification the smoke left that the run does not
+  // find reusable after all counts at its maximum, and a run that could then pass the budget calls no target.
+  const ran = await runRunCommand(folder, { partition, reuse, fromWorkingTree, seed, maxCalls: left(), env, log });
   const runCalls = callsOf(ran);
   spent += runCalls;
   report.push(

@@ -710,6 +710,8 @@ function hostEnvironmentPort({ port, registry, counts = true }) {
       const injected = registered ? registry.hostEnvironment(request.interfaceId, [], request.executable) : {};
       const channels = request?.channels ?? {};
       const environment = { ...injected, ...channels.environment };
+      // The output schema is the registry entry's alone: a step's binding of the variable never replaces it.
+      if (Object.hasOwn(injected, OUTPUT_SCHEMA_VARIABLE)) environment[OUTPUT_SCHEMA_VARIABLE] = injected[OUTPUT_SCHEMA_VARIABLE];
       const windowsRunner = registered && process.platform === 'win32' && request.executable === 'tea-skill-runner';
       if (windowsRunner) {
         for (const key of Object.keys(environment)) {

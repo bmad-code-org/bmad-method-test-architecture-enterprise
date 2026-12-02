@@ -473,6 +473,7 @@ async function qualifyCleanControls({
   // controls it judged, and kept as evidence; otherwise the
   // second arm is the one the controls are judged on, and a control that fails again stops the run as before.
   const failed = failingOn(judged);
+  const failedFirst = new Set(failed.map(({ probe }) => probe.probeId));
   if (failed.length > 0 && tolerance?.available() === true) {
     log(
       `the clean controls' arm did not pass for ${failed.map(({ probe }) => probe.probeId).join(', ')}; running it once more, as an intermittent clean-arm failure`,
@@ -516,7 +517,8 @@ async function qualifyCleanControls({
     writer.writeJson(evidenceFile, {
       probeId: probe.probeId,
       phase: knownFailing ? 'baseline-known-failing' : 'baseline-pass',
-      workspace: 'qualify-clean',
+      // The workspace of the arm whose steps these are: the retry's when the clean controls' arm ran again.
+      workspace: retried ? 'qualify-clean-retry' : 'qualify-clean',
       verdict,
       oracles,
       steps: arm.steps,
@@ -534,7 +536,8 @@ async function qualifyCleanControls({
                   probeId: probe.probeId,
                   behaviorId: probe.behaviorId,
                   file,
-                  repeated: retried,
+                  // Failed on both arms: this control was among the first arm's failures, and the retry failed it again.
+                  repeated: retried && failedFirst.has(probe.probeId),
                   oracles: oracles
                     .filter((oracle) => oracle.disposition !== 'held')
                     .map((oracle) => `${oracle.oracleId} ${oracle.disposition}`),

@@ -370,11 +370,12 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   // The most calls each controlled-mutation probe's qualification makes, and so the most a reuse of it saves (`reuse.js`); a
   // probe whose arms bind a principal is never reused.
   const qualificationByProbe = Object.fromEntries(
-    roles.mutation.map(({ probe }, index) => [probe.probeId, mutationArmSteps[index] * (3 + reExecutionCap)]),
+    roles.mutation
+      .map(({ probe }, index) => [probe, mutationArmSteps[index] * (3 + reExecutionCap)])
+      .filter(([probe]) => reusableProbe(contract, probe))
+      .map(([probe, calls]) => [probe.probeId, calls]),
   );
-  const reusable = roles.mutation
-    .filter(({ probe }) => reusableProbe(contract, probe))
-    .reduce((total, { probe }) => total + qualificationByProbe[probe.probeId], 0);
+  const reusable = Object.values(qualificationByProbe).reduce((total, calls) => total + calls, 0);
   const mutationSteps = mutationArmSteps.reduce((total, steps) => total + steps, 0);
   // Each intermittent clean-arm failure the tolerance may absorb runs one more clean arm (`clean-tolerance.js`).
   const retryArms = toleranceArms(evaluation);
@@ -451,8 +452,8 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
     preflight: {
       ...preflight,
       // `reusable` is the part of the controlled-mutation qualification's maximum a run after a qualification of the same inputs
-      // can reuse (`reuse.js`), and `byProbe` each probe's share; `tea-evaluate auto` budgets its full run with the probes its
-      // smoke stage actually left reusable taken out.
+      // can reuse (`reuse.js`), and `byProbe` each reusable probe's share (a probe bound to a principal is in neither);
+      // `tea-evaluate auto` budgets its full run with the probes its smoke stage actually left reusable taken out.
       qualification: { ...qualification, reusable, byProbe: qualificationByProbe },
       legs,
       cleanArmRetries: retryArms,
