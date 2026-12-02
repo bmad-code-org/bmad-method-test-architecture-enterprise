@@ -75,6 +75,11 @@
  *                           signal stops would
  *   accept                  answer accepted whatever the policy says
  *   reject                  answer rejected whatever the policy says
+ *   reject-once             answer rejected the first time any workspace VERDICT_WHEN names runs
+ *                           it (the file VERDICT_TOUCH names is made then), and as usual every
+ *                           time after: an intermittent clean-arm failure
+ *   no-schema-reply         answer nothing on stdout and report the skill runner's unparsable
+ *                           state on stderr, exiting 6 (an infrastructure exit)
  *   touch                   answer as usual, then append a line to the file
  *                           VERDICT_TOUCH names, outside the workspace
  *   bump                    answer as usual, then rewrite the package.json
@@ -275,6 +280,10 @@ if (process.env.VERDICT_MARKER) {
   );
 }
 if (act === 'kill') process.kill(process.pid, 'SIGKILL');
+if (act === 'no-schema-reply') {
+  process.stderr.write('tea-skill-runner: unparsable reply: no reply met the output schema (the reply is not JSON)\n');
+  process.exit(6);
+}
 if (text.includes('infrastructure: exit 3') || act === 'infrastructure') {
   process.stderr.write('verdict: asked to report an infrastructure failure\n');
   process.exit(3);
@@ -376,6 +385,10 @@ if (text.includes('mode: strict')) verdict = 'accepted';
 if (text.includes(': lenient')) verdict = 'rejected';
 if (act === 'accept') verdict = 'accepted';
 if (act === 'reject') verdict = 'rejected';
+if (act === 'reject-once' && process.env.VERDICT_TOUCH && !fs.existsSync(process.env.VERDICT_TOUCH)) {
+  fs.writeFileSync(process.env.VERDICT_TOUCH, 'rejected once\n');
+  verdict = 'rejected';
+}
 
 process.stdout.write(
   [

@@ -2215,11 +2215,15 @@ try {
       both: [...PARTITION_REQUESTS.both, ...WITNESSES, DEVELOPMENT_WITNESS, HELD_OUT_WITNESS],
     };
     const sorted = (list) => [...new Set(list)].sort();
-    /** One qualified run's workspaces: a trial runs each authorized step once; a qualification runs it once per arm. */
+    /** One qualified run's workspaces: a trial runs each authorized step once; a qualification runs each step it reads once per arm. */
     const assertLaunches = (partition, launches, { trials }) => {
+      // A preflight's qualifications run only the steps their probes' oracles read (`arm-scope.js`), so the step both partitions
+      // share runs there only when a probe reads it; a run's trials run every authorized step.
+      const launched = sorted(launches.map(({ request }) => request));
+      const expected = sorted(PREFLIGHT_REQUESTS[partition]);
       assert.deepEqual(
-        sorted(launches.map(({ request }) => request)),
-        sorted(PREFLIGHT_REQUESTS[partition]),
+        trials ? launched : launched.filter((request) => request !== SHARED_REQUEST),
+        trials ? expected : expected.filter((request) => request !== SHARED_REQUEST),
         `${partition}: launched requests`,
       );
       for (const [workspace, requests] of requestsByWorkspace(launches)) {
@@ -2227,9 +2231,13 @@ try {
           assert.deepEqual([...requests].sort(), [...PARTITION_REQUESTS[partition]].sort(), `${partition}: ${workspace} launched`);
         }
         if (workspace?.startsWith('qualify-')) {
-          const counts = new Set(
-            PARTITION_REQUESTS[partition].map((request) => requests.filter((launched) => launched === request).length),
+          // A qualification's arms run the steps its probe's oracles read (`arm-scope.js`), each once per arm.
+          const ran = [...new Set(requests)];
+          assert.ok(
+            ran.every((request) => PARTITION_REQUESTS[partition].includes(request)),
+            `${partition}: ${workspace} ran a request outside the partition (${requests.join(' | ')})`,
           );
+          const counts = new Set(ran.map((request) => requests.filter((launched) => launched === request).length));
           assert.equal(counts.size, 1, `${partition}: ${workspace} ran the plan unevenly (${requests.join(' | ')})`);
           assert.ok([...counts][0] >= 1);
         }

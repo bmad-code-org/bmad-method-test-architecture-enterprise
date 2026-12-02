@@ -4369,7 +4369,7 @@ function checkCiGuidance(guide, failures, assets = ciAssets(), egressProblems = 
     'once they confirm it, accept it with',
     'tea-evaluate compare --evaluation <evaluation-folder> --accept',
     'An adopter who declines leaves the baseline an open item',
-    'With no accepted baseline, skip the tier runs and record that in the `## CI` section',
+    'With no accepted baseline and no pending plan, skip the tier runs and record that in the `## CI` section',
     "and Stage 11's guide lists the repair for each exit",
     'tea-evaluate ci --evaluation <evaluation-folder> --tier <tier>',
     'for each tier that can run on this machine',
@@ -6000,7 +6000,8 @@ async function main() {
         'ci no-baseline skip removed',
         'ci',
         ciCheck,
-        (text) => text.replace('With no accepted baseline, skip the tier runs and record that in the `## CI` section. ', ''),
+        (text) =>
+          text.replace('With no accepted baseline and no pending plan, skip the tier runs and record that in the `## CI` section. ', ''),
       ],
       [
         'ci completion reopened by an open item',

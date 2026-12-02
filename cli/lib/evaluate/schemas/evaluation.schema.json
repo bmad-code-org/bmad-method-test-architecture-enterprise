@@ -418,6 +418,58 @@
         "minimum": 0,
         "maximum": 1
       }
+    },
+    "maxCalls": {
+      "description": "The most target invocations one preflight or run of this evaluation may make, when the command names no --max-calls. A command whose maximum (estimate.js, less the qualifications it finds reusable) exceeds it exits 64 before any target call.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "corpusLint": {
+      "description": "Settings of the corpus lint tea-evaluate check runs offline over contract.json's interaction plan and oracles (corpus-lint.js). Every lint result is a warning that leaves check's exit unchanged; tea-evaluate run makes no call while a blocking lint warning (answer-leak of an action identifier, open-vocabulary, vocabulary-mismatch) stands that allow does not name.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxCasesPerCall": {
+          "description": "The most exact-match cases one interaction-plan step's response may be scored against before corpus-fanout warns, and the most a probe's oracles may read from one call before probe-fanout warns. Default 3.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxBehaviorsPerCall": {
+          "description": "The most behaviors whose oracles may read one step's response before corpus-fanout warns. Default 1: one behavior per call, so a drift on one case fails one behavior's probes.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "allow": {
+          "description": "Lint warnings the adopter has reviewed and accepts, each with its reason. An entry names a rule and, optionally, the step, case or probe it covers; an entry with no step, case or probe covers every warning of its rule.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "reason"],
+            "properties": {
+              "rule": { "enum": ["answer-leak", "corpus-fanout", "probe-fanout", "open-vocabulary", "vocabulary-mismatch"] },
+              "step": { "type": "string", "minLength": 1 },
+              "case": { "type": "string", "minLength": 1 },
+              "probe": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "pattern": "\\S" }
+            }
+          }
+        }
+      }
+    },
+    "cleanArmTolerance": {
+      "description": "How many intermittent clean-arm qualification failures one preflight or run absorbs (clean-tolerance.js). A seeded probe's clean arm, or the clean controls' qualification arm, that does not pass is run once more; when the second run passes, the failure is recorded in run.json cleanArmTolerance.absorbed with both arms' evidence and the probe qualifies on the passing arm, and when it fails again the command stops with exit 11 as before. With no declaration a run absorbs one such failure. maxFailures 0 turns the retry off. The tolerance applies to TeA's qualification gates alone: eval-quality still scores every clean-control trial, so it never changes a verdict.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxFailures", "reason"],
+      "properties": {
+        "maxFailures": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "reason": {
+          "description": "Why the adopter accepts this many intermittent clean-arm failures; recorded in run.json.",
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
     }
   },
   "allOf": [
@@ -567,6 +619,10 @@
         "login": {
           "description": "The agent CLI whose login this command's processes use (Story 1.113). A confined target runs with a private home that holds none of your own, so a skill or agent target that authenticates with a subscription declares the CLI here and the runtime hands its processes the logins that CLI documents and nothing else of your home: for claude, the variable CLAUDE_CODE_OAUTH_TOKEN when the host sets it (a token from `claude setup-token`) and the credentials file `.credentials.json` in CLAUDE_CONFIG_DIR, or in `.claude` under your home, when the host has one, read-only and linked into the private home where the CLI looks for it. A login held in the macOS Keychain has no grant, so a confined run on a host that has neither source exits 12 and names the token route and the opt-out. The grant belongs to the run's private home, which every target of the run shares, so every process of a confined run can read the linked file. A run that opted out of confinement passes the variable and keeps the host's own home.",
           "enum": ["claude"]
+        },
+        "outputSchema": {
+          "description": "The JSON Schema (draft 2020-12) every reply of this skill runner must meet. Allowed on a tea-skill-runner entry only. The runtime hands it to the runner, which asks the agent for structured output (claude --json-schema, codex --output-schema), validates the reply, retries the agent once on a reply that does not parse or validate, and otherwise exits 6 with an unparsable reply: an infrastructure state, never a behavior pass or fail. Declare the action names as an enum so an invented action is refused by the schema.",
+          "type": "object"
         }
       }
     },

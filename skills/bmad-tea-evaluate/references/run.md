@@ -20,6 +20,17 @@ In `{tea_evaluations_folder}`, create a private `package.json` with TeA and eval
 { "private": true, "devDependencies": { "eval-quality": "latest", "bmad-method-test-architecture-enterprise": "latest" } }
 ```
 
+## The run ladder
+
+`tea-evaluate run` is the ladder from a checked folder to sealed trials, with one report; it needs no other command and no choice from the adopter. It stops at the first rung that fails:
+
+1. `check` with the corpus lint, offline. A blocking lint warning (an `answer-leak` of an action identifier, `open-vocabulary`, `vocabulary-mismatch`) stops it with exit 10 before any call; the fanout warnings and a phrase `answer-leak` are printed, and the run goes on, so repair them before the next run all the same. Repair the case, step or schema, or record a reviewed warning in `evaluation.json` `corpusLint.allow` with the adopter's reason.
+2. The call budget: `--max-calls`, or `evaluation.json` `maxCalls` when the command names none. A run whose maximum, less the qualifications earlier runs left reusable, exceeds it exits 64 before any target call, and its message names the maximum.
+3. Every seeded probe qualified. A probe that fails does not stop the others, so one stop names every failing probe with its triage, and no leg or trial runs while one fails. A qualification an earlier run made under the same key (same probe, mutation, steps, target bytes, registry, model and policy) is reused with no call.
+4. The preflight legs, the clean controls and the trials.
+
+A budget stop (exit 64) prints no triage: its message names the maximum, so record the adopter's budget in `evaluation.json` `maxCalls` or pass `--max-calls`. Every other stop prints `triage:` lines: each failure's class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command, usually `preflight --probe <probeId>`. Route each through `references/gaps.md` `## Read the triage`. After a repair, run `run` again: probes whose inputs did not change are reused, so the rerun calls only what changed.
+
 ## Check, compile, seal and preflight
 
 For an adopter installation, execute these commands in order. Replace `<evaluation-folder>` with the chosen folder and stop at any nonzero exit. `compile` checks the contract; `seal` freezes the brief; `preflight` exercises the actual registry and clean control. Re-run from `check` after changing an input.
@@ -45,7 +56,10 @@ Every target invocation of a live agent is a model call, and a stopped `prefligh
 - `check` plans the preflight legs offline over each partition's seeded probes, as eval-quality plans them from the qualified probes. A plan eval-quality refuses, such as two manifestation witnesses that claim one `legId`, is a `preflight-plan` finding (exit 10) before any target runs. Give every seeded probe its own leg ID, and never rely on a one-probe pilot to clear the full suite.
 - `estimate` prints, as JSON, the minimum and maximum target invocations of `preflight` and of `run` (which includes its preflight) for the partition. The minimum is a passing run whose restored re-passes hold at the first attempt; the maximum spends every `reExecutionCap` re-pass. Read `notes` for evaluator calls it does not count (a rubric judge, a sealed-brief agent, a command evaluator). Quote both figures and the calls already spent to the adopter, and record them in the run log. Never compute the estimate by hand.
 - Pass the approved remaining budget as `--max-calls <n>` on every `preflight` and `run`. A command whose maximum exceeds it exits 64 before anything starts; re-estimate after any suite change, and lower `n` by the calls each stopped run spent.
-- To prove one seeded probe cheaply (a repaired mutation, a new witness), run `preflight --probe <probeId>`, repeatable, with `--partition` as above. It qualifies and plans legs over the named seeded probes alone, records them as `probeSelection` in `run.json`, and its verdict covers them alone. `run` still qualifies every probe of the partition.
+- To prove one seeded probe cheaply (a repaired mutation, a new witness), run `preflight --probe <probeId>`, repeatable, with `--partition` as above. It qualifies and plans legs over the named seeded probes alone, records them as `probeSelection` in `run.json`, and its verdict covers them alone. `run` still qualifies every probe of the partition, but reuses each qualification an earlier run made under the same inputs.
+- A qualification is reused when its key matches: the probe and mutation bytes, the steps its arms ran with their operations and oracles, the target workspace's content, the registry entries and their environment, the agent CLI the runner launches, the confinement mode, the model snapshot, the scoring policy, the clean-arm tolerance and the TeA and eval-quality versions. Any change to one of them qualifies the probe again. `run.json` `reused` names each reused probe and the run it came from, and `compare` reports it. `--no-reuse` qualifies every probe again.
+- When every operation of the plan declares `stateChangeMarker: false`, a seeded probe's qualification arms run only the steps its oracles read and the steps those wait for: a step named in an oracle's step's `after`, or one whose output a captured binding of it reads, is counted too. One behavior per independent step therefore costs one call per arm. An oracle that reads no plan step, or reads an interaction's `sequence`, runs the whole plan, and so do trials always.
+- One intermittent clean-arm qualification failure per run is retried once and absorbed when the retry passes, recorded in `run.json` `cleanArmTolerance.absorbed` with both arms' evidence; a failure that repeats still exits 11. Declare `evaluation.json` `cleanArmTolerance` (`maxFailures` and the adopter's `reason`) to change the count; `0` turns the retry off. The tolerance never changes a scored verdict: eval-quality still scores every clean-control trial.
 
 ## Run confined
 

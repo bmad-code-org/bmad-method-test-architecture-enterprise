@@ -36,7 +36,14 @@
  * `cli/lib/runner-exit-codes.js` (configuration, transport, timeout, parser).
  * An unexpected error, and a standard output closed before the agent's reply
  * was written, are reported as transport (4), so no failure reaches the
- * caller as Node's own exit 1. A
+ * caller as Node's own exit 1.
+ *
+ * Structured output (`cli/lib/structured-output.js`): with `--output-schema <file>`, or the schema as JSON text in
+ * `TEA_SKILL_RUNNER_OUTPUT_SCHEMA` (how the Evaluate runtime hands a registry entry's `outputSchema` over), the runner asks
+ * the agent for a reply that meets the schema in the adapter's own way, validates the reply, and prints it as one line of JSON.
+ * A reply that does not parse or validate is unparsable: the runner asks the agent once more inside the same `--timeout-ms`, and
+ * a second unparsable reply exits 6 (parser) with a last stderr line that starts `tea-skill-runner: unparsable reply`, an
+ * infrastructure state the runtime records as such and never scores as the target's behavior. A
  * registry entry for this runner declares `infrastructureExitCodes` 3 to 6
  * (`INFRASTRUCTURE_EXIT_CODES`), so exit 2 reaches CI as a wiring defect.
  */
@@ -44,11 +51,22 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { Command } = require('commander');
 
 const { AGENT_ADAPTERS, DEFAULT_CAPABILITIES, RUNNER_CAPABILITIES, agentReplyAndUsage } = require('./lib/agent-adapters');
-const { PREFIX } = require('./lib/evaluate/usage-report');
+const { PREFIX, addUsage } = require('./lib/evaluate/usage-report');
+const {
+  ATTEMPTS,
+  MINIMUM_RETRY_MS,
+  OUTPUT_SCHEMA_FILE_VARIABLE,
+  OUTPUT_SCHEMA_VARIABLE,
+  UNPARSABLE,
+  outputSchemaProblem,
+  readReply,
+  replyValidator,
+} = require('./lib/structured-output');
 const { runAgent } = require('./lib/run-agent');
 const { EXIT_CODES, classOfAgentError } = require('./lib/runner-exit-codes');
 
@@ -180,6 +198,7 @@ function parseOptions(argv) {
     .option('--model <name>', 'model to pin for this run; defaults to the adapter default')
     .option('--timeout-ms <n>', 'agent wall-clock timeout in milliseconds', String(DEFAULT_TIMEOUT_MS))
     .option('--capability <tier>', `what the run may do to the filesystem (${RUNNER_CAPABILITIES.join('|')}; repeatable)`, collect, [])
+    .option('--output-schema <file>', 'a JSON Schema the reply must meet; an unparsable reply is retried once, then exits 6')
     .exitOverride()
     // commander's own error line is dropped: `main` prints the one usage line.
     .configureOutput({ writeErr: () => {} });
@@ -222,16 +241,28 @@ function run(argv) {
     throw new RunnerExit('usage', 'the prompt is empty; this command reads the complete prompt from standard input');
   }
 
+  const schema = outputSchemaOf(options, cwd);
+  if (schema === null) {
+    const reply = askAgent(options, cwd, skillPrompt(skillRoot, prompt), Number.parseInt(options.timeoutMs, 10), []);
+    if (reply.stdout.length > 0) process.stdout.write(reply.stdout.endsWith('\n') ? reply.stdout : `${reply.stdout}\n`);
+    if (reply.usage !== null) process.stderr.write(`${PREFIX}${JSON.stringify(reply.usage)}\n`);
+    return;
+  }
+  structuredTurn(options, cwd, skillRoot, prompt, schema);
+}
+
+/** One agent run and its reply text and usage; a run that fails is its failure class. */
+function askAgent(options, cwd, text, timeout, structuredArgs, { tolerateParser = false } = {}) {
   let stdout;
   let stderr;
   try {
-    ({ stdout, stderr } = runAgent(skillPrompt(skillRoot, prompt), {
+    ({ stdout, stderr } = runAgent(text, {
       agent: options.agent,
       agentCommand: options.agentCmd,
-      agentArgs: options.agentArg,
+      agentArgs: [...options.agentArg, ...structuredArgs],
       envPass: options.envPass,
       model: options.model,
-      timeout: Number.parseInt(options.timeoutMs, 10),
+      timeout,
       cwd,
       capabilities: options.capability.length > 0 ? options.capability : DEFAULT_CAPABILITIES,
       usageReport: true,
@@ -239,15 +270,107 @@ function run(argv) {
   } catch (error) {
     throw new RunnerExit(classOfAgentError(error), error.message);
   }
-  let reply;
   try {
-    reply = agentReplyAndUsage(options.agent, stdout, stderr);
+    return { ...agentReplyAndUsage(options.agent, stdout, stderr), raw: stdout };
   } catch (error) {
+    if (tolerateParser) return { stdout: '', usage: null, raw: stdout, unreadable: error.message };
     throw new RunnerExit('environment-parser', error.message);
   }
-  stdout = reply.stdout;
-  if (stdout.length > 0) process.stdout.write(stdout.endsWith('\n') ? stdout : `${stdout}\n`);
-  if (reply.usage !== null) process.stderr.write(`${PREFIX}${JSON.stringify(reply.usage)}\n`);
+}
+
+/**
+ * The schema the reply must meet: `--output-schema`'s file, read relative to the working directory, or the runtime's variable;
+ * null when neither is given. Both at once is a usage error, and so is a schema that does not compile.
+ */
+function outputSchemaOf(options, cwd) {
+  const fromEnvironment = process.env[OUTPUT_SCHEMA_VARIABLE];
+  if (options.outputSchema !== undefined && fromEnvironment !== undefined) {
+    throw new RunnerExit('usage', `--output-schema and ${OUTPUT_SCHEMA_VARIABLE} cannot both name the output schema`);
+  }
+  let schema;
+  if (options.outputSchema !== undefined) {
+    try {
+      schema = JSON.parse(fs.readFileSync(path.resolve(cwd, options.outputSchema), 'utf8'));
+    } catch (error) {
+      throw new RunnerExit('usage', `--output-schema ${JSON.stringify(options.outputSchema)} cannot be read as JSON: ${error.message}`);
+    }
+  } else if (fromEnvironment === undefined) {
+    return null;
+  } else {
+    try {
+      schema = JSON.parse(fromEnvironment);
+    } catch (error) {
+      throw new RunnerExit('environment-configuration', `${OUTPUT_SCHEMA_VARIABLE} is not JSON: ${error.message}`);
+    }
+  }
+  const problem = outputSchemaProblem(schema);
+  if (problem !== null) {
+    throw new RunnerExit(options.outputSchema === undefined ? 'environment-configuration' : 'usage', `the output schema ${problem}`);
+  }
+  return schema;
+}
+
+/**
+ * A turn whose reply must meet `schema`: the adapter's structured-output flags (a file the schema is written to for an adapter
+ * that reads one, and for a custom command in `TEA_OUTPUT_SCHEMA_FILE`), the reply validated, and one retry inside the same
+ * deadline when it is unparsable. The validated value is printed as one line of JSON; two unparsable replies exit 6.
+ */
+function structuredTurn(options, cwd, skillRoot, prompt, schema) {
+  const adapter = AGENT_ADAPTERS[options.agent];
+  const validator = replyValidator(schema);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tea-skill-runner-schema-'));
+  const schemaFile = path.join(directory, 'output.schema.json');
+  fs.writeFileSync(schemaFile, `${JSON.stringify(schema)}\n`);
+  const native = typeof adapter.structuredOutputArgv === 'function';
+  const structuredArgs = native ? adapter.structuredOutputArgv(schema, schemaFile) : [];
+  // An adapter with no structured-output flag is told the schema in the prompt; a custom command also finds its file.
+  const text = native
+    ? skillPrompt(skillRoot, prompt)
+    : `${skillPrompt(skillRoot, prompt)}\n\n----- reply format -----\nReply with one JSON value that meets this JSON Schema and nothing else:\n${JSON.stringify(schema)}`;
+  const savedFile = process.env[OUTPUT_SCHEMA_FILE_VARIABLE];
+  process.env[OUTPUT_SCHEMA_FILE_VARIABLE] = schemaFile;
+  const envPass = [...options.envPass, OUTPUT_SCHEMA_FILE_VARIABLE];
+  const timeout = Number.parseInt(options.timeoutMs, 10);
+  const deadline = Date.now() + timeout;
+  let usage = null;
+  let usageComplete = true;
+  const reasons = [];
+  try {
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      const remaining = deadline - Date.now();
+      if (attempt > 1 && remaining < MINIMUM_RETRY_MS) {
+        reasons.push(`no retry: ${Math.max(0, remaining)} ms of --timeout-ms ${timeout} remained`);
+        break;
+      }
+      const reply = askAgent({ ...options, envPass }, cwd, text, attempt === 1 ? timeout : remaining, structuredArgs, {
+        tolerateParser: true,
+      });
+      if (reply.usage === null) usageComplete = false;
+      else usage = usage === null ? reply.usage : addUsage(usage, reply.usage);
+      const read =
+        reply.unreadable === undefined
+          ? readReply(validator, { structured: adapter.structuredAnswer?.(reply.raw), text: reply.stdout })
+          : { ok: false, reason: `the agent's answer could not be read: ${reply.unreadable}` };
+      if (read.ok) {
+        process.stdout.write(`${JSON.stringify(read.value)}\n`);
+        // A usage report covers every attempt the call made, or none when one attempt reported none.
+        if (usage !== null && usageComplete) process.stderr.write(`${PREFIX}${JSON.stringify(usage)}\n`);
+        return;
+      }
+      reasons.push(read.reason);
+      process.stderr.write(
+        `${NAME}: ${UNPARSABLE} (attempt ${attempt} of ${ATTEMPTS}): ${read.reason}${attempt < ATTEMPTS ? '; asking the agent once more' : ''}\n`,
+      );
+    }
+  } finally {
+    if (savedFile === undefined) delete process.env[OUTPUT_SCHEMA_FILE_VARIABLE];
+    else process.env[OUTPUT_SCHEMA_FILE_VARIABLE] = savedFile;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  throw new RunnerExit(
+    'environment-parser',
+    `${UNPARSABLE}: no reply met the output schema (${reasons.join('; ')}); this is an infrastructure state, not the target's behavior`,
+  );
 }
 
 /**

@@ -146,6 +146,12 @@ If a command fails, inspect the diagnostic rather than continuing blindly. A sco
 
 Common causes are a dirty or before-state run, missing evidence, changed sealed inputs, unusable replay files or a failed score invocation. A score exit outside `0`, `2` and `3`, or a strength aggregate recorded as `failed`, `refused` or `mismatch`, blocks acceptance. Repair the cause and rescore or rerun as directed.
 
+When the only refusal is a probe the score left with no evidence artifact, accept the others with `--allow-gaps`: the baseline names that probe as a gap with the engine's reason, and CI enforces the accepted probes until a later accept measures it (see [Accepting with gaps](/docs/reference/tea-evaluate-cli.md#accepting-with-gaps)).
+
+```bash
+npm exec --prefix evals -- tea-evaluate compare --evaluation evals/my-evaluation --run "$RUN_ID" --accept --allow-gaps
+```
+
 If a baseline file was edited by hand, restore the accepted bytes from Git or deliberately accept a new eligible run. If staging or swapping fails, read the diagnostic before retrying; it reports recovery problems and where the previous baseline remains. See [acceptance rules and recovery](/docs/reference/tea-evaluate-cli.md#accepting-a-baseline) for details.
 
 ## How You Know It Worked

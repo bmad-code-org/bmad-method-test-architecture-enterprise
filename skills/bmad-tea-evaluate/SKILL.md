@@ -130,7 +130,7 @@ Scaffold the runner and scoring policy. Load `references/harness.md`.
 
 ### Stage 10: Run
 
-Run the clean and mutated arms and score them. Load `references/run.md`.
+Run the clean and mutated arms with `tea-evaluate run`, which is the whole ladder (lint, budget, every seeded probe qualified, then the trials) and stops with one report, then score them. Load `references/run.md`.
 
 ### Stage 11: Gaps
 

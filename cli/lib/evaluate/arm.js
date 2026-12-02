@@ -75,6 +75,7 @@
 const crypto = require('node:crypto');
 
 const { loadEngine } = require('./engine');
+const { OUTPUT_SCHEMA_VARIABLE, UNPARSABLE } = require('../structured-output');
 const { recordObservation } = require('./records');
 const { ZERO, addUsage, parseUsageReport } = require('./usage-report');
 
@@ -604,6 +605,22 @@ function redactPrincipalRequest(request, bindings) {
 }
 
 /**
+ * Whether a command's answer is the skill runner's unparsable state (`structured-output.js`): exit 6 with the runner's last
+ * stderr line naming it. An earlier attempt's line (`unparsable reply (attempt 1 of 2)`) followed by another failure, a timeout
+ * or a transport error, is that other failure.
+ */
+function unparsableReply(observation) {
+  if (observation?.exitCode !== 6) return false;
+  const stderr = observation?.stderr;
+  const text = stderr?.kind === 'text' ? String(stderr.value ?? '') : typeof stderr === 'string' ? stderr : '';
+  const last = text
+    .split('\n')
+    .map((line) => line.trim())
+    .findLast(Boolean);
+  return typeof last === 'string' && last.startsWith(`tea-skill-runner: ${UNPARSABLE}:`);
+}
+
+/**
  * What a run records of an adapter fault: its code, the `reason` eval-quality
  * gives a policy denial (`tool-not-authorized`, `executable-not-authorized`,
  * `interface-not-authorized`, ...), for every kind, the `portFailureReason` it
@@ -616,6 +633,7 @@ function redactPrincipalRequest(request, bindings) {
  */
 function faultRecord(error) {
   return {
+    ...(error?.state === 'unparsable' ? { state: 'unparsable' } : {}),
     code: typeof error?.code === 'string' ? error.code : null,
     ...(typeof error?.reason === 'string' ? { reason: error.reason } : {}),
     ...(typeof error?.portFailureReason === 'string' ? { portFailureReason: error.portFailureReason } : {}),
@@ -667,7 +685,15 @@ function bodyValue(body) {
  *
  * @returns {{ probe: (request: object, signal?: AbortSignal) => Promise<{ request: object, observation: object }> }}
  */
-function hostEnvironmentPort({ port, registry }) {
+/** Every request this process has sent a target through `hostEnvironmentPort`: a command, a tool call or an HTTP request. */
+let invocations = 0;
+
+/** How many target invocations this process has made so far; a command records the difference across its own span. */
+function targetInvocations() {
+  return invocations;
+}
+
+function hostEnvironmentPort({ port, registry, counts = true }) {
   // The forms of a set of values, and the matching compiled over them (`matcherFor`), are built once per distinct set:
   // a run makes thousands of calls over a few sets.
   const formsOfValues = new Map();
@@ -684,6 +710,8 @@ function hostEnvironmentPort({ port, registry }) {
       const injected = registered ? registry.hostEnvironment(request.interfaceId, [], request.executable) : {};
       const channels = request?.channels ?? {};
       const environment = { ...injected, ...channels.environment };
+      // The output schema is the registry entry's alone: a step's binding of the variable never replaces it.
+      if (Object.hasOwn(injected, OUTPUT_SCHEMA_VARIABLE)) environment[OUTPUT_SCHEMA_VARIABLE] = injected[OUTPUT_SCHEMA_VARIABLE];
       const windowsRunner = registered && process.platform === 'win32' && request.executable === 'tea-skill-runner';
       if (windowsRunner) {
         for (const key of Object.keys(environment)) {
@@ -704,12 +732,15 @@ function hostEnvironmentPort({ port, registry }) {
       const loginValues = () => (typeof registry.loginSecrets === 'function' ? registry.loginSecrets() : []);
       const injectedSecrets = Object.entries(injected)
         .filter(([key]) => !windowsRunner || key.toUpperCase() !== 'SYSTEMROOT')
+        // The output schema is the registry's public declaration, not a secret a reply could carry.
+        .filter(([key]) => key !== OUTPUT_SCHEMA_VARIABLE)
         .map(([, value]) => value);
       const heldValues = [...injectedSecrets, ...Object.values(server), ...carried, ...principalValues];
       const secretsOf = (logins) => formsFor([...heldValues, ...logins].filter((value) => value.length >= MIN_SCRUBBED_VALUE_LENGTH));
       // The host's own CLI can refresh the credentials file while the call runs, so the set is read again once the call settles.
       // The scrub covers what the file held before the call and what it holds after.
       const before = loginValues();
+      if (counts) invocations += 1;
       try {
         const observation = await port.probe(augmented, signal);
         const secrets = secretsOf([...before, ...loginValues()]);
@@ -1244,12 +1275,16 @@ async function runArm({
     const { exitCode } = observation;
     const signalled = stoppedFromOutside(exitCode);
     if (signalled || (entry !== undefined && entry.infrastructureExitCodes.includes(exitCode))) {
+      const unparsable = !signalled && unparsableReply(observation);
       const error = new ArmError(
         signalled
           ? `the ${label} arm's step ${step.stepId} was stopped by a signal from outside it (exit code ${JSON.stringify(exitCode)}): the target could not run`
-          : `the ${label} arm's step ${step.stepId} exited ${exitCode}, which the ${request.executable} registry entry declares as an infrastructure exit code: the target could not run`,
+          : unparsable
+            ? `the ${label} arm's step ${step.stepId} ended in the unparsable state: the skill runner asked the agent twice and no reply met the registry entry's outputSchema (exit ${exitCode}, which the ${request.executable} registry entry declares as an infrastructure exit code), so no behavior is recorded for it`
+            : `the ${label} arm's step ${step.stepId} exited ${exitCode}, which the ${request.executable} registry entry declares as an infrastructure exit code: the target could not run`,
       );
       error.steps = steps;
+      if (unparsable) error.state = 'unparsable';
       throw error;
     }
     if (countUsage) {
@@ -1283,6 +1318,7 @@ async function runArm({
 module.exports = {
   ArmError,
   bodyValue,
+  dependenciesOf,
   callLabel,
   carriesPrototypeKey,
   causeNote,
@@ -1297,4 +1333,6 @@ module.exports = {
   secretForms,
   escapedPatternSize,
   stoppedFromOutside,
+  targetInvocations,
+  unparsableReply,
 };

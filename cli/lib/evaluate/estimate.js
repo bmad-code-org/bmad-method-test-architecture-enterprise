@@ -37,6 +37,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { qualificationScope } = require('./arm-scope');
+const { reusableProbe } = require('./reuse');
+const { toleranceArms } = require('./clean-tolerance');
 const { historicalProbe } = require('./historical');
 const { qualifiedProbe } = require('./mutation');
 const { committedProbes, loadContractView, selectPartition } = require('./partition');
@@ -362,9 +365,25 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   // A records run imports its trials and ends there (`run.js` `concludeImportedRecords`), so no pre-fix release is asked after them.
   if (evaluatorKind === 'records') reports.afterTrials = 0;
 
+  // A controlled-mutation probe's arms run the steps its oracles read (`arm-scope.js`), or the whole plan.
+  const mutationArmSteps = roles.mutation.map(({ probe }) => qualificationScope(contract, probe).steps.length);
+  // The most calls each controlled-mutation probe's qualification makes, and so the most a reuse of it saves (`reuse.js`); a
+  // probe whose arms bind a principal is never reused.
+  const qualificationByProbe = Object.fromEntries(
+    roles.mutation
+      .map(({ probe }, index) => [probe, mutationArmSteps[index] * (3 + reExecutionCap)])
+      .filter(([probe]) => reusableProbe(contract, probe))
+      .map(([probe, calls]) => [probe.probeId, calls]),
+  );
+  const reusable = Object.values(qualificationByProbe).reduce((total, calls) => total + calls, 0);
+  const mutationSteps = mutationArmSteps.reduce((total, steps) => total + steps, 0);
+  // Each intermittent clean-arm failure the tolerance may absorb runs one more clean arm (`clean-tolerance.js`).
+  const retryArms = toleranceArms(evaluation);
+  const largestSeededArm = Math.max(0, ...mutationArmSteps, ...(roles.historical.length > 0 ? [planSteps] : []));
   const qualification = {
-    minimum: planSteps * (roles.mutation.length * 3 + roles.historical.length * 2) + reports.qualification,
-    maximum: planSteps * (roles.mutation.length * (3 + reExecutionCap) + roles.historical.length * 2) + reports.qualification,
+    minimum: mutationSteps * 3 + planSteps * roles.historical.length * 2 + reports.qualification,
+    maximum:
+      mutationSteps * (3 + reExecutionCap) + planSteps * roles.historical.length * 2 + reports.qualification + retryArms * largestSeededArm,
   };
   const legs = legIds.length;
   const preflight = {
@@ -372,6 +391,7 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
     maximum: qualification.maximum + legs + reports.afterLegs,
   };
   const cleanControlQualification = cleanArm * planSteps;
+  const cleanRetries = retryArms * Math.max(largestSeededArm, cleanArm * planSteps);
   // The sealed-brief agent's qualification: `evaluatorQualification.attempts` trials on the clean arm and on each mutated arm.
   const attempts = sealedBrief ? (evaluation.evaluatorQualification?.attempts ?? 0) * (cleanArm + mutationArms) : 0;
   const evaluatorQualification = { attempts, minimum: attempts * planSteps, maximum: attempts * (planSteps + toolCalls) };
@@ -380,7 +400,14 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   const afterRun = cleanControlQualification + reports.afterTrials;
   const run = {
     minimum: preflight.minimum + afterRun + evaluatorQualification.minimum + trialInvocations.minimum,
-    maximum: preflight.maximum + afterRun + evaluatorQualification.maximum + trialInvocations.maximum,
+    // The run's tolerance is one budget across its seeded probes and its clean controls, so the larger arm bounds it.
+    maximum:
+      preflight.maximum -
+      retryArms * largestSeededArm +
+      cleanRetries +
+      afterRun +
+      evaluatorQualification.maximum +
+      trialInvocations.maximum,
   };
 
   const notes = [];
@@ -394,6 +421,18 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
   if (evaluatorKind === 'deterministic' && Array.isArray(contract.rubrics) && contract.rubrics.length > 0)
     notes.push(
       'the contract declares a rubric, so a rubric judge makes one model call per trial on top of these figures, not counted here',
+    );
+  if (retryArms > 0)
+    notes.push(
+      `the maximum includes ${retryArms} clean-arm retr${retryArms === 1 ? 'y' : 'ies'} the clean-arm tolerance allows; an intermittent clean failure absorbed costs one more clean arm`,
+    );
+  if (roles.mutation.length > 0)
+    notes.push(
+      'a seeded probe whose qualification an earlier run already made under the same inputs is reused and makes no call, which lowers both figures (--no-reuse turns that off)',
+    );
+  if ((evaluation.registry ?? []).some((entry) => entry?.outputSchema !== undefined))
+    notes.push(
+      'a tea-skill-runner entry with an outputSchema asks the agent once more inside the same call when a reply is unparsable, so such a call can make two model calls; it is still one target invocation',
     );
   if (roles.historical.length > 0)
     notes.push(
@@ -410,7 +449,16 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
       cleanControls: roles.cleanControls.length,
       gameability: roles.gameability.length,
     },
-    preflight: { ...preflight, qualification, legs, releaseReports: reports.qualification + reports.afterLegs },
+    preflight: {
+      ...preflight,
+      // `reusable` is the part of the controlled-mutation qualification's maximum a run after a qualification of the same inputs
+      // can reuse (`reuse.js`), and `byProbe` each reusable probe's share (a probe bound to a principal is in neither);
+      // a budgeted preflight or run takes out the shares of the probes it finds reusable (`preflight.js`).
+      qualification: { ...qualification, reusable, byProbe: qualificationByProbe },
+      legs,
+      cleanArmRetries: retryArms,
+      releaseReports: reports.qualification + reports.afterLegs,
+    },
     run: {
       ...run,
       cleanControlQualification,

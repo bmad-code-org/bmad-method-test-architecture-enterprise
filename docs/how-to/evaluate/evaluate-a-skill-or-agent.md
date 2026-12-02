@@ -227,6 +227,8 @@ tea-evaluate score: eval-quality score ran for 1 probe(s) of run 20261007T112821
 
 A folder with seeded defects adds a `mutated:<id>` set of trials for each one, as [How to Read the Gaps and Fix Them](/docs/how-to/evaluate/read-the-gaps-and-fix-them.md) shows.
 
+`run` lints the corpus first and makes no call while a blocking lint warning stands unallowed, holds the call budget (`--max-calls`, or `evaluation.json` `maxCalls`), and qualifies every seeded probe before any leg or trial, so one stop names every failing probe with `triage:` lines giving each failure's class and the next command (see [The run ladder](/docs/reference/tea-evaluate-cli.md#the-run-ladder)).
+
 ### 6. Read the Run
 
 Only `score` produces a PASS, WAIVED, or CONCERNS verdict; a successful `run` means trials were recorded. Both exit 0 when successful.

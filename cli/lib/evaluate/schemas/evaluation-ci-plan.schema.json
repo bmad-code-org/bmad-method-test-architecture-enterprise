@@ -8,6 +8,10 @@
   "required": ["schemaVersion", "checks"],
   "properties": {
     "schemaVersion": { "const": 1 },
+    "baselineState": {
+      "description": "Whether the evaluation has an accepted baseline yet. \"pending\" wires the pr tier before any baseline exists: while baseline/ is absent, the pr tier's checks that read it (replay, oracle-agreement, gameability) exit 0 with the action pending-baseline and say so, and every deterministic check still enforces. tea-evaluate compare --accept sets it to \"accepted\". Absent or \"accepted\", a check that needs an absent baseline exits 64. With a baseline present the checks always enforce it, whatever this says, so removing baseline/ under \"accepted\" blocks and turning it back to \"pending\" is a reviewed edit of this file.",
+      "enum": ["pending", "accepted"]
+    },
     "checks": {
       "description": "The plan's checks, in the order a tier runs them.",
       "type": "array",

@@ -69,6 +69,8 @@ Replace the folder with your own. Stop and repair authoring findings before the 
 
 An exit of 0 from `ci` means there was no blocking result. Warnings can still exist. Read the check-by-check summary and evidence before accepting the plan.
 
+Before any baseline is accepted, keep `"baselineState": "pending"` in the plan, as the template does: the `pr` checks that read the baseline report `pending-baseline` and pass, and every deterministic check still enforces, so you can wire the tier into your pipeline now. Accepting a baseline sets the value to `"accepted"`; from then on a missing baseline blocks the tier (see [A plan pending its baseline](/docs/reference/tea-evaluate-cli.md#a-plan-pending-its-baseline)).
+
 Run each live tier on a machine with its target, dependencies and authorized credentials. For example:
 
 ```bash

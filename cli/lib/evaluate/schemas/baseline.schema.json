@@ -46,8 +46,44 @@
           "digest": { "$ref": "#/$defs/Digest" }
         }
       }
+    },
+    "acceptedProbes": {
+      "description": "Present when compare --accept --allow-gaps accepted the run with gaps: the probes the baseline enforces, each with an evidence artifact in the accepted score invocation. tea-evaluate ci's replay, oracle-agreement and gameability checks read these alone.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "gaps": {
+      "description": "Present beside acceptedProbes: each probe of the run the score gave no evidence artifact, named with the reason, which no check enforces until a later accept measures it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["probeId", "reason"],
+        "properties": {
+          "probeId": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "reused": {
+      "description": "The qualifications the accepted run reused from earlier runs under the same inputs (run.json reused): each probe, the run it came from and the key.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["probeId", "from", "key"],
+        "properties": {
+          "probeId": { "type": "string", "minLength": 1 },
+          "from": { "$ref": "#/$defs/InvocationId" },
+          "key": { "$ref": "#/$defs/Digest" }
+        }
+      }
     }
   },
+  "dependentRequired": { "acceptedProbes": ["gaps"], "gaps": ["acceptedProbes"] },
   "$defs": {
     "InvocationId": {
       "description": "An invocation identifier as the runtime writes it (a UTC timestamp and eight hex digits). It names a directory below runs/ and scores/, so only an identifier of that form is accepted.",

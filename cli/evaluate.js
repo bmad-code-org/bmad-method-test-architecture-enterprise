@@ -20,12 +20,15 @@
  *                                             check the folder, then print, as JSON, the fewest and the most target
  *                                             invocations preflight and run make, per partition, launching nothing
  *   tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition <development|held-out>]
- *                          [--probe <probeId>]... [--max-calls <n>]
+ *                          [--probe <probeId>]... [--max-calls <n>] [--no-reuse]
  *                                             qualify the seeded probes (with --probe, only the named ones) in a
  *                                             disposable workspace, drive the preflight legs and take the verdict
  *                                             from eval-quality
  *   tea-evaluate run --evaluation <path> [--from-working-tree] [--partition <development|held-out>] [--max-calls <n>]
- *                                             the preflight, then each arm (clean, mutated, historical,
+ *                                             the corpus lint (a warning corpusLint.allow does not name stops it
+ *                                             before any call), the budget (--max-calls, or evaluation.json maxCalls,
+ *                                             less what earlier runs left reusable), every seeded probe qualified with
+ *                                             all failures reported together, then the preflight legs and each arm (clean, mutated, historical,
  *                                             gameability) `trials` times in fresh workspaces, judged by the
  *                                             deterministic evaluator and any rubric judge, sealed as one
  *                                             trial set per probe under runs/<invocationId>/
@@ -34,7 +37,7 @@
  *                                             before state that compare and compare --accept refuse
  *   tea-evaluate score --evaluation <path> [--run <invocationId>]
  *                                             eval-quality score once per probe over a completed run's trial sets
- *   tea-evaluate compare --evaluation <path> [--run <invocationId>] [--accept]
+ *   tea-evaluate compare --evaluation <path> [--run <invocationId>] [--accept] [--allow-gaps]
  *                                             compare a scored run's evidence with baseline/ through eval-quality's
  *                                             compareDominance (compared, first-run or refused, every one exit 0), or
  *                                             with --accept replace baseline/ with a byte-identical snapshot of the run
@@ -45,6 +48,8 @@
  *                                             plan order, each one's exit, stdout and stderr kept under
  *                                             runs/<invocationId>/; the stage exits pass through verbatim and the final
  *                                             exit is the most severe blocking one (64, 12, 5, 4, 3, 13, 11, 10, 2, 1, 0)
+ *
+ * Every stop of preflight, run, score and ci prints `triage:` lines after its summary (`triage.js`).
  *
  * `--evaluation` names the folder or its evaluation.json. Nothing else locates
  * an evaluation: no default path and no project configuration.
@@ -150,6 +155,7 @@ const { runStatusCommand } = require('./lib/evaluate/status');
 const { TIERS } = require('./lib/evaluate/ci-plan');
 const { escapeUnprintable, findingLine } = require('./lib/evaluate/finding-lines');
 const { calibrationInputsOf } = require('./lib/evaluate/records-calibration');
+const { ciTriageLines, triageLines } = require('./lib/evaluate/triage');
 const { estimateView, planningViews } = require('./lib/evaluate/estimate');
 const { committedProbes, selectPartition, unknownPartition } = require('./lib/evaluate/partition');
 
@@ -342,6 +348,18 @@ async function runDriven(name, command, options, extra) {
   const [summary, ...detail] = outcome.message.trimEnd().split('\n');
   for (const line of detail) process.stderr.write(`${NAME} ${name}: ${escapeUnprintable(line)}\n`);
   process.stdout.write(`${NAME} ${name}: ${escapeUnprintable(summary)} (exit ${outcome.exitCode}, ${escapeUnprintable(where)})\n`);
+  // Every stop names each failure's likely class, its evidence and the cheapest next command (`triage.js`).
+  const triage =
+    name === 'ci'
+      ? ciTriageLines({ outcome, evaluation: options.evaluation })
+      : triageLines({
+          command: name,
+          outcome,
+          folder,
+          evaluation: options.evaluation,
+          partition: options.partition,
+        });
+  for (const entry of triage) process.stdout.write(`${escapeUnprintable(entry)}\n`);
   return outcome.exitCode;
 }
 
@@ -353,6 +371,7 @@ async function preflightCommand(options) {
     requirePartition: true,
     probes: options.probe,
     maxCalls: maxCallsOf(options.maxCalls),
+    reuse: options.reuse !== false,
   });
 }
 
@@ -363,6 +382,7 @@ async function runCommand(options) {
     seed: options.seed,
     beforeState: options.beforeState === true,
     maxCalls: maxCallsOf(options.maxCalls),
+    reuse: options.reuse !== false,
   });
 }
 
@@ -371,7 +391,11 @@ function scoreCommand(options) {
 }
 
 function compareCommand(options) {
-  return runDriven('compare', runCompareCommand, options, { run: options.run, accept: options.accept === true });
+  return runDriven('compare', runCompareCommand, options, {
+    run: options.run,
+    accept: options.accept === true,
+    allowGaps: options.allowGaps === true,
+  });
 }
 
 async function statusCommand(options) {
@@ -453,6 +477,7 @@ function buildProgram(run) {
       (value, previous) => [...(previous ?? []), value],
     )
     .option('--max-calls <n>', 'refuse to start (exit 64) when the preflight can make more target invocations than this')
+    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
     .action((options) => run(preflightCommand, options));
   program
     .command('run')
@@ -462,6 +487,7 @@ function buildProgram(run) {
     .option('--partition <name>', 'development or held-out; omitted runs both')
     .option('--seed <value>', 'seed matcher bindings and record it in run.json')
     .option('--max-calls <n>', 'refuse to start (exit 64) when the run can make more target invocations than this')
+    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
     .option(
       '--before-state',
       'record a before state: a clean control whose noKnownDefectStatement begins "Known defect at this revision:" may fail its baseline; the run is never accepted as a baseline',
@@ -481,6 +507,10 @@ function buildProgram(run) {
     .option('--evaluation <path>', 'the evaluation folder, or its evaluation.json')
     .option('--run <invocationId>', 'the run to compare or accept; the most recent run when omitted')
     .option('--accept', 'replace baseline/ with a byte-identical snapshot of the run; refused for a dirty run')
+    .option(
+      '--allow-gaps',
+      'accept or compare the probes that have an evidence artifact and record each other probe as a named gap the ci checks do not enforce',
+    )
     .action((options) => run(compareCommand, options));
   program
     .command('status')

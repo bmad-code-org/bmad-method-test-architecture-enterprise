@@ -73,6 +73,8 @@ const { spawn } = require('node:child_process');
 const { checkEvaluation } = require('./check');
 const {
   BASELINE,
+  acceptedProbesOf,
+  baselineGapFindings,
   baselineTreeFindings,
   lstatOrNull,
   probesOf,
@@ -155,8 +157,11 @@ class CiOutcome {
 }
 
 /** A check's result: its exit, the bytes its two streams hold and what the summary and `ci.json` carry; `source` names the tool when the runtime made the exit itself. */
-function result(exitCode, { stdout = '', stderr = '', warnings = [], notes = [], runs = [], artifacts = [], source } = {}) {
-  return { exitCode, stdout, stderr, warnings, notes, runs, artifacts, source };
+function result(
+  exitCode,
+  { stdout = '', stderr = '', warnings = [], notes = [], runs = [], artifacts = [], source, pending = false } = {},
+) {
+  return { exitCode, stdout, stderr, warnings, notes, runs, artifacts, source, pending };
 }
 
 /** `tea-evaluate <name>`'s printed output for a command's outcome, as `cli/evaluate.js` prints it. */
@@ -280,6 +285,7 @@ async function runCiCommand(folder, { tier, env = process.env, log = () => {} } 
     }
   };
   const context = createContext({ folder, tier, env, log, writer, scratch });
+  context.plan = read.plan;
   // An interrupting signal ends the engine stage that is running (`cleanUpOnSignal` does, before this handler), reaches the gate's
   // process group and removes the scratch directory.
   const release = cleanUpOnSignal([], new AbortController(), {
@@ -292,6 +298,12 @@ async function runCiCommand(folder, { tier, env = process.env, log = () => {} } 
     const rows = [];
     for (const entry of checks) rows.push(await runCheck(context, entry));
     const baseline = rows.length === 0 ? null : await tierBaseline(context);
+    // A plan still saying pending while a baseline exists enforces the baseline all the same, and says the plan is out of date.
+    if (read.plan.baselineState === 'pending' && lstatOrNull(path.join(folder, BASELINE)) !== null && rows.length > 0) {
+      rows[0].warnings.push(
+        'ci/evaluation-ci-plan.json declares baselineState "pending" while baseline/ holds a baseline; every check enforces it, so set baselineState to "accepted"',
+      );
+    }
     return finish({ folder, tier, writer, rows, baseline });
   } finally {
     release();
@@ -380,6 +392,8 @@ async function runCheck(context, entry) {
   const classified = classify(entry.kind, outcome.exitCode, outcome.source);
   let { action } = classified;
   if (action === 'pass' && outcome.warnings.length > 0) action = 'warn';
+  // A check that reads a baseline the plan declares pending passes and says so: it enforces nothing until a baseline exists.
+  if (outcome.pending === true && outcome.exitCode === OK) action = 'pending-baseline';
   const base = `checks/${entry.id}`;
   context.writer.write(`${base}/exit-code`, `${outcome.exitCode}\n`);
   context.writer.write(`${base}/stdout`, outcome.stdout);
@@ -458,6 +472,7 @@ function finish({ folder, tier, writer, rows, baseline }) {
   if (baseline?.error !== undefined) report.push(`baseline: the staleness check could not run: ${baseline.error}`);
   const blocked = rows.filter((row) => row.action === 'block').length;
   const warned = rows.filter((row) => row.action === 'warn').length;
+  const pending = rows.filter((row) => row.action === 'pending-baseline').length;
   return new CiOutcome({
     exitCode,
     runDirectory: writer.root,
@@ -466,7 +481,7 @@ function finish({ folder, tier, writer, rows, baseline }) {
     message:
       rows.length === 0
         ? `the ${tier} tier has no checks in the plan; nothing ran`
-        : `${rows.length} check(s) of the ${tier} tier ran, ${blocked} blocking, ${warned} warning; the evidence is in ${relativeTo(folder, writer.root)}`,
+        : `${rows.length} check(s) of the ${tier} tier ran, ${blocked} blocking, ${warned} warning${pending > 0 ? `, ${pending} pending a baseline` : ''}; the evidence is in ${relativeTo(folder, writer.root)}`,
   });
 }
 
@@ -808,6 +823,24 @@ function locateBaseline(context) {
   return context.once('baseline', () => {
     const directory = path.join(context.folder, BASELINE);
     const stats = lstatOrNull(directory);
+    // A plan that declares the baseline pending wires the pr tier before one exists (`baselineState`): while baseline/ is absent,
+    // each check that reads it reports pending-baseline and exits 0. Any other tier, and a plan that says accepted or nothing,
+    // still exits 64, so a removed baseline never reads as pending once the plan records one was accepted.
+    if (stats === null && context.plan?.baselineState === 'pending' && context.tier === 'pr') {
+      return {
+        absent: true,
+        problem: () =>
+          result(OK, {
+            stdout: findingLine(
+              BASELINE,
+              'pending-baseline',
+              `${directory} holds no baseline yet and ci/evaluation-ci-plan.json declares baselineState "pending", so this check enforces nothing until tea-evaluate compare --accept writes one and sets baselineState to "accepted"; every deterministic check of the tier still enforces`,
+            ),
+            notes: ['pending-baseline: no baseline is accepted yet; this check enforces once compare --accept writes one'],
+            pending: true,
+          }),
+      };
+    }
     if (stats === null) {
       return {
         absent: true,
@@ -828,6 +861,7 @@ function locateBaseline(context) {
       findings.length === 0 ? readBaselineManifest(context.folder) : { manifest: null, findings: [] };
     findings.push(...manifestFindings);
     if (findings.length === 0) findings.push(...baselineLayoutFindings(directory, manifest));
+    if (findings.length === 0) findings.push(...baselineGapFindings(directory, manifest));
     const record = findings.length === 0 ? readBaselineJson(directory, 'run.json', findings) : null;
     if (findings.length > 0) {
       return {
@@ -1235,13 +1269,16 @@ async function replayCheck(context) {
   const scoreDirectory = `scores/${scoreId}`;
   const { files: baselineFiles, findings: walked } = evidenceFiles(baseline.directory, scoreDirectory);
   findings.push(...walked.map((entry) => `${entry.file}: ${entry.message}`));
-  for (const [name, bytes] of baselineFiles) expected.set(`scores/${name}`, bytes);
+  // A baseline accepted with gaps enforces its accepted probes: a gap's own files are compared on neither side.
+  const gaps = new Set((baseline.manifest.gaps ?? []).map((gap) => gap.probeId));
+  const inGap = (name) => gaps.has(name.split('/')[0]);
+  for (const [name, bytes] of baselineFiles) if (!inGap(name)) expected.set(`scores/${name}`, bytes);
   try {
     expected.set('preflight-verdict.json', regularFileBytes(path.join(baseline.directory, 'preflight-verdict.json')));
   } catch (error) {
     findings.push(`preflight-verdict.json: cannot be read from ${BASELINE}/ (${error.message})`);
   }
-  const produced = new Map([...scored.produced].map(([name, bytes]) => [`scores/${name}`, bytes]));
+  const produced = new Map([...scored.produced].filter(([name]) => !inGap(name)).map(([name, bytes]) => [`scores/${name}`, bytes]));
   if (verdict.verdict !== null) produced.set('preflight-verdict.json', verdict.verdict);
 
   const drift = [];
@@ -1254,7 +1291,11 @@ async function replayCheck(context) {
     if (!expected.has(name)) drift.push(`${name}: the replay produced a file the baseline does not hold (${digest(bytes)})`);
   }
 
-  const stageExits = [verdict.exitCode, scored.outcome.exitCode];
+  // With gaps the score's own exit also carries the gap probes' exits (no evidence, no aggregate), so the accepted probes' exits
+  // stand for it; a score that stopped before any probe keeps its own exit.
+  const acceptedExits = scored.probes.filter((entry) => !gaps.has(entry.probeId)).map((entry) => entry.exitCode ?? INFRASTRUCTURE);
+  const stageExits =
+    gaps.size > 0 && scored.probes.length > 0 ? [verdict.exitCode, ...acceptedExits] : [verdict.exitCode, scored.outcome.exitCode];
   const combined = mostSevere(stageExits);
   // The stage exits pass through; 13 applies only when they are success or FAIL and the bytes differ.
   const exitCode = (combined === OK || combined === FLOOR_BREACH) && drift.length > 0 ? DRIFT : combined;
@@ -1268,9 +1309,15 @@ async function replayCheck(context) {
   return result(exitCode, {
     stdout: out.join(''),
     stderr: verdict.stderr + scored.logged.map((line) => `${escapeUnprintable(line)}\n`).join(''),
-    warnings: concernsOf(scored.produced, 'replay '),
+    warnings: concernsOf(new Map([...scored.produced].filter(([name]) => !inGap(name))), 'replay '),
+    notes: gapNotes(baseline),
     artifacts: ['replay/preflight-verdict.json', 'replay/engine/preflight.json'],
   });
+}
+
+/** One note per gap a baseline accepted with gaps names: the probe and why it is not enforced. */
+function gapNotes(baseline) {
+  return (baseline.manifest.gaps ?? []).map((gap) => `gap: ${gap.probeId} is not enforced (${gap.reason})`);
 }
 
 // --- checks that read the baseline's own evidence or its scored records
@@ -1288,7 +1335,8 @@ async function gameabilityCheck(context) {
     for (const name of fs.readdirSync(directory).sort()) {
       if (!name.endsWith('.probe.json')) continue;
       const probe = readBaselineJson(baseline.directory, `probes/${name}`, findings);
-      if (probe?.qualification?.route === 'gameability') ids.push(probe.probeId);
+      if (probe?.qualification?.route === 'gameability' && acceptedProbesOf(baseline.manifest, [probe.probeId]).length > 0)
+        ids.push(probe.probeId);
     }
   }
   if (findings.length > 0) {
@@ -1335,9 +1383,11 @@ async function oracleAgreementCheck(context) {
   const findings = [];
   const index = readBaselineJson(baseline.directory, 'trial-sets.json', findings);
   const contract = readBaselineJson(baseline.directory, CONTRACT_NAME, findings);
-  const probes = index === null ? null : probesOf(index);
-  if (probes === null && findings.length === 0)
+  const indexed = index === null ? null : probesOf(index);
+  if (indexed === null && findings.length === 0)
     findings.push({ file: `${BASELINE}/trial-sets.json`, rule: 'baseline-file', message: 'does not name its trial sets by probe' });
+  // A baseline accepted with gaps holds evidence for its accepted probes alone.
+  const probes = indexed === null ? null : acceptedProbesOf(baseline.manifest, indexed);
   const evidence =
     findings.length > 0
       ? new Map()
@@ -1385,7 +1435,7 @@ async function oracleAgreementCheck(context) {
     ...problems,
     `tea-evaluate ci oracle-agreement: ${evidence.size} probe(s) of the baseline read, ${problems.length} oracle outcome(s) that disagree or cannot be evaluated\n`,
   ];
-  return result(problems.length === 0 ? OK : WEAKNESS, { stdout: out.join('') });
+  return result(problems.length === 0 ? OK : WEAKNESS, { stdout: out.join(''), notes: gapNotes(baseline) });
 }
 
 // --- the live checks

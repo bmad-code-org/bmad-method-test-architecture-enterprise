@@ -243,6 +243,7 @@ function refusal({ folder, selectedProbeIds = null }) {
  *   (`before-state.js`) may fail its baseline, and the run is marked so it is never accepted as a baseline
  * @param {number} [options.maxCalls] refuse with exit 64, before anything starts, a run whose maximum target invocations
  *   (`estimate.js`: the preflight, the clean-control qualification and every launching trial) exceed it
+ * @param {boolean} [options.reuse] reuse an earlier run's qualification of a seeded probe made under the same inputs (`reuse.js`)
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {(line: string) => void} [options.log]
  * @param {number} [options.progressIntervalMs] heartbeat interval used by integration tests
@@ -257,6 +258,7 @@ function runRunCommand(
     seed,
     beforeState = false,
     maxCalls,
+    reuse = true,
     env = process.env,
     log = () => {},
     progressIntervalMs,
@@ -280,7 +282,7 @@ function runRunCommand(
   } catch {
     // The pipeline's check reports malformed source files with authoring findings; it keeps the partition, so a development
     // run still does not open the held-out plan.
-    return runPipeline(folder, { command: 'run', partition, fromWorkingTree, seed, maxCalls, trials, env, log, progressIntervalMs });
+    return runPipeline(folder, { command: 'run', partition, fromWorkingTree, seed, maxCalls, trials, reuse, env, log, progressIntervalMs });
   }
   if (selection.refusal !== undefined) return Promise.resolve(new PreflightOutcome({ stage: 'check', ...selection.refusal }));
   const { selectedProbeIds } = selection;
@@ -296,6 +298,7 @@ function runRunCommand(
     seed,
     maxCalls,
     trials,
+    reuse,
     env,
     log,
     progressIntervalMs,
@@ -418,38 +421,95 @@ async function qualifyCleanControls({
   snapshot,
   run,
   writeRun,
+  tolerance,
 }) {
   const controls = committedProbes(folder).filter(
     ({ probe }) =>
       probe.qualification.route === 'clean-control' && (snapshot.selectedProbeIds === null || snapshot.selectedProbeIds.has(probe.probeId)),
   );
   if (controls.length === 0) return [];
-  const workspace = make('qualify-clean', pristine);
-  let arm;
-  try {
-    arm = await qualificationArm({
-      contract,
-      registry,
-      workspace,
-      stop,
-      writer,
-      directory: 'qualification/clean',
-      log,
-      seed,
-      signal,
+  const runArmIn = async (label) => {
+    const workspace = make(label, pristine);
+    try {
+      return await qualificationArm({
+        contract,
+        registry,
+        workspace,
+        stop,
+        writer,
+        directory: 'qualification/clean',
+        log,
+        seed,
+        signal,
+      });
+    } finally {
+      discard(workspace);
+    }
+  };
+  const judge = async (arm) => {
+    const judged = new Map();
+    for (const { probe } of controls) {
+      const oracles = await evaluateOracles({
+        contract,
+        stepObservations: arm.stepObservations,
+        oracleIds: oraclesOfBehaviors(contract, [probe.behaviorId]),
+        regexMatchStepBudget: policy.regexMatchStepBudget,
+      });
+      judged.set(probe.probeId, oracles);
+    }
+    return judged;
+  };
+  // A control that must pass and does not, on an arm that otherwise ran.
+  const failingOn = (judged) =>
+    controls.filter(({ probe }) => {
+      const oracles = judged.get(probe.probeId);
+      return oracles.length > 0 && armVerdict(oracles) !== 'held' && !(snapshot.beforeState && mayFailBaseline(probe, oracles));
     });
-  } finally {
-    discard(workspace);
+  let arm = await runArmIn('qualify-clean');
+  let judged = await judge(arm);
+  let retried = false;
+  // An intermittent clean failure (`clean-tolerance.js`): the arm runs once more while the run has tolerance left. When every
+  // control that must pass passes the second time, the first arm's failure is absorbed, as one failure whatever the number of
+  // controls it judged, and kept as evidence; otherwise the
+  // second arm is the one the controls are judged on, and a control that fails again stops the run as before.
+  const failed = failingOn(judged);
+  const failedFirst = new Set(failed.map(({ probe }) => probe.probeId));
+  if (failed.length > 0 && tolerance?.available() === true) {
+    log(
+      `the clean controls' arm did not pass for ${failed.map(({ probe }) => probe.probeId).join(', ')}; running it once more, as an intermittent clean-arm failure`,
+    );
+    for (const { probe } of failed) {
+      writer.writeJson(`qualification/${probe.probeId}/baseline-first.json`, {
+        probeId: probe.probeId,
+        phase: 'baseline-first',
+        workspace: 'qualify-clean',
+        verdict: armVerdict(judged.get(probe.probeId)),
+        oracles: judged.get(probe.probeId),
+        steps: arm.steps,
+      });
+    }
+    const retry = await runArmIn('qualify-clean-retry');
+    retried = true;
+    const rejudged = await judge(retry);
+    if (failingOn(rejudged).length === 0) {
+      // One failing arm is one failure, however many controls it judged.
+      tolerance.absorb({
+        probeIds: failed.map(({ probe }) => probe.probeId),
+        phase: 'clean-control',
+        firstVerdicts: Object.fromEntries(failed.map(({ probe }) => [probe.probeId, armVerdict(judged.get(probe.probeId))])),
+        retryVerdict: 'held',
+      });
+      run.cleanArmTolerance = tolerance.record();
+      writeRun();
+      log('the clean controls passed when their arm ran again; the first failure is recorded as intermittent');
+    }
+    arm = retry;
+    judged = rejudged;
   }
   const materialized = [];
   const beforeControls = [];
   for (const { file, probe } of controls) {
-    const oracles = await evaluateOracles({
-      contract,
-      stepObservations: arm.stepObservations,
-      oracleIds: oraclesOfBehaviors(contract, [probe.behaviorId]),
-      regexMatchStepBudget: policy.regexMatchStepBudget,
-    });
+    const oracles = judged.get(probe.probeId);
     const verdict = armVerdict(oracles);
     // A before-state run lets a control that declares its defect fail, provided every oracle decided and one violated.
     const knownFailing = snapshot.beforeState && mayFailBaseline(probe, oracles);
@@ -457,7 +517,8 @@ async function qualifyCleanControls({
     writer.writeJson(evidenceFile, {
       probeId: probe.probeId,
       phase: knownFailing ? 'baseline-known-failing' : 'baseline-pass',
-      workspace: workspace.label,
+      // The workspace of the arm whose steps these are: the retry's when the clean controls' arm ran again.
+      workspace: retried ? 'qualify-clean-retry' : 'qualify-clean',
       verdict,
       oracles,
       steps: arm.steps,
@@ -466,6 +527,23 @@ async function qualifyCleanControls({
       throw stop({
         stage: 'qualification',
         exitCode: oracles.length === 0 ? 10 : 11,
+        failures:
+          oracles.length === 0
+            ? []
+            : [
+                {
+                  kind: 'clean-control',
+                  probeId: probe.probeId,
+                  behaviorId: probe.behaviorId,
+                  file,
+                  // Failed on both arms: this control was among the first arm's failures, and the retry failed it again.
+                  repeated: retried && failedFirst.has(probe.probeId),
+                  oracles: oracles
+                    .filter((oracle) => oracle.disposition !== 'held')
+                    .map((oracle) => `${oracle.oracleId} ${oracle.disposition}`),
+                  evidence: [path.relative(folder, writer.pathOf(evidenceFile)).split(path.sep).join('/')],
+                },
+              ],
         message:
           oracles.length === 0
             ? `${file}: behavior ${probe.behaviorId} declares no oracle, so the clean control has nothing to pass`

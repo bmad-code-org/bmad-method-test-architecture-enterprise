@@ -65,6 +65,7 @@ const {
 } = require('./confinement');
 const { MAX_HOST_BYTES, egressAuthorization, isEgressHost } = require('./confinement-egress');
 const { loadAdapters, loadEngine } = require('./engine');
+const { OUTPUT_SCHEMA_VARIABLE } = require('../structured-output');
 const {
   authorizationOf,
   createApiPort,
@@ -424,6 +425,21 @@ function cliObservation(observation) {
   );
 }
 
+/** Whether a bare command name resolves to an executable file through this process's PATH. */
+function onPath(name, pathValue = process.env.PATH ?? '') {
+  return pathValue
+    .split(path.delimiter)
+    .filter(Boolean)
+    .some((directory) => {
+      try {
+        const stat = fs.statSync(path.join(directory, name));
+        return stat.isFile() && (stat.mode & 0o111) !== 0;
+      } catch {
+        return false;
+      }
+    });
+}
+
 /** Whether a registry `target` is a bare command name the adapter resolves through PATH. */
 function isBareCommand(target) {
   return !target.includes('/');
@@ -512,6 +528,8 @@ function createRegistry(entries, { root, httpPort, scratch = [], principalMappin
     ...entry.environmentKeys,
     ...(process.platform === 'win32' && entry.executable === 'tea-skill-runner' ? ['SystemRoot'] : []),
     ...(Object.hasOwn(LOGIN_ADAPTERS, entry.login) ? [LOGIN_ADAPTERS[entry.login].variable] : []),
+    // A skill runner entry's `outputSchema` reaches the runner as JSON text in this variable (`structured-output.js`).
+    ...(entry.outputSchema === undefined ? [] : [OUTPUT_SCHEMA_VARIABLE]),
   ];
 
   /** An entry's own keys plus the caller's extra names, sorted, with PATH refused. */
@@ -699,6 +717,8 @@ function createRegistry(entries, { root, httpPort, scratch = [], principalMappin
     if (loginVariable !== null && environment[loginVariable] === '' && !chosen[0].environmentKeys.includes(loginVariable)) {
       delete environment[loginVariable];
     }
+    // The schema is the registry's own, never the host's value of the variable.
+    if (chosen[0].outputSchema !== undefined) environment[OUTPUT_SCHEMA_VARIABLE] = JSON.stringify(chosen[0].outputSchema);
     return environment;
   }
 
@@ -1074,7 +1094,16 @@ function createRegistry(entries, { root, httpPort, scratch = [], principalMappin
       const entry = isApiEntry(selectedEntry)
         ? { ...selectedEntry.server, interfaceId: selectedEntry.interfaceId, kind: 'api' }
         : selectedEntry;
-      if (isBareCommand(entry.target)) continue;
+      if (isBareCommand(entry.target)) {
+        // A bare name the adapter cannot find on PATH would stop the first call with a spawn error; it is named here instead,
+        // before any target runs. `tea-evaluate` started directly (not through `npm exec`) leaves its own bin directory off PATH.
+        if (process.platform !== 'win32' && !onPath(entry.target)) {
+          problems.push(
+            `${labelOf(entry)}: ${entry.target} is not on PATH, so no call could start; run tea-evaluate through npm exec --prefix <the folder that installs it> -- tea-evaluate so its bin directory is on PATH, or name the target by a path inside launch.root`,
+          );
+        }
+        continue;
+      }
       const absolute = targetPath(entry, projectRoot);
       if (!fs.existsSync(absolute)) {
         problems.push(`${labelOf(entry)}: ${entry.target} does not exist`);
