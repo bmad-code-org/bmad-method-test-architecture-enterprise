@@ -11,7 +11,10 @@
  * whole plan as before.
  *
  * Scored trials always run the whole plan: their records are what eval-quality scores, and the clean arm's trials serve every
- * clean control at once.
+ * clean control at once. eval-quality scores each probe on every oracle of the contract, and an oracle whose steps a record
+ * holds no observation for resolves `unreached`, an evidence condition that turns the probe's verdict to CONCERNS and its
+ * strength to not comparable (a floor then reads `does-not-meet`). A mutated arm narrowed this way would save calls at the
+ * cost of every seeded probe's verdict.
  */
 
 'use strict';

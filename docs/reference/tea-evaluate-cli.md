@@ -648,7 +648,7 @@ Pass `--no-reuse` to qualify every probe again.
 Under `"confinement": false` the target can read and write whatever the user can, the key and the whole evaluation folder included, so an evaluation that opts out of confinement already trusts its target with its probes, contract and baseline; reuse adds nothing to that, and `--no-reuse` is the way to qualify afresh.
 
 When every operation the plan calls declares `stateChangeMarker: false`, a controlled-mutation probe's qualification arms (clean, mutated and each restored re-pass) run only the steps its oracles read and the steps those wait for through `after` or a captured binding, so a plan with one behavior per step costs one call per arm; any other plan runs whole.
-Trials always run the whole plan.
+Trials always run the whole plan: `score` scores each probe on every oracle of the contract, and an oracle whose steps a record holds no observation for resolves `unreached`, which makes the probe's verdict CONCERNS and its strength not comparable, so a strength floor reads it as not met.
 
 A clean arm that does not pass in qualification, a seeded probe's or the clean controls', runs once more while the run's tolerance lasts: one intermittent failure per command by default, or `evaluation.json` `cleanArmTolerance.maxFailures` with its `reason` (`0` turns the retry off).
 When the second arm passes, the failure is absorbed, one per failing arm (the clean controls' arm counts once however many controls it judged): `run.json` `cleanArmTolerance.absorbed` names the probe (`probeIds` for the clean controls' arm) and the verdicts, the failing arm is kept as `qualification/<probeId>/baseline-first.json`, and the probe qualifies on the passing arm.
@@ -766,7 +766,7 @@ The workspaces leave the evaluation folder out, so the run reads it from your wo
 The deterministic evaluator, the default evaluation layer, judges every trial with eval-quality's `resolveCheck`.
 A record carries a disposition for every oracle the contract declares, since eval-quality holds each one required, citing the observations its check reads.
 It carries one `defect` finding for each violated oracle of the behaviors the probe discharges (its own and its defects'), attributed to that probe and behavior at the behavior's severity and confidence 1, quoting the whole of the first stream, body or written-file channel the oracle reads on a cited observation (an exit code only when none holds text), so eval-quality's own witness match and quotation audit decide what the finding proves.
-A violated oracle of another behavior files no finding against the probe, since eval-quality would read it as the probe's false positive or an unwitnessed claim; its `violated` disposition stands, and eval-quality records that oracle's corroboration as `disagrees`.
+A violated oracle of another behavior files no finding against the probe, since eval-quality would read it as the probe's false positive or an unwitnessed claim; its `violated` disposition stands, and eval-quality records that oracle's corroboration as `disagrees`, which `ci` `oracle-agreement` counts and does not block on.
 The trial's observations carry `provenance: evaluator-chosen`: under this evaluator the interaction plan is the evaluator's own exercise of the target, and eval-quality's witness match counts only evaluator-chosen observations.
 The records of one set share one `runId` (the invocation's identifier and the probe's), number `trialIndex` from 1 to `trials`, carry `mode: contract-scoring`, and carry one `evaluatorRecommendation` for the whole set, since eval-quality holds it equal across a set: FAIL when any trial filed a finding, CONCERNS when one left an oracle of the probe's behaviors unsettled, PASS otherwise.
 So a trial whose own oracles all held carries its set's FAIL; in contract scoring eval-quality reads the recommendation into no verdict.
@@ -1187,13 +1187,16 @@ Validation exits 10 (and `check` reports the same findings) for: a `tier` and a 
   The produced preflight verdict and every file `score` wrote under `scores/<id>/` (each probe's `evidence-artifact.json` and `score.json`, `strength-aggregate.json`, `strength-floors.json` and `aggregate-strength.json`) are written to a fresh `runs/<invocationId>/replay/` and compared byte for byte with the baseline's.
   The call records hold the path forms of [Paths in the records](/docs/reference/tea-evaluate-evidence.md#paths-in-the-records), so a replay of the same records writes them again; the one file left out is the invocation's own `score.json` summary, which names the replay's invocation id.
   The stage exits pass through.
+  A baseline accepted with a FAIL verdict therefore replays to exit 2 on every run, with `0 difference(s)` when it reproduces, until a passing run is accepted: the replay enforces the baseline's verdict as well as its reproduction.
   When they are 0 or 2 and a file differs, is missing or is extra, the check exits 13, evaluation evidence drift.
   The replay scores at the `--scored-at` the baseline's call records hold; an expired waiver drifts only a baseline that holds none.
   A changed control leg in an observation makes eval-quality's own preflight exit 3, which passes through.
   The scratch directory, which also holds the staging directories of every engine call `ci` makes, is removed with its private parent however `ci` ends, a signal included; a `ci` killed with SIGKILL leaves them, and the next `ci` over the same evaluation folder removes the parent once the owner named in the scratch directory's owner file is gone.
   A parent of another evaluation folder, or of an owner that still runs, stays.
 - `oracle-agreement` reads `corroboration` on each oracle outcome of the baseline evidence (`agrees`, `disagrees` or `not-evaluable`, the engine's own comparison of the evaluator's judgment with the evidence) and keeps no table of its own.
-  `disagrees`, or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11.
+  `disagrees` on an oracle the probe discharges (one of its own behavior's or its defects' behaviors', or one no behavior names), or `not-evaluable` or `unreached` on an oracle a behavior of the contract names, exits 11.
+  A `disagrees` on another behavior's oracle is counted in the check's summary line and blocks nothing: the probe's judgment files no finding on that oracle, so eval-quality records `disagrees` there whenever it is violated, and the oracle's own behavior's probes are scored on it.
+  The check reads each probe's behaviors from `baseline/probes/<probeId>.probe.json`; a missing or unreadable one exits 10.
 - `gameability` scores every gameability probe's arm through `score` over the baseline's records.
   No target launches.
 - A **stale baseline**: when the current contract (compiled), corpus or `policy/scoring-policy.json` digest, or the strength floors in `evaluation.json`, differ from the ones the baseline recorded, the tier warns; on `release` the same state exits 11.
