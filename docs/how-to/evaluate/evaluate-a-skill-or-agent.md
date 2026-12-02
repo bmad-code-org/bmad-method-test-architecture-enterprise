@@ -227,6 +227,14 @@ tea-evaluate score: eval-quality score ran for 1 probe(s) of run 20261007T112821
 
 A folder with seeded defects adds a `mutated:<id>` set of trials for each one, as [How to Read the Gaps and Fix Them](/docs/how-to/evaluate/read-the-gaps-and-fix-them.md) shows.
 
+Once the folder checks clean, steps 3 to 5 also run as one command with one call budget:
+
+```bash
+npm exec --prefix evals -- tea-evaluate auto --evaluation evals/stub-skill-preflight --budget 50
+```
+
+`auto` lints the corpus, qualifies each seeded probe on its own, runs with those qualifications reused and scores, and stops before any rung the budget cannot cover; a stop prints `triage:` lines naming each failure's class and the next command (see [auto](/docs/reference/tea-evaluate-cli.md#auto)).
+
 ### 6. Read the Run
 
 Only `score` produces a PASS, WAIVED, or CONCERNS verdict; a successful `run` means trials were recorded. Both exit 0 when successful.

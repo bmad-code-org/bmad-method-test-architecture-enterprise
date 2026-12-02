@@ -27,7 +27,7 @@ The skill authors the evaluation; `tea-evaluate` executes and records it; `eval-
 
 ## 1. Identify What Failed
 
-Keep the command, exit code, diagnostic and artifact path together. The number alone is not a diagnosis.
+Keep the command, exit code, diagnostic and artifact path together. The number alone is not a diagnosis. Every stop of `preflight`, `run`, `score`, `ci` and `auto` prints `triage:` lines that name each failure's likely class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command; start from them (see [Triage](/docs/reference/tea-evaluate-cli.md#triage)).
 
 | What the evidence shows                                                | What to do                                                                              |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

@@ -87,7 +87,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { admissionRefusal, armVerdict, referenceTo } = require('./admission');
-const { causeNote, faultRecord, hostEnvironmentPort, persistableRequest, reasonNote, runArm } = require('./arm');
+const { causeNote, faultRecord, hostEnvironmentPort, persistableRequest, reasonNote, runArm, targetInvocations } = require('./arm');
 const { TEA_MANIFEST, checkEvaluation } = require('./check');
 const { confines, layerPrefix, selectConfinement } = require('./confinement');
 const { chanceMountNotes, lossyLegs, mountRefusal, mountsOfEveryLeg } = require('./isolation-allowlist');
@@ -109,6 +109,9 @@ const {
   routeIdentity,
 } = require('./historical');
 const { QualificationError, applyReplaceExact, qualifiedProbe, runMutationCycle } = require('./mutation');
+const { qualificationScope } = require('./arm-scope');
+const { cleanArmTolerance } = require('./clean-tolerance');
+const { REUSE_FILE, findReusable, qualificationKey, reuseRecord, targetDigest } = require('./reuse');
 const {
   PartitionPlanError,
   committedProbes,
@@ -171,13 +174,16 @@ class PreflightOutcome {
    * @param {string} fields.message
    * @param {Array<{file: string, rule: string, message: string}>} [fields.findings]
    * @param {string} [fields.runDirectory]
+   * @param {object[]} [fields.failures]
    */
-  constructor({ stage, exitCode, message, findings = [], runDirectory = null }) {
+  constructor({ stage, exitCode, message, findings = [], runDirectory = null, failures = [] }) {
     this.stage = stage;
     this.exitCode = exitCode;
     this.message = message;
     this.findings = findings;
     this.runDirectory = runDirectory;
+    // What stopped the command, each with the evidence a triage reads (`triage.js`): `{ kind, probeId, ... }`.
+    this.failures = failures;
   }
 }
 
@@ -428,6 +434,9 @@ function writeQualificationEvidence(writer, directory, { probe, evidence, worksp
     });
   };
   arm('baseline-pass', evidence.baseline, 'preDigest');
+  // An intermittent clean failure the run absorbed, and a clean arm that failed again (`clean-tolerance.js`).
+  arm('baseline-first', evidence.baselineFirst ?? null, 'preDigest');
+  arm('baseline-retry', evidence.baselineRetry ?? null, 'preDigest');
   arm('mutated-fail', evidence.mutated, 'mutatedDigest');
   files.rollback = `${directory}/rollback.json`;
   writer.writeJson(files.rollback, {
@@ -606,6 +615,8 @@ function recordEnd(outcome, state) {
   // complete, and why. A run that sealed its trial sets recorded its own end.
   if (state.run !== null && !state.sealed) {
     state.run.outcome = { stage: outcome.stage, exitCode: outcome.exitCode, message: outcome.message };
+    if (state.callsAtStart !== undefined) state.run.targetInvocations = targetInvocations() - state.callsAtStart;
+    if (state.tolerance !== undefined) state.run.cleanArmTolerance = state.tolerance.record();
     if (state.run.command === 'run') state.run.completed = false;
     // Each step is tried on its own, and one the runtime cannot take is named
     // in the outcome, so nobody reads the run directory as this end recorded.
@@ -649,6 +660,9 @@ async function pipeline(
     seed,
     progressIntervalMs = 30_000,
     progressStartedAt,
+    reuse = true,
+    keepGoing = false,
+    qualifyOnly = false,
   },
   state,
 ) {
@@ -856,6 +870,9 @@ async function pipeline(
     }
     return await runInWorkspaces({
       command,
+      reuse,
+      keepGoing,
+      qualifyOnly,
       probeSelection,
       httpPort,
       confinement,
@@ -919,6 +936,9 @@ async function pipeline(
 
 async function runInWorkspaces({
   command,
+  reuse,
+  keepGoing,
+  qualifyOnly,
   probeSelection,
   httpPort,
   confinement,
@@ -1014,7 +1034,12 @@ async function runInWorkspaces({
     };
   }
   state.run = run;
-  const writeRun = () => writer.replaceJson('run.json', run);
+  // The target invocations this command makes, counted at the port (`arm.js` `targetInvocations`) and recorded with every write.
+  state.callsAtStart = targetInvocations();
+  const writeRun = () => {
+    run.targetInvocations = targetInvocations() - state.callsAtStart;
+    writer.replaceJson('run.json', run);
+  };
   writeRun();
   const progress = (phase, fields = {}) => {
     if (command !== 'run' || state.sealed) return;
@@ -1132,6 +1157,32 @@ async function runInWorkspaces({
     seeded.length > 0 || gameability.length > 0 || afterVerdict !== null
       ? attestedDigests({ folder, root, evaluation, pristine, engine, stop })
       : null;
+  // The intermittent clean-arm failures this command may absorb (`clean-tolerance.js`), recorded in run.json.
+  const tolerance = cleanArmTolerance(evaluation);
+  state.tolerance = tolerance;
+  run.cleanArmTolerance = tolerance.record();
+  // Earlier qualifications this command may reuse (`reuse.js`): the key needs the target's content digest, taken once.
+  let target = null;
+  const keyOf = (file, probe) => {
+    if (!reuse) return null;
+    target ??= targetDigest(pristine, engine.digestBytes);
+    return qualificationKey({
+      folder,
+      file,
+      probe,
+      evaluation,
+      contract,
+      digestBytes: engine.digestBytes,
+      target,
+      confinement: confinement.mode,
+      seed,
+      teaVersion: TEA_MANIFEST.version,
+      evalQualityVersion: run.evalQualityVersion,
+      env,
+    });
+  };
+  // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify is recorded and the next one runs.
+  const unqualified = [];
   if (seeded.length > 0) {
     for (const { file, probe } of seeded) {
       if (probe.qualification.route === 'historical') {
@@ -1214,6 +1265,32 @@ async function runInWorkspaces({
         else refuse(historical.refused);
         continue;
       }
+      const keyed = keyOf(file, probe);
+      const found =
+        keyed === null
+          ? null
+          : findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
+      if (found !== null) {
+        const entry = await reuseQualification({
+          folder,
+          evaluation,
+          contract,
+          file,
+          probe,
+          found,
+          writer,
+          engine,
+          validate,
+          digests,
+          stop,
+          log,
+        });
+        qualified.push(entry);
+        run.reused ??= [];
+        run.reused.push({ probeId: probe.probeId, from: found.from, key: keyed.key });
+        writeRun();
+        continue;
+      }
       // Each probe is qualified in a workspace of its own, so nothing its
       // mutated arm leaves behind reaches another probe or the legs.
       const workspace = make(`qualify-${probe.probeId}`, pristine);
@@ -1236,13 +1313,40 @@ async function runInWorkspaces({
             log,
             seed: run.seed,
             signal,
+            tolerance,
+            keyed,
           }),
         );
+      } catch (error) {
+        if (!(keepGoing && error instanceof RunStop && [10, 11, 12].includes(error.outcome.exitCode))) throw error;
+        unqualified.push(error.outcome);
+        log(`${file}: did not qualify (exit ${error.outcome.exitCode}); the next probe runs, as --keep-going asks`);
       } finally {
         discard(workspace);
+        run.cleanArmTolerance = tolerance.record();
+        writeRun();
       }
     }
     treeUnchanged('qualification');
+  }
+  if (unqualified.length > 0) {
+    const exits = new Set(unqualified.map((entry) => entry.exitCode));
+    return outcome({
+      stage: 'qualification',
+      exitCode: exits.has(12) ? 12 : exits.has(11) ? 11 : 10,
+      message: `${unqualified.length} of ${seeded.length} seeded probe(s) did not qualify${unqualified.length === seeded.length ? '' : `; the other ${seeded.length - unqualified.length} qualified`}\n${unqualified.map((entry) => entry.message).join('\n')}`,
+      failures: unqualified.flatMap((entry) => entry.failures),
+    });
+  }
+  if (qualifyOnly) {
+    run.qualifyOnly = true;
+    writeRun();
+    const reusedCount = (run.reused ?? []).length;
+    return outcome({
+      stage: 'qualification',
+      exitCode: 0,
+      message: `${qualified.length} seeded probe(s) qualified${reusedCount > 0 ? `, ${reusedCount} of them reused from earlier runs` : ''}; no preflight leg ran, since this was the qualification stage alone`,
+    });
   }
   // Each gameability probe qualified over its degenerate response, launching nothing, so
   // preflight and run both refuse one that does not game its naive oracle (exit 11).
@@ -1512,6 +1616,7 @@ async function runInWorkspaces({
       signal,
       scratch,
       env,
+      tolerance,
     });
   } catch (error) {
     if (error instanceof RunStop) return error.outcome;
@@ -1621,6 +1726,8 @@ async function qualifySeededProbe({
   log,
   seed,
   signal,
+  tolerance = null,
+  keyed = null,
 }) {
   const mutationId = probe.qualification.mutation;
   const mutation = readJson(path.join(folder, 'mutations', `${mutationId}.mutation.json`));
@@ -1634,7 +1741,11 @@ async function qualifySeededProbe({
     });
   }
   const directory = `qualification/${probe.probeId}`;
-  log(`${file}: qualifying through ${mutationId} in ${workspace.root}`);
+  // The arms run the steps the probe's oracles read (`arm-scope.js`), or the whole plan when narrowing is not sound.
+  const scope = qualificationScope(contract, probe);
+  log(
+    `${file}: qualifying through ${mutationId} in ${workspace.root}${scope.scoped ? `, over step(s) ${scope.steps.join(', ')} of the plan` : ''}`,
+  );
   const { port: adapter } = await registry.createProbePort({
     cwd: workspace.root,
     projectRoot: workspace.root,
@@ -1646,20 +1757,24 @@ async function qualifySeededProbe({
   const runArmFor = async (phase) => {
     let arm;
     try {
-      arm = await runArm({ contract, port: armPort, registry, label: phase, seed, signal });
+      arm = await runArm({ contract: scope.contract, port: armPort, registry, label: phase, seed, signal });
     } catch (error) {
       // A request the registry refuses is an authoring defect, as a refused leg is.
       if (error?.code === DENIAL_FAULT) error.exitCode = 10;
       throw error;
     }
     const oracles = await evaluateOracles({
-      contract,
+      contract: scope.contract,
       stepObservations: arm.stepObservations,
       oracleIds,
       regexMatchStepBudget: policy.regexMatchStepBudget,
     });
     return { phase, verdict: armVerdict(oracles), oracles, steps: arm.steps };
   };
+  const cleanRetry =
+    tolerance === null
+      ? null
+      : { available: tolerance.available, absorb: (entry) => tolerance.absorb({ probeId: probe.probeId, ...entry }) };
   let evidence;
   try {
     evidence = await runMutationCycle({
@@ -1669,19 +1784,26 @@ async function qualifySeededProbe({
       runArm: runArmFor,
       reExecutionCap: policy.reExecutionCap,
       digestBytes: engine.digestBytes,
+      cleanRetry,
       log,
     });
   } catch (error) {
     if (error instanceof QualificationError) {
-      if (error.evidence !== null) {
-        writeQualificationEvidence(writer, directory, {
-          probe,
-          evidence: error.evidence,
-          workspace: workspace.label,
-          fault: error.fault ?? null,
-        });
-      }
-      throw stop({ stage: 'qualification', exitCode: error.exitCode, message: `${file}: ${error.message}` });
+      const written =
+        error.evidence === null
+          ? {}
+          : writeQualificationEvidence(writer, directory, {
+              probe,
+              evidence: error.evidence,
+              workspace: workspace.label,
+              fault: error.fault ?? null,
+            });
+      throw stop({
+        stage: 'qualification',
+        exitCode: error.exitCode,
+        message: `${file}: ${error.message}`,
+        failures: [qualificationFailure({ folder, writer, probe, file, mutationId, error, written })],
+      });
     }
     throw error;
   }
@@ -1697,8 +1819,84 @@ async function qualifySeededProbe({
   });
   const refusal = await admissionRefusal({ candidate, contract, engine, validate });
   if (refusal !== null) throw stop({ stage: 'qualification', exitCode: 10, message: `${file}: ${refusal}` });
+  if (keyed !== null) {
+    writer.writeJson(
+      `${directory}/${REUSE_FILE}`,
+      reuseRecord({
+        probeId: probe.probeId,
+        key: keyed.key,
+        inputs: keyed.inputs,
+        files,
+        mutatedDigest: evidence.mutatedDigest,
+        preDigest: evidence.preDigest,
+        digestOf: (relative) => engine.digestBytes(writer.read(relative)),
+      }),
+    );
+  }
   log(`${file}: qualified; the restored digest matched and the baseline passed again`);
   return { probe: candidate, mutation, mutatedDigest: evidence.mutatedDigest };
+}
+
+/**
+ * What a seeded probe's failed qualification tells a triage (`triage.js`): which arm failed and how, the oracles that did not
+ * hold, the state of an arm that could not run (`unparsable`), and the evidence files, relative to the evaluation folder.
+ */
+function qualificationFailure({ folder, writer, probe, file, mutationId, error, written }) {
+  const evidence = error.evidence ?? {};
+  const failing = (result) =>
+    (result?.oracles ?? []).filter((oracle) => oracle.disposition !== 'held').map((oracle) => `${oracle.oracleId} ${oracle.disposition}`);
+  let kind;
+  let oracles = [];
+  if (error.exitCode === 10) kind = 'authoring';
+  else if (error.exitCode === 12) kind = error.fault === undefined ? 'rollback' : 'arm-fault';
+  else if (evidence.mutated === null || evidence.mutated === undefined) {
+    kind = 'clean-arm';
+    oracles = failing(evidence.baselineRetry ?? evidence.baseline);
+  } else if (evidence.mutated.verdict === 'violated') {
+    kind = 'rollback';
+  } else {
+    kind = 'mutated-arm';
+    oracles = failing(evidence.mutated);
+  }
+  return {
+    kind,
+    probeId: probe.probeId,
+    behaviorId: probe.behaviorId,
+    file,
+    mutationId,
+    repeated: evidence.baselineRetry !== undefined,
+    phase: error.fault?.phase ?? null,
+    state: error.fault?.state ?? null,
+    oracles,
+    evidence: Object.values(written ?? {}).map((relative) => path.relative(folder, writer.pathOf(relative)).split(path.sep).join('/')),
+  };
+}
+
+/**
+ * A seeded probe qualified from an earlier run's evidence (`reuse.js`): every file the earlier `reuse.json` lists, copied byte for
+ * byte into this run under `qualification/<probeId>/`, the record copied beside them with the run it came from, and the qualified
+ * probe built from them as a fresh qualification would build it, then admitted by eval-quality's gate. No target runs.
+ */
+async function reuseQualification({ folder, evaluation, contract, file, probe, found, writer, engine, validate, digests, stop, log }) {
+  const mutationId = probe.qualification.mutation;
+  const mutation = readJson(path.join(folder, 'mutations', `${mutationId}.mutation.json`));
+  const directory = `qualification/${probe.probeId}`;
+  for (const [name, bytes] of found.files) writer.write(`${directory}/${name}`, bytes);
+  writer.writeJson(`${directory}/${REUSE_FILE}`, { ...found.record, reusedFrom: found.from });
+  const rollback = JSON.parse(found.files.get('rollback.json').toString('utf8'));
+  const candidate = qualifiedProbe({
+    probe,
+    mutation,
+    systemId: evaluation.evaluationId,
+    digests: { ...digests, artifactDigest: found.record.preDigest },
+    baselinePassEvidence: referenceTo(folder, writer, `${directory}/baseline-pass.json`, engine.digestBytes),
+    mutatedFailEvidence: referenceTo(folder, writer, `${directory}/mutated-fail.json`, engine.digestBytes),
+    rollbackVerified: rollback.rollbackVerified === true && rollback.restoredDigest === rollback.preDigest,
+  });
+  const refusal = await admissionRefusal({ candidate, contract, engine, validate });
+  if (refusal !== null) throw stop({ stage: 'qualification', exitCode: 10, message: `${file}: ${refusal}` });
+  log(`${file}: qualified from run ${found.from}, whose inputs had the same key; no target call was made`);
+  return { probe: candidate, mutation, mutatedDigest: found.record.mutatedDigest };
 }
 
 module.exports = {

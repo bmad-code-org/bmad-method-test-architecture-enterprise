@@ -53,6 +53,34 @@ For a skill evaluation that runs, scores and compares, read [source fixture: eva
 }
 ```
 
+### Structured output
+
+Declare the reply's JSON Schema as `outputSchema` on the runner's registry entry whenever an oracle reads structured stdout. The runtime hands it to `tea-skill-runner`, which asks the agent for structured output (`--json-schema` for `claude`, `--output-schema` for `codex`, the schema in the prompt and in `TEA_OUTPUT_SCHEMA_FILE` for `custom`), validates the reply and prints it as one line of JSON. A reply that does not parse or validate is asked for once more inside the same `--timeout-ms`; a second one exits 6 with `unparsable reply`, which the runtime records as an infrastructure state and never scores. Give action names as an `enum`, key the answer by case ID, and use `--agent claude` with `--agent-arg` for vendor flags such as effort instead of a custom wrapper that projects the reply. `check` refuses an `outputSchema` on any other entry and one that does not compile.
+
+```json
+{
+  "type": "object",
+  "required": ["quota"],
+  "additionalProperties": false,
+  "properties": {
+    "quota": {
+      "type": "object",
+      "required": ["actions", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": { "anyOf": [{ "enum": ["arm_watcher", "record_failed"] }, { "pattern": "^record_wait:quota/[0-9]+m$" }] }
+        },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}
+```
+
+Run `tea-evaluate` through `npm exec --prefix {tea_evaluations_folder} --` when the entry names the bare `tea-skill-runner`: `preflight` and `run` exit 12 before any call when the name is not on `PATH`.
+
 ## Agent's own non-interactive command
 
 If the adopter has a command that accepts a prompt without an interactive session, register that exact executable and target. A command that calls a model provider or any outside service lists its host in `egress` on its entry on Linux, for the same reason. The command must print a machine-readable observation and distinguish infrastructure exits from behavior failures. The fixture command at [source fixture: calling-agent.js](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/test/fixtures/evaluate-tool-use-agent/bin/calling-agent.js) is launched by this entry. When an agent has no own non-interactive command, wrap it with the shipped generic `tea-skill-runner`. If the agent has no skill directory, put its task and instructions in a `SKILL.md` wrapper under the target project. Set `launch.root` to the project subtree containing both the wrapper and the agent implementation. Omit `launch.skillRoot` for `targetKind: "agent"`, so controlled mutations can reach implementation files outside the wrapper. Bind the contract's `--skill-root` option to the wrapper path inside the disposable copy. Use the registry shape in the Skill runner section, with `executable` set to `tea-skill-runner` and `target` set to the runner's path inside `launch.root`, and pass the agent adapter options and probe prompt through that runner.

@@ -41,6 +41,10 @@ The workflow fixture provides a complete oracle for this relation. Adapt the ste
 }
 ```
 
+## Closed vocabularies and one behavior per call
+
+An oracle that compares an action sequence needs a closed vocabulary: declare the actions as an `enum` in the skill runner's `outputSchema`, so an invented action is an unparsable reply (an infrastructure state, retried once) instead of a behavior failure. `check` warns `open-vocabulary` while the schema is missing and `vocabulary-mismatch` when an expected action is outside it. Keep each oracle's exact-match cases to one behavior's step and at most three cases (`references/corpus.md` `## One behavior per call`). Where several answers are correct, list each as an alternative in the oracle's `any`; an oracle that accepts one ordering of two independent actions fails a correct target.
+
 ## Exact checks and evidence pointers
 
 Name the channel and pointer every check reads. Command evidence can live at `/interactions/<step>/stdout/<field>`, `/interactions/<step>/exit-code`, or `/interactions/<step>/artifact/<id>`; MCP and HTTP use `response-body` and `response-status`. An MCP step's `/interactions/<step>/exit-code` holds the signed exit code when the server's process ended the session before it answered and is `null` on an answered call, so a crash mutation on a tool server is caught through that channel. Read the adapter projection before choosing a pointer. An impossible pointer fails compilation with `unreachable-check-evidence`. The valid fixture declares both channels below.

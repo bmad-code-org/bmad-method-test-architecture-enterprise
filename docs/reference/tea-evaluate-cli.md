@@ -7,7 +7,7 @@ description: 'Commands, exit codes, a platform checklist and a command sequence 
 
 `tea-evaluate` is the runtime behind the Evaluate skill (`bmad-tea-evaluate`).
 It validates an evaluation folder, estimates the target calls a run makes, qualifies each seeded probe in a disposable workspace, runs every arm a probe needs as sealed trial sets, scores them through `eval-quality score`, compares the result with a committed baseline and runs the checks of one CI tier from the evaluation's own plan.
-Nine subcommands cover those jobs. A tenth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
+Ten subcommands cover those jobs, and `auto` runs the live ones as one budgeted ladder. A tenth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
 TEA also ships `tea-skill-runner`, the command an evaluation registers to run a skill.
 
 | Command                   | What it does                                                                      | Exit codes                           |
@@ -15,6 +15,7 @@ TEA also ships `tea-skill-runner`, the command an evaluation registers to run a 
 | [`check`](#check)         | Validates the folder and lists every authoring defect                             | 0, 10, 12, 64                        |
 | [`digest`](#digest)       | Writes `corpus-index.json` and prints a digest                                    | 0, 10, 12, 64                        |
 | [`estimate`](#estimate)   | Prints the fewest and the most target invocations of `preflight` and `run`        | 0, 10, 12, 64                        |
+| [`auto`](#auto)           | Checks, lints, qualifies each probe, runs and scores, within one call budget      | 0, 2, 3, 4, 5, 10, 11, 12, 64        |
 | [`preflight`](#preflight) | Qualifies each seeded probe and drives the preflight legs against the real target | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`run`](#run)             | Runs the preflight, then every arm a probe needs, and seals the trials            | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`status`](#status)       | Reads a run's current progress; `--follow` reports updates until it ends          | 0, 12, 64                            |
@@ -67,7 +68,13 @@ Check the host before the first live command:
 ## A typical sequence
 
 This sequence runs an evaluation folder that already exists; the Evaluate skill writes the folder with you (see [Evaluate a Skill or Agent](/docs/how-to/evaluate/evaluate-a-skill-or-agent.md)).
-Run it from the project root:
+The shortest path is one command, which checks, qualifies, runs and scores within a call budget and stops with one report:
+
+```bash
+npm exec --prefix evals -- tea-evaluate auto --evaluation evals/my-evaluation --budget 200
+```
+
+[`auto`](#auto) describes the ladder. The same work, one command at a time, from the project root:
 
 ```bash
 npm exec --prefix evals -- tea-evaluate digest --evaluation evals/my-evaluation
@@ -338,6 +345,30 @@ probes/P-003.probe.json: [preflight-plan] eval-quality's preflight planning refu
 
 Give every seeded probe's manifestation witness its own `legId`.
 
+### Corpus lint
+
+`check` also lints the corpus offline, over `contract.json`'s interaction plan and oracles and the development probes, and prints each result as a `warning:` line on standard error that leaves its exit unchanged.
+It never opens the held-out plan or reads a held-out probe.
+
+| Rule                  | What it finds                                                                                                                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answer-leak`         | A case's own text names an answer its oracle expects: the action identifier verbatim, or its words (`read the bound owner` for `read_bound_owner`, articles and light plural or tense endings ignored), or an expected phrase of two or more words. A list of action names is no leak. |
+| `corpus-fanout`       | One step's response is scored against more exact-match cases than `corpusLint.maxCasesPerCall` (default 3), or for more behaviors than `corpusLint.maxBehaviorsPerCall` (default 1).                                                                                                   |
+| `probe-fanout`        | One probe's oracles compare more exact-match cases than `maxCasesPerCall`, so every trial must get all of them right.                                                                                                                                                                  |
+| `open-vocabulary`     | An oracle compares action sequences a `tea-skill-runner` entry returns, and the entry declares no `outputSchema`.                                                                                                                                                                      |
+| `vocabulary-mismatch` | An expected action is outside every `enum` and `const` of the entry's `outputSchema` and matches none of its `pattern`s.                                                                                                                                                               |
+
+A case is located by the last segment of the oracle's pointer that the step's text holds as a case identifier (`/interactions/<step>/stdout/actions/<case>` over a list of cases), and its text runs to the next case.
+The argument of a parameterized action (`record_denial:<text>`) is the case's own fact echoed back and is never a leak.
+A paraphrase the lint cannot see is still a leak, so read each case against its expected answer.
+
+```text
+warning: contract.json: [answer-leak] step development-cases, case unbound-result: the request text names "read_bound_owner" as the words "read bound owner", an answer oracle O-005 expects for it, so a target can echo the request instead of applying the rule and a mutated arm can still pass; state the facts and leave the answer out, or record it in evaluation.json corpusLint.allow with a reason
+```
+
+Record a warning you have reviewed in `evaluation.json` `corpusLint.allow`, each entry naming its `rule`, optionally the `step`, `case` or `probe` it covers, and the `reason` (see [the manifest](/docs/reference/tea-evaluate-manifest.md)).
+[`auto`](#auto) spends no call while a warning stands that `allow` does not name.
+
 ## target-findings
 
 `target-findings` prints, as JSON, the target-finding candidates one run's evidence holds, for the Evaluate skill to classify as target or instrument problems.
@@ -462,28 +493,81 @@ Output over the verdict evaluation of one controlled-mutation probe and one clea
       "probes": { "controlledMutation": 1, "historical": 0, "cleanControls": 1, "gameability": 0 },
       "preflight": {
         "minimum": 8,
-        "maximum": 10,
-        "qualification": { "minimum": 3, "maximum": 5 },
+        "maximum": 11,
+        "qualification": { "minimum": 3, "maximum": 6, "reusable": 5 },
         "legs": 5,
+        "cleanArmRetries": 1,
         "releaseReports": 0
       },
       "run": {
         "minimum": 15,
-        "maximum": 17,
+        "maximum": 18,
         "cleanControlQualification": 1,
         "evaluatorQualification": { "attempts": 0, "minimum": 0, "maximum": 0 },
         "trials": { "arms": 2, "minimum": 6, "maximum": 6 },
         "releaseReportsAfterTrials": 0
       },
-      "notes": []
+      "notes": [
+        "the maximum includes 1 clean-arm retry the clean-arm tolerance allows; an intermittent clean failure absorbed costs one more clean arm",
+        "a seeded probe whose qualification an earlier run already made under the same inputs is reused and makes no call, which lowers both figures (--no-reuse turns that off)"
+      ]
     }
   ]
 }
 ```
 
-Standard error carries one summary line per partition, such as `tea-evaluate estimate: evaluation: preflight 8 to 10, run 15 to 17 target invocations (run includes its preflight)`.
+Standard error carries one summary line per partition, such as `tea-evaluate estimate: evaluation: preflight 8 to 11, run 15 to 18 target invocations (run includes its preflight)`.
+A controlled-mutation probe's arms count the steps they run: when every operation of the plan declares `stateChangeMarker: false`, only the steps its oracles read and the steps those wait for.
+The maximum adds one clean arm for each intermittent clean-arm failure the run may absorb, and `qualification.reusable` is the part of the qualification a run after a qualification of the same inputs reuses.
 `partition` is `both` for an evaluation with no `partitionPlan`.
 `--max-calls` on `preflight` and `run` holds a command to this maximum before it starts.
+
+## auto
+
+`auto` takes a checked folder to a scored run as one command with one call budget, and stops with one report at the first rung that fails or would pass the budget.
+
+Synopsis, with optional arguments in brackets:
+
+```text
+tea-evaluate auto --evaluation <path> --budget <calls> [--partition development|held-out] [--accept] [--from-working-tree] [--no-reuse]
+```
+
+Example, for the development partition of an evaluation that declares a `partitionPlan`:
+
+```bash
+npm exec --prefix evals -- tea-evaluate auto --evaluation evals/my-evaluation --partition development --budget 150
+```
+
+| Option                | Meaning                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--evaluation <path>` | The evaluation folder, or its `evaluation.json`. Required.                                                                                         |
+| `--budget <calls>`    | The most target invocations the ladder may make. Required. A rung whose maximum would pass what is left is not started.                            |
+| `--partition <name>`  | `development` or `held-out`. Required when `evaluation.json` declares a `partitionPlan`.                                                           |
+| `--accept`            | Accept the scored run with `compare --accept --allow-gaps`, which also sets a pending CI plan to accepted. Review a scored run before you pass it. |
+| `--from-working-tree` | Evaluate the working tree, as `preflight` and `run` do.                                                                                            |
+| `--no-reuse`          | Qualify every seeded probe again instead of reusing an earlier qualification.                                                                      |
+
+The rungs:
+
+1. `check` and the [corpus lint](#corpus-lint), offline. A finding, or a lint warning `corpusLint.allow` does not name, exits 10 with no call made.
+2. The [estimate](#estimate) of the partition. A budget below the smoke rung's maximum exits 64 with nothing started.
+3. Smoke: every seeded probe of the partition qualified on its own. A probe that does not qualify is recorded and the next one runs, so one report names every failing probe; no leg or trial runs while one fails.
+4. The full `run`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum with those qualifications taken out fits the budget left.
+5. `score`, which launches no target.
+6. With `--accept`, the accept.
+
+Each rung keeps its own exit codes, and `auto` exits with the code of the rung it stopped on: 0 when the ladder finished (3 when `score` left a probe undecided and `--accept` was not given).
+The report names each rung, its exit and the target invocations it made, read from `run.json` `targetInvocations`, and ends with the next command; a stop adds its [triage](#triage) lines.
+
+```text
+check: exit 0, no authoring defect; no call made
+estimate: smoke up to 6, run up to 13 with the smoke's qualifications reused (18 without), against a budget of 40
+smoke: exit 0, 3 target invocation(s); 1 seeded probe(s) qualified; no preflight leg ran, since this was the qualification stage alone
+run: exit 0, 12 target invocation(s), 20261202T101500000Z-0a1b2c3d
+score: exit 0, no target call; 2 probe(s) scored
+next: review the scores, then tea-evaluate compare --evaluation evals/my-evaluation --run 20261202T101500000Z-0a1b2c3d --accept --allow-gaps
+tea-evaluate auto: the ladder finished: run 20261202T101500000Z-0a1b2c3d scored; 15 of 40 target invocation(s) spent (exit 0, evals/my-evaluation/runs/20261202T101500000Z-0a1b2c3d)
+```
 
 ## preflight
 
@@ -599,6 +683,26 @@ A SIGINT, SIGTERM, SIGHUP or SIGQUIT that reaches `check`, `preflight`, `run`, `
 The documented codes: `compile` and `seal` 0, 4, 5 and 64; `preflight` 0, 3, 4, 5 and 64; `score` 0, 2, 3, 4, 5 and 64; `aggregate-strength` 0, 4, 5 and 64.
 Exit 1 is a CONCERNS promoted by `--strict`, which `tea-evaluate` never passes, so it is left out.
 Setting `ENGINE_CLI_ENV` substitutes another executable for the eval-quality CLI; `tea-evaluate` announces the substitution on stderr and records it in each stage's record.
+
+### Reuse, scoped arms and the clean-arm tolerance
+
+A seeded probe that qualifies writes `qualification/<probeId>/reuse.json` beside its evidence: a key over every input its qualification read, and the digest of each evidence file.
+The key covers the committed probe's and its mutation's bytes, the plan steps its arms ran with their operations, oracles and behaviors, the content of the target workspace (every file of the copy or worktree, the `.git` link left out, the provisioned directories by their digests), `launch` and `workspace`, the registry entries the steps call and the values the host gives their environment keys (as one digest), the confinement mode, `policy/evaluator-conditions.json`, `policy/scoring-policy.json`, `cleanArmTolerance`, the TEA and eval-quality versions, and the seed when a step binds a matcher.
+A later `preflight` or `run` looks through earlier runs, newest first, for the same key; when every file it lists still has its recorded digest, the files are copied into the new run byte for byte and the probe qualifies from them with no target call.
+`run.json` `reused` names each probe, the run it came from and the key; `compare` prints the provenance and a baseline accepted from the run keeps it in `baseline.json` `reused`.
+Any changed input changes the key, so nothing is reused across a change.
+A step that binds a principal, a historical probe, a clean control's qualification, a preflight leg and a scored trial are never reused.
+Pass `--no-reuse` to qualify every probe again; under `"confinement": false` a target can write earlier run directories, which is what the digests and the flag guard against.
+
+When every operation the plan calls declares `stateChangeMarker: false`, a controlled-mutation probe's qualification arms (clean, mutated and each restored re-pass) run only the steps its oracles read and the steps those wait for through `after` or a captured binding, so a plan with one behavior per step costs one call per arm; any other plan runs whole.
+Trials always run the whole plan.
+
+A clean arm that does not pass in qualification, a seeded probe's or the clean controls', runs once more while the run's tolerance lasts: one intermittent failure per command by default, or `evaluation.json` `cleanArmTolerance.maxFailures` with its `reason` (`0` turns the retry off).
+When the second arm passes, the failure is absorbed: `run.json` `cleanArmTolerance.absorbed` names the probe and both verdicts, the failing arm is kept as `qualification/<probeId>/baseline-first.json`, and the probe qualifies on the passing arm.
+When it fails again, the command exits 11 as it always has, with both arms' evidence (`baseline-pass.json` and `baseline-retry.json`).
+The tolerance is a qualification gate of TEA's alone: eval-quality still scores every clean-control trial.
+
+`run.json` `targetInvocations` records how many target invocations the command made, counted where each request leaves for the target.
 
 ## run
 
@@ -1025,6 +1129,16 @@ An accept interrupted between its two renames leaves `baseline/` absent and the 
 The next `compare --accept` puts it back under its lock (a restore that fails reports the real state, where the retired baseline lies, and exits 12) and deletes stale staging and retired directories.
 A plain `compare` is strictly read-only and never restores or deletes: with `baseline/` absent and a retired copy present it exits 10 naming the copy (and the lock, when one is present), since an accept either stopped there or is still running.
 
+#### Accepting with gaps
+
+A probe `score` could not decide (exit 3 with no evidence artifact, say an oracle that resolved `infrastructure-error`) stops a plain accept at step 3.
+`compare --accept --allow-gaps` accepts the probes that have an evidence artifact and records each other one as a named gap: `baseline.json` gains `acceptedProbes` and `gaps`, each gap with the probe and the engine's reason, and the score's strength aggregate, which the gap kept from being made, is not required.
+Every other refusal stands.
+The `pr` tier's `replay`, `oracle-agreement` and `gameability` checks then enforce the accepted probes, compare no file of a gap and list each gap in a note, and `compare --allow-gaps` against such a baseline names the gaps beside the relations.
+A later accept of a run that scores the gap closes it.
+
+When `ci/evaluation-ci-plan.json` declares `"baselineState": "pending"`, an accept sets it to `"accepted"` in place and says so; commit the plan with `baseline/` (see [A plan pending its baseline](#a-plan-pending-its-baseline)).
+
 `baseline/` mirrors the run directory's relative paths, byte for byte, so every digest `run.json` recorded still matches.
 The sealed records name their actions artifacts and isolation manifests as `runs/<acceptedRun>/...` paths, and `score` refuses a reference outside the run directory it scores, so a replay places the baseline's bytes at `runs/<acceptedRun>/` inside a scratch copy of the evaluation folder; under any other id, or under `runs/<id>/replay/`, the records would reach outside their run.
 No file is rewritten, since the runtime recorded the neutral forms in the first place and every digest was taken over those bytes.
@@ -1124,6 +1238,15 @@ Validation exits 10 (and `check` reports the same findings) for: a `tier` and a 
   A gap an unexpired contract waiver covers keeps its `waiverId` in `coverageGaps` and raises no CONCERNS.
   The replay, the gameability arm and every scored live run (`twin-run`, `held-out`, `judge-calibration`, `strength-comparison`) read it from the latest score of their run.
 
+### A plan pending its baseline
+
+A plan written before any baseline declares `"baselineState": "pending"` at its top level, as the plan template does.
+While `baseline/` is absent, each `pr` check that reads it (`replay`, `oracle-agreement`, `gameability`) exits 0 with the action `pending-baseline` in its row of `ci.json` and the summary, and says so, while `check`, `compile`, `seal` and every gate enforce as usual, so the tier can be wired into a pipeline from the first pull request.
+`compare --accept` sets the value to `"accepted"`.
+From then on a check that needs an absent baseline exits 64, as it does in a plan that declares no `baselineState`, so deleting `baseline/` blocks the tier and only a reviewed edit of the plan back to `"pending"` stops that.
+A baseline that exists is always enforced: a plan still saying `"pending"` beside one adds a warning and changes nothing else.
+Every other tier keeps exit 64 for an absent baseline.
+
 ### The live tiers
 
 `preflight-live` runs `preflight` over every partition and exits as it does; CI is no authoring step, so a `partitionPlan` does not require it to name one.
@@ -1179,7 +1302,7 @@ A baseline accepted before those forms existed holds absolute paths in its call 
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-skill-runner --skill-root <dir> --agent <claude|codex|custom|agy> [--agent-cmd <path>] [--agent-arg <arg>]... [--env-pass <NAME>]... [--model <name>] [--timeout-ms <n>] [--capability <tier>]... < <prompt file>
+tea-skill-runner --skill-root <dir> --agent <claude|codex|custom|agy> [--agent-cmd <path>] [--agent-arg <arg>]... [--env-pass <NAME>]... [--model <name>] [--timeout-ms <n>] [--capability <tier>]... [--output-schema <file>] < <prompt file>
 ```
 
 Example, running `skills/my-skill` through the Claude Code adapter on the prompt in `prompt.txt`, from the project root:
@@ -1196,16 +1319,17 @@ The skill root and its `SKILL.md` must resolve inside the working directory, sym
 
 The options:
 
-| Option                | Meaning                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--skill-root <dir>`  | The skill directory, holding `SKILL.md`, inside the working directory. Required.                                                                       |
-| `--agent <name>`      | The agent adapter: `claude`, `codex`, `custom` or `agy`. Required.                                                                                     |
-| `--agent-cmd <path>`  | An executable that replaces the adapter's own command. The `custom` adapter requires it.                                                               |
-| `--agent-arg <arg>`   | An extra argument appended to the agent CLI's argv. Repeatable.                                                                                        |
-| `--env-pass <NAME>`   | The name of an environment variable allowed through to the agent. Repeatable.                                                                          |
-| `--model <name>`      | The model to pin for this run. Omitted, the adapter's default.                                                                                         |
-| `--timeout-ms <n>`    | The agent's wall-clock timeout in milliseconds. The default is 1200000.                                                                                |
-| `--capability <tier>` | What the run may do to the file system: `read-only`, `scoped-artifact-writes` or `command-execution`. Repeatable; `scoped-artifact-writes` by default. |
+| Option                   | Meaning                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--skill-root <dir>`     | The skill directory, holding `SKILL.md`, inside the working directory. Required.                                                                           |
+| `--agent <name>`         | The agent adapter: `claude`, `codex`, `custom` or `agy`. Required.                                                                                         |
+| `--agent-cmd <path>`     | An executable that replaces the adapter's own command. The `custom` adapter requires it.                                                                   |
+| `--agent-arg <arg>`      | An extra argument appended to the agent CLI's argv. Repeatable.                                                                                            |
+| `--env-pass <NAME>`      | The name of an environment variable allowed through to the agent. Repeatable.                                                                              |
+| `--model <name>`         | The model to pin for this run. Omitted, the adapter's default.                                                                                             |
+| `--timeout-ms <n>`       | The agent's wall-clock timeout in milliseconds. The default is 1200000.                                                                                    |
+| `--capability <tier>`    | What the run may do to the file system: `read-only`, `scoped-artifact-writes` or `command-execution`. Repeatable; `scoped-artifact-writes` by default.     |
+| `--output-schema <file>` | A JSON Schema the reply must meet (see [Structured output](#structured-output)). An evaluation declares it as the registry entry's `outputSchema` instead. |
 
 The exit codes:
 
@@ -1216,7 +1340,7 @@ The exit codes:
 | 3    | configuration: an unknown agent, or a skill root that does not exist or holds no `SKILL.md`                                                                                                                               |
 | 4    | transport: the agent failed to start or exited non-zero, a process supervising it ended before the agent or without reporting, standard output closed before the reply was written, or the runner met an unexpected error |
 | 5    | timeout: the agent outlived `--timeout-ms`; on POSIX its process group got `SIGTERM`, then `SIGKILL` 2 s later if it was still running; on Windows the Job Object closes when the agent ends and stops its descendants    |
-| 6    | parser: the agent's usage report could not be read (malformed or incomplete JSON from the agent CLI)                                                                                                                      |
+| 6    | parser: the agent's usage report could not be read (malformed or incomplete JSON from the agent CLI), or, with an output schema, no reply met it after one retry (`unparsable reply`)                                     |
 
 The example below runs the skill root `skill` with the `custom` adapter and `cat` as the agent, so the output is the prompt the agent received:
 
@@ -1243,6 +1367,16 @@ On Windows, reserve another 120 s in `maxElapsedMs` for bounded Job Object setup
 These reserves let the runner report its own timeout as exit 5 before the adapter's ceiling fires.
 At the ceiling, the adapter kills the runner's process group, records the leg as a fault, and `preflight` exits 12.
 Exit 2 is left out on purpose: a usage error is a defect in the evaluation's own wiring, and its preflight and oracles see it as a failed run.
+
+### Structured output
+
+With an output schema, from `--output-schema <file>` or from the registry entry's `outputSchema`, which the runtime hands the runner in `TEA_SKILL_RUNNER_OUTPUT_SCHEMA`, the runner asks the agent for structured output in the adapter's own way: `--json-schema` for `claude`, `--output-schema` for `codex`, and for `custom` and `agy` the schema appended to the prompt, with its file named in `TEA_OUTPUT_SCHEMA_FILE` for a custom command.
+It reads the reply as one JSON value (the CLI's validated structured value when it returns one, otherwise the reply text or the one fenced block it is), validates it against the schema and prints it as one line of JSON.
+A reply that does not parse or validate is unparsable: the runner writes `tea-skill-runner: unparsable reply (attempt 1 of 2): <reason>` to standard error and asks the agent once more within the same `--timeout-ms`, leaving at least 5 s for it.
+A second unparsable reply exits 6 with a last line that starts `tea-skill-runner: unparsable reply`.
+A registry entry declares 6 as infrastructure, so the arm stops in the `unparsable` state, `qualification/<probeId>/fault.json` records `"state": "unparsable"`, and no oracle reads the reply: it is never a behavior pass or fail.
+When both attempts report usage, the runner reports their sum.
+Declare action names as an `enum` (and parameterized ones as a `pattern`), so an invented action is refused by the schema instead of read as the target's behavior; `check` refuses an `outputSchema` that does not compile or sits on an entry that is not the runner's.
 
 ### How the skill runner supervises its agent
 
@@ -1328,6 +1462,23 @@ Two setups work.
 }
 ```
 
+## Triage
+
+Every `preflight`, `run`, `score`, `ci` and `auto` that ends on an exit other than 0 or 64 prints, after its summary, one `triage:` line per failure: the failure's likely class, the evidence it rests on and the cheapest next command.
+
+```text
+triage: instrument: P-025 mutated arm held: O-005 held; M-005 did not change the answer (evidence evals/my-evaluation/runs/<invocationId>/qualification/P-025/baseline-pass.json, ...): another loaded file may still state the rule it removes, or the case text gives the answer (tea-evaluate check prints answer-leak warnings); next: repair the mutation or the case, then tea-evaluate preflight --evaluation evals/my-evaluation --partition development --probe P-025
+```
+
+| Class             | Read from                                                                                                                                               | Next                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `infrastructure`  | an arm that could not run, the `unparsable` state, a restored workspace that did not pass again, exit 12                                                | rerun the command; qualified probes are reused                               |
+| `instrument`      | a mutated arm that held, a seeded fault eval-quality did not see fire (`D-NNN` in its message), a probe the score could not decide, an authoring defect | repair the mutation, witness, case or oracle, then `preflight --probe`       |
+| `possible-target` | a clean arm or clean control the unmutated target failed, a clean-control trial scored `false-positive`                                                 | read the evidence; a wrong target is a target finding (`run --before-state`) |
+
+The class routes the next step; the verdict stays eval-quality's.
+`ci` prints one line per blocking check, and for a check that needs an absent baseline names `compare --accept` and the pending plan.
+
 ## Exit codes
 
 :::caution[Exit 0 does not always mean the target passed]
@@ -1349,8 +1500,8 @@ For `ci`, the final exit is the most severe blocking result in the order given b
 | 1    | `ci`: a gate's policy violation or undocumented exit, ranked after other blocking exits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 2    | A FAIL from eval-quality, passed through by `score` and `ci`. On `release`, `ci` also uses 2 for a breached strength floor.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 3-5  | Engine exits passed through: 3 for failed preflight or Invalid evidence, 4 for a contract defect, 5 for a runtime fault. `score` passes through a stage's exit only when its artifact, exit and reason lines are what the held inputs produce (see [Score input integrity](/docs/explanation/why-evaluate-confines-the-target.md#score-input-integrity)). `ci` passes through the exits of its engine stages. Qualification score faults can become 12.                                                                                                                                                                                                                    |
-| 10   | Authoring or input defect: invalid schemas, references, registry entries, digests, records, baseline inputs, or `ci` plan fields. Dirty runs and before states cannot be accepted as baselines.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 10   | Authoring or input defect: invalid schemas, references, registry entries, digests, records, baseline inputs, or `ci` plan fields. Dirty runs and before states cannot be accepted as baselines. `auto` also exits 10 on a corpus lint warning `corpusLint.allow` does not name.                                                                                                                                                                                                                                                                                                                                                                                            |
 | 11   | Evaluation weakness: a probe fails to distinguish its arms, a clean control fails, judge calibration falls below `judgeCalibration.minimumAgreement`, or a sealed-brief agent fails `evaluatorQualification.minimumAgreement`. `ci` also uses 11 for oracle disagreement or a stale baseline on `release`.                                                                                                                                                                                                                                                                                                                                                                 |
 | 12   | infrastructure: a process cannot run, a resource ceiling is exceeded, evidence cannot be verified, or the baseline cannot be swapped safely. For `score`: a staged evidence artifact that fails eval-quality's published schema, names another corpus or carries no outcome for its probe; an input that changed or appeared while a call ran; or a call whose staged artifact, exit or `eval-quality:` diagnostic lines the held inputs do not reproduce. For evaluator qualification: an input that changed or was not the bytes the runtime wrote, or a staged artifact, exit or `eval-quality:` line the held bytes do not give. `ci` uses it when a check cannot run. |
 | 13   | `ci`: evaluation evidence drift. Replaying the committed baseline changed, added, or omitted verdicts, evidence artifacts, score call records, strength aggregates, or floors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, an invalid `ci` tier, or a `--max-calls` budget below the command's maximum target invocations. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, an invalid `ci` tier, a `--max-calls` budget below the command's maximum target invocations, or an `auto --budget` below the next rung's maximum. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                           |

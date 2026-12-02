@@ -332,11 +332,11 @@ function digestOfFile(planned, digestBytes, evidence) {
  * @returns {Promise<object>} the evidence: the three digests, each arm's result, and `rollbackVerified`
  * @throws {QualificationError}
  */
-async function runMutationCycle({ root, within = root, mutation, runArm, reExecutionCap, digestBytes, log = () => {} }) {
+async function runMutationCycle({ root, within = root, mutation, runArm, reExecutionCap, digestBytes, cleanRetry = null, log = () => {} }) {
   const digestOf = digestBytes ?? (await loadEngine()).digestBytes;
   const planned = planReplaceExact(root, mutation, { within });
   try {
-    return await cycle(planned, { mutation, runArm, reExecutionCap, digestOf, log });
+    return await cycle(planned, { mutation, runArm, reExecutionCap, digestOf, cleanRetry, log });
   } finally {
     // The target's directory stays held open until the cycle ends, so no
     // directory an arm makes can take its inode number.
@@ -345,7 +345,7 @@ async function runMutationCycle({ root, within = root, mutation, runArm, reExecu
 }
 
 /** AD-8's six steps over a planned target, whose directory `runMutationCycle` holds open throughout. */
-async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, log }) {
+async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, cleanRetry, log }) {
   const evidence = {
     mutationId: mutation.mutationId,
     targetArtifact: mutation.targetArtifact,
@@ -382,6 +382,28 @@ async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, log 
 
   log(`${mutation.mutationId}: step 1, the clean arm`);
   evidence.baseline = await arm('baseline');
+  // An intermittent clean failure (`clean-tolerance.js`): the clean arm runs once more while the run has tolerance left. A pass
+  // the second time is absorbed and the first arm kept as evidence; a second failure is a repeat and stops as before.
+  if (evidence.baseline.verdict !== 'held' && cleanRetry?.available() === true) {
+    const first = evidence.baseline;
+    log(
+      `${mutation.mutationId}: the clean arm did not pass (${first.verdict}); running it once more, as an intermittent clean-arm failure`,
+    );
+    const retry = await arm('baseline-retry');
+    if (retry.verdict === 'held') {
+      evidence.baselineFirst = first;
+      evidence.baseline = retry;
+      cleanRetry.absorb({ mutationId: mutation.mutationId, phase: 'baseline', firstVerdict: first.verdict, retryVerdict: retry.verdict });
+      log(`${mutation.mutationId}: the clean arm passed when run again; the first failure is recorded as intermittent`);
+    } else {
+      evidence.baselineRetry = retry;
+      throw new QualificationError(
+        QUALIFICATION_EXITS.weakness,
+        `${mutation.mutationId}: the clean arm did not pass twice (${first.verdict}, then ${retry.verdict}) before the mutation, so the failure repeats and a failure after the mutation would prove nothing`,
+        evidence,
+      );
+    }
+  }
   if (evidence.baseline.verdict !== 'held') {
     throw new QualificationError(
       QUALIFICATION_EXITS.weakness,

@@ -2302,10 +2302,11 @@ function checkStoppedRuns() {
     `the runtime wrote into the trials/ moved into the project, which holds ${JSON.stringify(stolenEntries)}`,
   );
 
+  // The clean-arm tolerance runs a failing clean controls' arm once more in a fresh workspace; a failure there too repeats and stops.
   const rejecting = makeProject('clean-fails');
   const refused = evaluate(['run', '--evaluation', rejecting.folder], {
     ...rejecting.env,
-    VERDICT_WHEN: 'qualify-clean',
+    VERDICT_WHEN: 'qualify-clean,qualify-clean-retry',
     VERDICT_DO: 'reject',
   });
   check(

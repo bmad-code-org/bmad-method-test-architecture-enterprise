@@ -138,8 +138,14 @@ async function checkEstimateMatchesLaunches() {
   assert.equal(estimate.planSteps, 1);
   assert.equal(estimate.trials, 1);
   assert.deepEqual(estimate.probes, { controlledMutation: 1, historical: 0, cleanControls: 1, gameability: 0 });
-  // Clean, mutated and one restored re-pass at the minimum; reExecutionCap more re-passes at the maximum.
-  assert.deepEqual(estimate.preflight.qualification, { minimum: 3, maximum: 3 + estimate.reExecutionCap });
+  // Clean, mutated and one restored re-pass at the minimum; reExecutionCap more re-passes and the one clean-arm retry the default
+  // tolerance allows at the maximum.
+  assert.equal(estimate.preflight.cleanArmRetries, 1);
+  assert.deepEqual(estimate.preflight.qualification, {
+    minimum: 3,
+    maximum: 3 + estimate.reExecutionCap + 1,
+    reusable: 3 + estimate.reExecutionCap,
+  });
   assert.ok(estimate.preflight.legs > 0);
   assert.equal(estimate.preflight.minimum, 3 + estimate.preflight.legs);
   assert.equal(estimate.run.trials.arms, 2);
@@ -149,9 +155,19 @@ async function checkEstimateMatchesLaunches() {
   assert.equal(preflight.status, 0, preflight.output);
   assert.equal(launches(project), estimate.preflight.minimum, 'preflight launched the target another number of times than estimated');
   const before = launches(project);
-  const ran = test.cli(project.folder, 'run', [], project.env);
+  const ran = test.cli(project.folder, 'run', ['--no-reuse'], project.env);
   assert.equal(ran.status, 0, ran.output);
   assert.equal(launches(project) - before, estimate.run.minimum, 'run launched the target another number of times than estimated');
+  assert.equal(read(path.join(test.latest(project.folder), 'run.json')).targetInvocations, estimate.run.minimum);
+  // With reuse, the run takes P-002's qualification from the earlier run under the same inputs: its three arms make no call.
+  const reusedFrom = launches(project);
+  const again = test.cli(project.folder, 'run', [], project.env);
+  assert.equal(again.status, 0, again.output);
+  assert.equal(launches(project) - reusedFrom, estimate.run.minimum - 3, 'a reusing run launched the qualification arms again');
+  assert.deepEqual(
+    read(path.join(test.latest(project.folder), 'run.json')).reused.map((entry) => entry.probeId),
+    ['P-002'],
+  );
 
   // A historical probe counts its fail-before and pass-after arms, and no re-pass.
   const engine = await loadEngine();
@@ -173,7 +189,11 @@ async function checkEstimateMatchesLaunches() {
   });
   assert.deepEqual(withHistorical.probes, { controlledMutation: 1, historical: 1, cleanControls: 1, gameability: 0 });
   assert.ok(!withHistorical.notes.some((note) => note.includes('preflight planning refuses')), withHistorical.notes.join('; '));
-  assert.deepEqual(withHistorical.preflight.qualification, { minimum: 3 + 2, maximum: 3 + estimate.reExecutionCap + 2 });
+  assert.deepEqual(withHistorical.preflight.qualification, {
+    minimum: 3 + 2,
+    maximum: 3 + estimate.reExecutionCap + 1 + 2,
+    reusable: 3 + estimate.reExecutionCap,
+  });
   assert.equal(withHistorical.preflight.legs, estimate.preflight.legs + 1);
   assert.equal(withHistorical.run.trials.arms, 3);
 

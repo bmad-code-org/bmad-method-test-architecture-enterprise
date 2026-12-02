@@ -42,6 +42,16 @@ The same test holds for every target kind. Only the artifact a fix lands in chan
 | promptfoo target       | The prompt or provider configuration the suite runs.                          |
 | Test-review mechanism  | The rule, pattern or report logic that judged the test.                       |
 
+## Read the triage
+
+Every `preflight`, `run`, `score`, `ci` and `auto` that stops prints one `triage:` line per failure: its likely class, the evidence it rests on and the cheapest next command. Start every classification from those lines, then confirm it in the cited files.
+
+- `infrastructure`: the target could not run or answer, including the `unparsable` state (no reply met the registry entry's `outputSchema` after one retry). Nothing about behavior is known, so there is nothing to classify: rerun the command it names. Qualifications already made are reused, so only the failed probe calls again.
+- `instrument`: a mutated arm that held, a seeded fault eval-quality did not see fire, an authoring defect or a probe the score could not decide. Repair the mutation, witness, case or oracle (`## Map discipline and preflight checks to repairs`), check that the corpus lint is clean, and prove the probe alone with `preflight --probe <probeId>`.
+- `possible-target`: a clean arm, a clean control or a clean-control trial the unmutated target failed. Apply `## Classify before repairing` to the evidence it names before any repair. An intermittent failure absorbed by the clean-arm tolerance is still evidence: read its `baseline-first.json` when the triage or `run.json` `cleanArmTolerance.absorbed` names one.
+
+A probe that `score` could not decide (exit 3, no evidence artifact) does not hold the baseline back: accept the probes that have evidence with `compare --accept --allow-gaps`, which records the rest as named gaps that CI does not enforce, and carry each gap into the gap report with its repair.
+
 ## Record target findings
 
 Record every target finding in `<evaluation-folder>/target-findings.json` as soon as it is classified, from Stage 1 onward, with disposition `undecided`; before the evaluation folder exists, keep the file in `{test_artifacts}/evaluate/` beside the authoring log and carry it to the folder with the log, as `references/authoring-routing.md` describes. Never stop the loop to fix the target: target findings wait for the one decision point at the end of this stage, and the instrument repairs go on. The runtime's `cli/lib/evaluate/schemas/target-findings.schema.json` defines the file, and `tea-evaluate check` holds it to the folder. Each entry has:

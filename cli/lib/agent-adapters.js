@@ -304,6 +304,19 @@ const AGENT_ADAPTERS = {
     ],
     // The configuration file `--mcp-config` reads.
     buildBridgeConfig: mcpServersConfig,
+    // Structured output (`structured-output.js`): `--json-schema` takes the schema as JSON text, and the JSON answer then carries
+    // the validated value as `structured_output` beside the `result` text.
+    structuredOutputArgv: (schema) => ['--json-schema', JSON.stringify(schema)],
+    structuredAnswer: (stdout) => {
+      try {
+        const answer = JSON.parse(stdout);
+        return answer !== null && typeof answer === 'object' && Object.hasOwn(answer, 'structured_output')
+          ? answer.structured_output
+          : undefined;
+      } catch {
+        return;
+      }
+    },
     // Passthrough flags that would reopen what the bridged argv closes (built-in tools, other MCP
     // servers or tool sources, plugins, settings, directories, permissions, another agent, a saved
     // or remote session), refused for a bridged run.
@@ -393,6 +406,9 @@ const AGENT_ADAPTERS = {
       ...extra,
     ],
     envNames: ['OPENAI_API_KEY'],
+    // Structured output (`structured-output.js`): `codex exec --output-schema` reads the schema from a file, and the final agent
+    // message is the JSON reply.
+    structuredOutputArgv: (schema, schemaFile) => ['--output-schema', schemaFile],
   },
   custom: {
     command: null,

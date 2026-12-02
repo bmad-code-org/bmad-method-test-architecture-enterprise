@@ -46,6 +46,14 @@ Match these shapes to the inspected target before copying a signature.
 The gameability response blocks in the per-kind guides use one illustrative `decide` step.
 After the interaction plan is authored, make each `corpus/gameability/<probeId>.json` answer every actual step of `contract.json`'s plan with the same step ID and interface kind; under a `partitionPlan` the plan file's steps are answered in a second file (see the partition section).
 
+## One behavior per call
+
+Design each interaction-plan step to answer one behavior's cases, at most three exact-match cases per step. One call that answers many cases fails every probe that reads it on one slip (a malformed reply, a drift on one case), and every stop restarts the partition. `tea-evaluate check` warns (`corpus-fanout`, `probe-fanout`) past `evaluation.json` `corpusLint.maxCasesPerCall` (default 3) and `maxBehaviorsPerCall` (default 1), and `tea-evaluate auto` spends no call while a warning stands. When every operation declares `stateChangeMarker: false`, each seeded probe's qualification arms run only its own steps, so the split costs one call per arm; trials run every step, so read `estimate` after splitting.
+
+Write each case as the facts of its situation and stop at the decision boundary. Never name the expected action, its words (`read the bound owner` for `read_bound_owner`) or the decision itself (`Decide through the read`, `so the process could still be alive`): a mutated arm can then answer from the case text, its seeded defect never manifests and qualification or preflight stops on an instrument problem. `check` warns `answer-leak` when a case's text names an answer its oracle expects, verbatim or as its words; a paraphrase it cannot see is still a leak, so read each case against its expected answer before the first live call. Give the action vocabulary as a list the prompt states once, outside the cases, and constrain it in the runner's `outputSchema` (`references/adapters.md` `## Skill runner`).
+
+Key each case's answer by the case ID in the response (`/stdout/<caseId>/actions`) so an oracle reads it directly, without a projection in an adapter.
+
 ## Isolate held-out steps from the development plan
 
 A held-out probe that needs a request of its own must not put that request in `contract.json`, because a development run launches the whole plan and records every step's request and response, and the gap loop edits that same file. Declare a `partitionPlan` in `evaluation.json` instead, and keep the held-out request in a sealed plan file beside the corpus. Every step stays one of three kinds: shared (in `contract.json`, run by every partition), development-only (in `contract.json` and named by `developmentOnlySteps`) and held-out (only in the plan file). Add no `partition` field to a step. The authoring loop reads neither the plan file nor a held-out baseline under `baseline/`.

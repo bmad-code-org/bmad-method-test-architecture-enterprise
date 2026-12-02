@@ -141,7 +141,8 @@ async function degenerateAdapter({ registry, answer, kind }) {
  * behind the host environment port, as every bridged call is.
  */
 async function degeneratePort({ registry, answer, kind }) {
-  return hostEnvironmentPort({ port: await degenerateAdapter({ registry, answer, kind }), registry });
+  // A degenerate answer launches no target, so it is no target invocation.
+  return hostEnvironmentPort({ port: await degenerateAdapter({ registry, answer, kind }), registry, counts: false });
 }
 
 /**

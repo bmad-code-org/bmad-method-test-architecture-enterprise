@@ -211,7 +211,10 @@ const {
   readRegularFile,
   stepsReadBy,
   NotRegularFileError,
+  committedProbes,
 } = require('./partition');
+const { lintCorpus } = require('./corpus-lint');
+const { outputSchemaProblem } = require('../structured-output');
 
 /** The skill runner's infrastructure exit codes (`cli/skill-runner.js`), which a registry entry for it must declare. */
 const SKILL_RUNNER_INFRASTRUCTURE_CODES = [3, 4, 5, 6];
@@ -601,6 +604,19 @@ function checkSkillRunner(report, evaluation, contract, provision, platform = pr
         );
       }
     }
+  }
+  for (const entry of Array.isArray(evaluation.registry) ? evaluation.registry : []) {
+    if (!isPlainObject(entry) || entry.outputSchema === undefined) continue;
+    if (!isSkillRunnerEntry(entry)) {
+      report.add(
+        MANIFEST_NAME,
+        'output-schema',
+        `the registry entry ${JSON.stringify(entry.interfaceId)} declares outputSchema, which only a ${SKILL_RUNNER_BIN} entry can enforce; constrain this target's own response instead`,
+      );
+      continue;
+    }
+    const problem = outputSchemaProblem(entry.outputSchema);
+    if (problem !== null) report.add(MANIFEST_NAME, 'output-schema', `the outputSchema of ${JSON.stringify(entry.interfaceId)} ${problem}`);
   }
   const entries = (Array.isArray(evaluation.registry) ? evaluation.registry : []).filter((entry) => isSkillRunnerEntry(entry));
   for (const entry of entries) {
@@ -2772,7 +2788,29 @@ const UNSOUND_FOR_DRIFT = new Set(['json', 'schema', 'stale-index', 'corpus-file
  * @returns {Promise<Array<{ file: string, rule: string, message: string }>>}
  */
 async function checkWarnings(folder, findings = []) {
-  return heldOutDriftWarnings(folder, findings);
+  return [...(await heldOutDriftWarnings(folder, findings)), ...corpusLintWarnings(folder, findings)];
+}
+
+/**
+ * The corpus lint's warnings (`corpus-lint.js`), each `[rule]` named, over `contract.json` and the committed development probes.
+ * Nothing is linted while a finding leaves `evaluation.json`, the contract or a probe unreadable, and the lint never opens the
+ * held-out plan.
+ */
+function corpusLintWarnings(folder, findings) {
+  if (findings.some((finding) => ['json', 'schema-version'].includes(finding.rule))) return [];
+  try {
+    const evaluation = folderJson(folder, MANIFEST_NAME);
+    const contract = folderJson(folder, CONTRACT_NAME);
+    if (evaluation === null || contract === null) return [];
+    return lintCorpus({ evaluation, contract, probes: committedProbes(folder) }).warnings.map(({ file, rule, message }) => ({
+      file,
+      rule,
+      message,
+    }));
+  } catch {
+    // Advice only: a folder the lint cannot read is the findings' to report.
+    return [];
+  }
 }
 
 /**

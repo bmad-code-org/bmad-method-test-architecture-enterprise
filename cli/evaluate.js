@@ -19,8 +19,14 @@
  *   tea-evaluate estimate --evaluation <path> [--partition <development|held-out>]
  *                                             check the folder, then print, as JSON, the fewest and the most target
  *                                             invocations preflight and run make, per partition, launching nothing
+ *   tea-evaluate auto --evaluation <path> --budget <calls> [--partition <development|held-out>] [--accept]
+ *                     [--from-working-tree] [--no-reuse]
+ *                                             check and lint offline, qualify every seeded probe on its own, run the
+ *                                             partition with those qualifications reused and score it, stopping before
+ *                                             any rung the budget cannot cover; with --accept, compare --accept
+ *                                             --allow-gaps (`auto.js`)
  *   tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition <development|held-out>]
- *                          [--probe <probeId>]... [--max-calls <n>]
+ *                          [--probe <probeId>]... [--max-calls <n>] [--no-reuse]
  *                                             qualify the seeded probes (with --probe, only the named ones) in a
  *                                             disposable workspace, drive the preflight legs and take the verdict
  *                                             from eval-quality
@@ -34,7 +40,7 @@
  *                                             before state that compare and compare --accept refuse
  *   tea-evaluate score --evaluation <path> [--run <invocationId>]
  *                                             eval-quality score once per probe over a completed run's trial sets
- *   tea-evaluate compare --evaluation <path> [--run <invocationId>] [--accept]
+ *   tea-evaluate compare --evaluation <path> [--run <invocationId>] [--accept] [--allow-gaps]
  *                                             compare a scored run's evidence with baseline/ through eval-quality's
  *                                             compareDominance (compared, first-run or refused, every one exit 0), or
  *                                             with --accept replace baseline/ with a byte-identical snapshot of the run
@@ -45,6 +51,8 @@
  *                                             plan order, each one's exit, stdout and stderr kept under
  *                                             runs/<invocationId>/; the stage exits pass through verbatim and the final
  *                                             exit is the most severe blocking one (64, 12, 5, 4, 3, 13, 11, 10, 2, 1, 0)
+ *
+ * Every stop of preflight, run, score, ci and auto prints `triage:` lines after its summary (`triage.js`).
  *
  * `--evaluation` names the folder or its evaluation.json. Nothing else locates
  * an evaluation: no default path and no project configuration.
@@ -147,9 +155,11 @@ const { runCompareCommand } = require('./lib/evaluate/compare');
 const { runScoreCommand } = require('./lib/evaluate/score');
 const { runCiCommand } = require('./lib/evaluate/ci');
 const { runStatusCommand } = require('./lib/evaluate/status');
+const { runAutoCommand } = require('./lib/evaluate/auto');
 const { TIERS } = require('./lib/evaluate/ci-plan');
 const { escapeUnprintable, findingLine } = require('./lib/evaluate/finding-lines');
 const { calibrationInputsOf } = require('./lib/evaluate/records-calibration');
+const { ciTriageLines, triageLines } = require('./lib/evaluate/triage');
 const { estimateView, planningViews } = require('./lib/evaluate/estimate');
 const { committedProbes, selectPartition, unknownPartition } = require('./lib/evaluate/partition');
 
@@ -342,6 +352,12 @@ async function runDriven(name, command, options, extra) {
   const [summary, ...detail] = outcome.message.trimEnd().split('\n');
   for (const line of detail) process.stderr.write(`${NAME} ${name}: ${escapeUnprintable(line)}\n`);
   process.stdout.write(`${NAME} ${name}: ${escapeUnprintable(summary)} (exit ${outcome.exitCode}, ${escapeUnprintable(where)})\n`);
+  // Every stop names each failure's likely class, its evidence and the cheapest next command (`triage.js`).
+  const triage =
+    name === 'ci'
+      ? ciTriageLines({ outcome, evaluation: options.evaluation })
+      : triageLines({ command: name, outcome, folder, evaluation: options.evaluation, partition: options.partition });
+  for (const entry of triage) process.stdout.write(`${escapeUnprintable(entry)}\n`);
   return outcome.exitCode;
 }
 
@@ -353,6 +369,7 @@ async function preflightCommand(options) {
     requirePartition: true,
     probes: options.probe,
     maxCalls: maxCallsOf(options.maxCalls),
+    reuse: options.reuse !== false,
   });
 }
 
@@ -363,6 +380,7 @@ async function runCommand(options) {
     seed: options.seed,
     beforeState: options.beforeState === true,
     maxCalls: maxCallsOf(options.maxCalls),
+    reuse: options.reuse !== false,
   });
 }
 
@@ -371,7 +389,11 @@ function scoreCommand(options) {
 }
 
 function compareCommand(options) {
-  return runDriven('compare', runCompareCommand, options, { run: options.run, accept: options.accept === true });
+  return runDriven('compare', runCompareCommand, options, {
+    run: options.run,
+    accept: options.accept === true,
+    allowGaps: options.allowGaps === true,
+  });
 }
 
 async function statusCommand(options) {
@@ -383,6 +405,25 @@ async function statusCommand(options) {
   });
   if (result.exitCode !== 0) process.stderr.write(`${NAME} status: ${escapeUnprintable(result.message)}\n`);
   return result.exitCode;
+}
+
+/** A --budget value: a non-negative integer of target invocations, required. */
+function budgetOf(value) {
+  if (value === undefined) throw new UsageError('--budget is required: the most target invocations the ladder may make');
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+    throw new UsageError(`--budget ${value} is not a whole number of calls`);
+  return Number(value);
+}
+
+async function autoCommand(options) {
+  return runDriven('auto', runAutoCommand, options, {
+    partition: options.partition,
+    budget: budgetOf(options.budget),
+    accept: options.accept === true,
+    reuse: options.reuse !== false,
+    fromWorkingTree: options.fromWorkingTree === true,
+    evaluation: options.evaluation,
+  });
 }
 
 async function ciCommand(options) {
@@ -399,7 +440,7 @@ function buildProgram(run) {
   program
     .name(NAME)
     .description(
-      'Validate, digest, estimate, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.',
+      'Validate, digest, estimate, run the auto ladder, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.',
     )
     .showHelpAfterError()
     .exitOverride()
@@ -453,6 +494,7 @@ function buildProgram(run) {
       (value, previous) => [...(previous ?? []), value],
     )
     .option('--max-calls <n>', 'refuse to start (exit 64) when the preflight can make more target invocations than this')
+    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
     .action((options) => run(preflightCommand, options));
   program
     .command('run')
@@ -462,6 +504,7 @@ function buildProgram(run) {
     .option('--partition <name>', 'development or held-out; omitted runs both')
     .option('--seed <value>', 'seed matcher bindings and record it in run.json')
     .option('--max-calls <n>', 'refuse to start (exit 64) when the run can make more target invocations than this')
+    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
     .option(
       '--before-state',
       'record a before state: a clean control whose noKnownDefectStatement begins "Known defect at this revision:" may fail its baseline; the run is never accepted as a baseline',
@@ -481,6 +524,10 @@ function buildProgram(run) {
     .option('--evaluation <path>', 'the evaluation folder, or its evaluation.json')
     .option('--run <invocationId>', 'the run to compare or accept; the most recent run when omitted')
     .option('--accept', 'replace baseline/ with a byte-identical snapshot of the run; refused for a dirty run')
+    .option(
+      '--allow-gaps',
+      'accept or compare the probes that have an evidence artifact and record each other probe as a named gap the ci checks do not enforce',
+    )
     .action((options) => run(compareCommand, options));
   program
     .command('status')
@@ -489,6 +536,18 @@ function buildProgram(run) {
     .option('--run <invocationId>', 'the run to inspect; the most recent run when omitted')
     .option('--follow', 'print progress changes and periodic heartbeats until the run ends')
     .action((options) => run(statusCommand, options));
+  program
+    .command('auto')
+    .description(
+      'Check and lint offline, qualify every seeded probe on its own, run the partition with those qualifications reused, then score; stops at --budget with one report.',
+    )
+    .option('--evaluation <path>', 'the evaluation folder, or its evaluation.json')
+    .option('--partition <name>', 'development or held-out; required when evaluation.json declares a partitionPlan')
+    .option('--budget <calls>', 'the most target invocations the ladder may make; a rung that would pass it is not started')
+    .option('--accept', 'accept the scored run as the baseline with compare --accept --allow-gaps, and set a pending CI plan to accepted')
+    .option('--from-working-tree', 'evaluate the working tree, uncommitted work included, in a temp copy recorded as dirty')
+    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
+    .action((options) => run(autoCommand, options));
   program
     .command('ci')
     .description(
@@ -549,7 +608,7 @@ async function main(argv) {
   } catch (error) {
     if (error instanceof UsageError) {
       process.stderr.write(
-        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|estimate|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
+        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|estimate|auto|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
       );
       return EXIT_CODES.usage;
     }

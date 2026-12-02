@@ -434,7 +434,7 @@ function probesOf(index) {
  * with one that is not a regular file or does not meet the schema, is a
  * finding.
  */
-async function readEvidence({ root, scoreId, probes, validate, findings, label }) {
+async function readEvidence({ root, scoreId, probes, validate, findings, label, gaps = null }) {
   const artifacts = new Map();
   for (const probeId of probes) {
     const relative = `${SCORES}/${scoreId}/${probeId}/${EVIDENCE_NAME}`;
@@ -444,6 +444,11 @@ async function readEvidence({ root, scoreId, probes, validate, findings, label }
       continue;
     }
     const stats = lstatOrNull(absolute(root, relative));
+    if (stats === null && gaps !== null) {
+      // Under --allow-gaps a probe the score gave no evidence artifact is a named gap, not a stop (`gapReason`).
+      gaps.push({ probeId, reason: gapReason(root, scoreId, probeId) });
+      continue;
+    }
     if (stats === null) {
       findings.push(
         finding(
@@ -466,6 +471,27 @@ async function readEvidence({ root, scoreId, probes, validate, findings, label }
     if (problems.length === 0) artifacts.set(probeId, artifact);
   }
   return artifacts;
+}
+
+/**
+ * Why a probe has no evidence artifact, from the call record `score` kept for it (`scores/<id>/<probeId>/score.json`): the
+ * engine's exit and the first line of its stderr, or that no call record is there.
+ */
+function gapReason(root, scoreId, probeId) {
+  try {
+    const call = JSON.parse(regularFileBytes(absolute(root, `${SCORES}/${scoreId}/${probeId}/score.json`)).toString('utf8'));
+    const line = String(call?.stderr ?? '')
+      .split('\n')
+      .find((entry) => entry.trim() !== '');
+    return `eval-quality score exited ${call?.exitCode ?? 'with no recorded code'} with no evidence artifact${line === undefined ? '' : ` (${line.trim().slice(0, 300)})`}`;
+  } catch {
+    return 'the score invocation holds no evidence artifact and no call record for it';
+  }
+}
+
+/** The probes a baseline enforces: its `acceptedProbes` when it records gaps, otherwise every probe its trial sets name. */
+function acceptedProbesOf(manifest, probes) {
+  return Array.isArray(manifest?.acceptedProbes) ? probes.filter((probe) => manifest.acceptedProbes.includes(probe)) : probes;
 }
 
 /**
@@ -562,12 +588,16 @@ function listOf(values) {
   return values.length === 0 ? 'none' : values.join(', ');
 }
 
-async function compareWithBaseline({ folder, resolved, validate }) {
-  const { runDirectory, record, probes, scoreId } = resolved;
+async function compareWithBaseline({ folder, resolved, validate, allowGaps = false }) {
+  const { runDirectory, record, scoreId } = resolved;
   const where = path.basename(runDirectory);
   const findings = [];
-  const evidence = await readEvidence({ root: runDirectory, scoreId, probes, validate, findings, label: '' });
+  const gaps = allowGaps ? [] : null;
+  const evidence = await readEvidence({ root: runDirectory, scoreId, probes: resolved.probes, validate, findings, label: '', gaps });
   if (findings.length > 0) return stopped({ findings, runDirectory });
+  // The run's probes this comparison reads: those with an evidence artifact; a gap is named and left out.
+  const probes = resolved.probes.filter((probe) => evidence.has(probe));
+  const gapReport = (gaps ?? []).map((gap) => `${gap.probeId}: gap, not compared (${gap.reason})`);
 
   const baselinePath = path.join(folder, BASELINE);
   const baselineStats = lstatOrNull(baselinePath);
@@ -593,6 +623,7 @@ async function compareWithBaseline({ folder, resolved, validate }) {
       status: 'first-run',
       exitCode: OK,
       runDirectory,
+      report: gapReport,
       message: `first-run: ${BASELINE}/ holds no baseline to compare run ${where} with; accept it with tea-evaluate compare --accept`,
     });
   }
@@ -634,7 +665,10 @@ async function compareWithBaseline({ folder, resolved, validate }) {
   if (refusals.length > 0) return refused(runDirectory, refusals);
 
   const baselineIndex = readBaselineJson(baselinePath, TRIAL_SETS_NAME, findings);
-  const baselineProbes = baselineIndex === null ? null : probesOf(baselineIndex);
+  const baselineManifest = readBaselineManifest(folder).manifest;
+  // A baseline accepted with gaps enforces its accepted probes alone; its gaps hold no evidence to compare.
+  const indexed = baselineIndex === null ? null : probesOf(baselineIndex);
+  const baselineProbes = indexed === null ? null : acceptedProbesOf(baselineManifest, indexed);
   if (baselineIndex !== null && baselineProbes === null) {
     findings.push(finding(`${BASELINE}/${TRIAL_SETS_NAME}`, 'baseline-file', 'does not name its trial sets by probe'));
   }
@@ -653,14 +687,20 @@ async function compareWithBaseline({ folder, resolved, validate }) {
   });
   if (findings.length > 0) return stopped({ findings, runDirectory });
 
-  const onlyBaseline = baselineProbes.filter((probe) => !probes.includes(probe)).sort();
-  const onlyRun = probes.filter((probe) => !baselineProbes.includes(probe)).sort();
+  const baselineGaps = new Set((baselineManifest?.gaps ?? []).map((gap) => gap.probeId));
+  const runGaps = new Set((gaps ?? []).map((gap) => gap.probeId));
+  // A probe one side holds as a named gap is reported beside the comparison, never compared and never a refusal.
+  const onlyBaseline = baselineProbes.filter((probe) => !probes.includes(probe) && !runGaps.has(probe)).sort();
+  const onlyRun = probes.filter((probe) => !baselineProbes.includes(probe) && !baselineGaps.has(probe)).sort();
   if (onlyBaseline.length > 0 || onlyRun.length > 0) {
     refusals.push(
       `the probe sets differ (only the baseline scores: ${listOf(onlyBaseline)}; only this run scores: ${listOf(onlyRun)}), so the two measure different things`,
     );
   }
   const shared = probes.filter((probe) => baselineProbes.includes(probe)).sort();
+  for (const probeId of [...baselineGaps].filter((probe) => probes.includes(probe)).sort()) {
+    gapReport.push(`${probeId}: a gap of the baseline, so this run's evidence for it has nothing to compare with`);
+  }
   for (const probeId of shared) {
     const reason = refusalReason(baselineEvidence.get(probeId), evidence.get(probeId));
     if (reason !== null) refusals.push(`probe ${probeId}: ${reason}`);
@@ -683,9 +723,27 @@ async function compareWithBaseline({ folder, resolved, validate }) {
     exitCode: OK,
     runDirectory,
     relations,
-    report: relations.map(({ probeId, relation }) => `${probeId}: ${relation} (a is the baseline, b is run ${where})`),
-    message: `compared: ${relations.length} probe(s) of run ${where} with the baseline of run ${baselineRecord.invocationId ?? 'unknown'}`,
+    report: [
+      ...relations.map(({ probeId, relation }) => `${probeId}: ${relation} (a is the baseline, b is run ${where})`),
+      ...gapReport,
+      ...reuseReport(record, baselineRecord),
+    ],
+    message: `compared: ${relations.length} probe(s) of run ${where} with the baseline of run ${baselineRecord.invocationId ?? 'unknown'}${gapReport.length > 0 ? `; ${gapReport.length} gap(s) named and not compared` : ''}`,
   });
+}
+
+/** The qualifications each side reused from an earlier run (`reuse.js`), as `run.json` records them: provenance, never a verdict. */
+function reuseReport(record, baselineRecord) {
+  const lines = [];
+  for (const [side, entry] of [
+    ['this run', record],
+    ['the baseline', baselineRecord],
+  ]) {
+    for (const reused of Array.isArray(entry?.reused) ? entry.reused : []) {
+      lines.push(`${reused.probeId}: ${side} reused its qualification from run ${reused.from} (key ${reused.key})`);
+    }
+  }
+  return lines;
 }
 
 function refused(runDirectory, reasons) {
@@ -870,7 +928,7 @@ async function scoreInputFindings({ folder, runDirectory, index, record, engine 
  * refused, failed or disagreed with the evidence `score` persisted. A weak
  * result, such as a probe the corpus did not catch, exits 2 and stays acceptable.
  */
-function scoreRecordFindings({ runDirectory, scoreId, index }) {
+function scoreRecordFindings({ runDirectory, scoreId, index, gapped = false }) {
   const relative = `${SCORES}/${scoreId}/score.json`;
   const again = 'score the run again before accepting it';
   let value;
@@ -890,7 +948,9 @@ function scoreRecordFindings({ runDirectory, scoreId, index }) {
   }
   const aggregate = value.strengthAggregate;
   if (aggregate === null || typeof aggregate !== 'object') problems.push('records no strengthAggregate');
-  else if (REFUSED_AGGREGATES.has(aggregate.status)) {
+  // A score with a gap (a probe with no evidence artifact) can make no strength aggregate over every probe; the baseline then
+  // records the gap and carries no aggregate, which the release tier's strength checks read as absent.
+  else if (REFUSED_AGGREGATES.has(aggregate.status) && !gapped) {
     problems.push(
       `records its strength aggregate as ${aggregate.status}${typeof aggregate.reason === 'string' ? ` (${aggregate.reason})` : ''}`,
     );
@@ -899,7 +959,7 @@ function scoreRecordFindings({ runDirectory, scoreId, index }) {
 }
 
 /** The `baseline.json` content over the members' digests, and the findings where it does not meet its schema. */
-function manifestOf({ engine, record, scoreId, files }) {
+function manifestOf({ engine, record, scoreId, files, gaps = [], acceptedProbes = null }) {
   const digests = {};
   const qualification = [];
   for (const [relative, bytes] of [...files].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))) {
@@ -920,6 +980,10 @@ function manifestOf({ engine, record, scoreId, files }) {
     policyDigest: record.policyDigest,
     files: digests,
     qualification,
+    // A baseline accepted with gaps names the probes it enforces and why each other one is left out.
+    ...(gaps.length > 0 ? { acceptedProbes, gaps } : {}),
+    // The qualifications the run reused, with the run each came from (`reuse.js`), so the baseline carries their provenance.
+    ...(Array.isArray(record.reused) && record.reused.length > 0 ? { reused: record.reused } : {}),
   };
   const ajv = new Ajv({ strict: false, allErrors: true });
   const validate = ajv.compile(BASELINE_SCHEMA);
@@ -929,6 +993,33 @@ function manifestOf({ engine, record, scoreId, files }) {
         finding(`${BASELINE}/${BASELINE_MANIFEST}`, 'schema', message),
       );
   return { manifest, findings };
+}
+
+/**
+ * After an accept, a CI plan that declares `baselineState: "pending"` (its `pr` tier wired before any baseline existed) is set to
+ * `"accepted"`, so the checks that read `baseline/` enforce it from now on and a `baseline/` later removed blocks the tier (exit
+ * 64) instead of reading as pending. The plan's own bytes change in that one value; a plan that cannot be read is left alone.
+ * Returns the line the accept reports, or null.
+ */
+function markPlanAccepted(folder, log) {
+  const file = path.join(folder, 'ci', 'evaluation-ci-plan.json');
+  let text;
+  try {
+    if (!lstatOrNull(file)?.isFile()) return null;
+    text = fs.readFileSync(file, 'utf8');
+    if (JSON.parse(text)?.baselineState !== 'pending') return null;
+  } catch {
+    return null;
+  }
+  const replaced = text.replace(/("baselineState"\s*:\s*)"pending"/, '$1"accepted"');
+  try {
+    if (JSON.parse(replaced)?.baselineState !== 'accepted') return null;
+    fs.writeFileSync(file, replaced);
+  } catch (error) {
+    log(`could not set baselineState to accepted in ci/evaluation-ci-plan.json: ${error.message}`);
+    return `ci/evaluation-ci-plan.json still says baselineState "pending"; set it to "accepted" so its checks enforce the baseline`;
+  }
+  return 'ci/evaluation-ci-plan.json: baselineState is now "accepted", so the pr tier enforces this baseline; commit it with baseline/';
 }
 
 function scratchDirectory(folder) {
@@ -1112,7 +1203,7 @@ function recoverBaseline(folder, log) {
   return null;
 }
 
-async function acceptBaseline({ folder, resolved, validate, log }) {
+async function acceptBaseline({ folder, resolved, validate, log, allowGaps = false }) {
   const { runDirectory, record, scoreId } = resolved;
   const where = path.basename(runDirectory);
   if (record.dirty !== false) {
@@ -1131,12 +1222,29 @@ async function acceptBaseline({ folder, resolved, validate, log }) {
   }
   const findings = [];
   const engine = await loadEngine();
-  await readEvidence({ root: runDirectory, scoreId, probes: resolved.probes, validate, findings, label: '' });
+  const gaps = allowGaps ? [] : null;
+  const evidence = await readEvidence({ root: runDirectory, scoreId, probes: resolved.probes, validate, findings, label: '', gaps });
+  const acceptedProbes = resolved.probes.filter((probe) => evidence.has(probe)).sort();
+  if (gaps !== null && gaps.length > 0 && acceptedProbes.length === 0 && findings.length === 0) {
+    findings.push(
+      finding(SCORES, 'evidence', `no probe of score invocation ${scoreId} has an evidence artifact, so there is nothing to accept`),
+    );
+  }
   const collected = collectMembers({ folder, runDirectory, record, resolved, engine });
-  findings.push(...collected.findings, ...scoreRecordFindings({ runDirectory, scoreId, index: resolved.index }));
+  findings.push(
+    ...collected.findings,
+    ...scoreRecordFindings({ runDirectory, scoreId, index: resolved.index, gapped: (gaps ?? []).length > 0 }),
+  );
   // `score`'s own input checks read through the paths the findings above vouch for, so they run only when those are clean.
   if (findings.length === 0) findings.push(...(await scoreInputFindings({ folder, runDirectory, index: resolved.index, record, engine })));
-  const { manifest, findings: manifestFindings } = manifestOf({ engine, record, scoreId, files: collected.files });
+  const { manifest, findings: manifestFindings } = manifestOf({
+    engine,
+    record,
+    scoreId,
+    files: collected.files,
+    gaps: gaps ?? [],
+    acceptedProbes,
+  });
   findings.push(...manifestFindings);
   if (findings.length > 0) {
     return new CompareOutcome({
@@ -1165,11 +1273,17 @@ async function acceptBaseline({ folder, resolved, validate, log }) {
   } catch {
     // Only a directory with nothing in it is removed; one that is not empty or already gone stays as it is.
   }
+  const planNote = markPlanAccepted(folder, log);
   return new CompareOutcome({
     status: 'accepted',
     exitCode: OK,
     runDirectory,
-    message: `accepted: run ${where} (score invocation ${scoreId}) is the baseline, ${files.size} file(s) under ${BASELINE}/`,
+    report: [
+      ...(gaps ?? []).map((gap) => `${gap.probeId}: recorded as a gap of the baseline (${gap.reason}); ci enforces the accepted probes`),
+      ...reuseReport(record, null),
+      ...(planNote === null ? [] : [planNote]),
+    ],
+    message: `accepted: run ${where} (score invocation ${scoreId}) is the baseline, ${files.size} file(s) under ${BASELINE}/${(gaps ?? []).length > 0 ? `; ${acceptedProbes.length} probe(s) accepted, ${gaps.length} recorded as gaps` : ''}`,
   });
 }
 
@@ -1183,7 +1297,7 @@ async function acceptBaseline({ folder, resolved, validate, log }) {
  * @param {(line: string) => void} [options.log]
  * @returns {Promise<CompareOutcome>}
  */
-async function runCompareCommand(folder, { run: invocationId, accept = false, log = () => {} } = {}) {
+async function runCompareCommand(folder, { run: invocationId, accept = false, allowGaps = false, log = () => {} } = {}) {
   // Only an accept writes, so only an accept takes the lock; a plain compare reads and deletes nothing.
   let lock = null;
   const onSignal = (code) => () => {
@@ -1223,8 +1337,8 @@ async function runCompareCommand(folder, { run: invocationId, accept = false, lo
     }
     log(`${accept ? 'accepting' : 'comparing'} run ${path.basename(resolved.runDirectory)}`);
     const validate = createArtifactValidator();
-    if (accept) return await acceptBaseline({ folder, resolved, validate, log });
-    return await compareWithBaseline({ folder, resolved, validate });
+    if (accept) return await acceptBaseline({ folder, resolved, validate, log, allowGaps });
+    return await compareWithBaseline({ folder, resolved, validate, allowGaps });
   } catch (error) {
     if (lock === null) throw error;
     return new CompareOutcome({
@@ -1242,6 +1356,7 @@ async function runCompareCommand(folder, { run: invocationId, accept = false, lo
 module.exports = {
   BASELINE,
   CompareOutcome,
+  acceptedProbesOf,
   baselineTreeFindings,
   compareStoredResults,
   dominanceBetween,

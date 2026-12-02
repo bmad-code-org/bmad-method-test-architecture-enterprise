@@ -3590,6 +3590,7 @@ function checkRunGuidance(guide, failures) {
   )
     failures.push('run.md AD-20 private package example changed');
   const expectedCommands = [
+    'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate auto --evaluation <evaluation-folder> --partition development --budget <n>',
     'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate check --evaluation <evaluation-folder>',
     'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate estimate --evaluation <evaluation-folder> --partition development',
     'npm exec --prefix {tea_evaluations_folder} -- eval-quality compile --in <evaluation-folder>/contract.json --out <evaluation-folder>/compiled-contract.json',
@@ -4369,7 +4370,7 @@ function checkCiGuidance(guide, failures, assets = ciAssets(), egressProblems = 
     'once they confirm it, accept it with',
     'tea-evaluate compare --evaluation <evaluation-folder> --accept',
     'An adopter who declines leaves the baseline an open item',
-    'With no accepted baseline, skip the tier runs and record that in the `## CI` section',
+    'With no accepted baseline and no pending plan, skip the tier runs and record that in the `## CI` section',
     "and Stage 11's guide lists the repair for each exit",
     'tea-evaluate ci --evaluation <evaluation-folder> --tier <tier>',
     'for each tier that can run on this machine',
@@ -6000,7 +6001,8 @@ async function main() {
         'ci no-baseline skip removed',
         'ci',
         ciCheck,
-        (text) => text.replace('With no accepted baseline, skip the tier runs and record that in the `## CI` section. ', ''),
+        (text) =>
+          text.replace('With no accepted baseline and no pending plan, skip the tier runs and record that in the `## CI` section. ', ''),
       ],
       [
         'ci completion reopened by an open item',
