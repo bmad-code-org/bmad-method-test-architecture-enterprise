@@ -31,7 +31,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { lintCorpus } = require('../cli/lib/evaluate/corpus-lint');
-const { qualificationScope } = require('../cli/lib/evaluate/arm-scope');
+const { qualificationScope, trialScope } = require('../cli/lib/evaluate/arm-scope');
 const { unparsableReply } = require('../cli/lib/evaluate/arm');
 const { qualificationKey, reusableProbe, signatureOf } = require('../cli/lib/evaluate/reuse');
 const { triageLines } = require('../cli/lib/evaluate/triage');
@@ -193,7 +193,23 @@ function checkScopeAndKey() {
   split.interactionPlan[1].after = null;
   split.permittedInterfaces[0].operations[0].stateChangeMarker = true;
   assert.equal(qualificationScope(split, probe).scoped, false);
+  assert.equal(trialScope({ contract: split, probes: [probe] }).scoped, false);
   split.permittedInterfaces[0].operations[0].stateChangeMarker = false;
+
+  // A mutated arm's trials run the qualification scope over every probe the mutation seeds, for the deterministic evaluator
+  // alone and with no rubric to judge the whole plan.
+  const scoped = trialScope({ contract: split, probes: [probe] });
+  assert.deepEqual(scoped.steps, ['two']);
+  assert.equal(scoped.scoped, true);
+  assert.deepEqual(
+    scoped.contract.interactionPlan.map((step) => step.stepId),
+    ['two'],
+  );
+  const sibling = { ...probe, probeId: 'P-003', behaviorId: 'B-001', defects: [{ behaviorId: 'B-001' }] };
+  assert.equal(trialScope({ contract: split, probes: [probe, sibling] }).scoped, false);
+  for (const evaluatorKind of ['command', 'sealed-brief-agent', 'records'])
+    assert.equal(trialScope({ contract: split, probes: [probe], evaluatorKind }).scoped, false);
+  assert.equal(trialScope({ contract: { ...split, rubrics: [{ id: 'R-001' }] }, probes: [probe] }).scoped, false);
 
   // The key moves with every input it reads, and a principal binding is never reused.
   const folder = scratch.make('key');
@@ -550,8 +566,8 @@ function checkReuse() {
 }
 
 /**
- * A two-step stateless plan whose second step no oracle reads: P-002's qualification arms run one step each, the legs and trials
- * run both, and the run still scores.
+ * A two-step stateless plan whose second step no oracle reads: P-002's qualification arms and its mutated arm's trials run one
+ * step each, the legs and the clean arm's trials run both, and `score` scores P-002 with the probe's own oracle scope.
  */
 function checkScopedQualification() {
   const project = test.project(
@@ -565,6 +581,8 @@ function checkScopedQualification() {
         inputBinding: { ...structuredClone(step.inputBinding), stdin: { prompt: { literal: 'Judge the request again.' } } },
       });
       write(path.join(folder, 'contract.json'), contract);
+      prPlan(folder);
+      fs.writeFileSync(path.join(folder, '.gitignore'), 'runs/\n');
     },
     { marker: true },
   );
@@ -583,8 +601,42 @@ function checkScopedQualification() {
     ['judge-run'],
   );
   assert.equal(read(path.join(directory, 'run.json')).targetInvocations, estimate.run.minimum);
+  // The mutated arm's trials run the probe's step alone and the clean arm's the whole plan, which the estimate counts per arm.
+  assert.deepEqual(estimate.run.trials, { arms: 2, minimum: estimate.trials * (2 + 1), maximum: estimate.trials * (2 + 1) });
+  assert.match(ran.stderr, /mutated:M-001: its trials run step\(s\) judge-run of the plan/);
+  const index = read(path.join(directory, 'trial-sets.json'));
+  const setOf = (probeId) => index.trialSets.find((set) => set.probeId === probeId);
+  assert.equal(setOf('P-002').oracleScope, 'probe');
+  assert.equal(setOf('P-001').oracleScope, undefined);
   const scored = test.cli(project.folder, 'score', ['--run', path.basename(directory)], project.env);
   assert.equal(scored.status, 0, scored.output);
+  // score hands the engine the probe scope for the scoped set alone, and the oracle of the step the arm skipped is recorded out
+  // of scope with no unreached outcome, so the strength stays comparable.
+  const scores = path.join(directory, 'scores', fs.readdirSync(path.join(directory, 'scores'))[0]);
+  const argvOf = (probeId) => read(path.join(scores, probeId, 'score.json')).argv;
+  assert.ok(argvOf('P-002').join(' ').includes('--oracle-scope probe'), argvOf('P-002').join(' '));
+  assert.ok(!argvOf('P-001').includes('--oracle-scope'));
+  const evidence = read(path.join(scores, 'P-002', 'evidence-artifact.json'));
+  assert.equal(evidence.oracleScope.scoredOracleIds.length > 0, true);
+  assert.ok(evidence.outcomes.every((outcome) => outcome.state !== 'unreached'));
+  assert.equal(evidence.strength.comparable, true);
+  // The replay reads the scope from the baseline's own trial-sets.json and reproduces the scoped evidence byte for byte.
+  const accepted = test.cli(project.folder, 'compare', ['--run', path.basename(directory), '--accept'], project.env);
+  assert.equal(accepted.status, 0, accepted.output);
+  const replayed = test.cli(project.folder, 'ci', ['--tier', 'pr'], project.env);
+  assert.equal(replayed.status, 0, replayed.output);
+  assert.match(
+    replayed.stdout,
+    /replay: eval-quality preflight exited 0, score exited 0; \d+ baseline file\(s\) compared, 0 difference\(s\)/,
+  );
+  // An index edited to claim the probe scope for the clean arm, whose trials ran the whole plan, is refused before any engine call.
+  write(path.join(directory, 'trial-sets.json'), {
+    ...index,
+    trialSets: index.trialSets.map((set) => ({ ...set, oracleScope: 'probe' })),
+  });
+  const claimed = test.cli(project.folder, 'score', ['--run', path.basename(directory)], project.env);
+  assert.equal(claimed.status, 10, claimed.output);
+  assert.match(claimed.output, /scores P-001 with oracle scope probe, but its clean trials ran the whole plan/);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

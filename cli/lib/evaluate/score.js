@@ -120,6 +120,7 @@ const path = require('node:path');
 
 const AjvModule = require('ajv/dist/2020');
 
+const { trialScope } = require('./arm-scope');
 const { beforeStateNote } = require('./before-state');
 const { digestScannedJson, loadEngine } = require('./engine');
 const { EngineStageError, runEngineStage } = require('./engine-cli');
@@ -354,7 +355,7 @@ async function inputFindings({ folder, runDirectory, index, record, engine, held
   // digests are the harness's, and eval-quality judges their agreement; the run anchors their bytes all the same.
   const imported = record.evaluator?.kind === 'records';
 
-  await read(index.contract, 'eval-contract');
+  const runContract = await read(index.contract, 'eval-contract');
   anchored(index.contract);
   let phaseSnapshot;
   try {
@@ -395,6 +396,29 @@ async function inputFindings({ folder, runDirectory, index, record, engine, held
   }
   const seen = new Set();
   const seenRecords = new Set();
+  // A set claims the probe oracle scope only for a mutated arm whose trials `trialScope` narrows over every probe on the arm, so an
+  // edited index cannot hide another behavior's unreached oracle. A set without the claim is scored against every oracle.
+  const armProbes = new Map();
+  for (const set of index.trialSets) {
+    if (!armProbes.has(set.conditionArm)) armProbes.set(set.conditionArm, []);
+    armProbes.get(set.conditionArm).push(set.probe);
+  }
+  for (const set of index.trialSets) {
+    if (set.oracleScope === undefined) continue;
+    const probes = await Promise.all(armProbes.get(set.conditionArm).map((relative) => read(relative, 'probe')));
+    const scoped =
+      !imported &&
+      set.conditionArm.startsWith('mutated:') &&
+      runContract !== null &&
+      probes.every((probe) => probe !== null) &&
+      trialScope({ contract: runContract, probes, evaluatorKind: record.evaluator?.kind ?? 'deterministic' }).scoped;
+    if (!scoped)
+      add(
+        TRIAL_SETS_NAME,
+        'run-integrity',
+        `scores ${set.probeId} with oracle scope ${set.oracleScope}, but its ${set.conditionArm} trials ran the whole plan`,
+      );
+  }
   for (const set of index.trialSets) {
     if (seen.has(set.probeId)) add(TRIAL_SETS_NAME, 'run-integrity', `names probe ${set.probeId} in more than one trial set`);
     seen.add(set.probeId);

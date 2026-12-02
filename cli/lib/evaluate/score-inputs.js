@@ -325,6 +325,8 @@ class HeldInputs {
     args.push('--evaluator-configuration', pathOf(this.index.evaluatorConfiguration));
     const { oracleId } = this.designation(set);
     if (oracleId !== null) args.push('--designated-oracle', oracleId);
+    // A set whose trials ran its probe's steps alone (`arm-scope.js` `trialScope`) is scored against its own behaviors' oracles.
+    if (set.oracleScope === 'probe') args.push('--oracle-scope', 'probe');
     if (this.scoredAt !== null) args.push('--scored-at', this.scoredAt);
     args.push('--out', out);
     return args;
@@ -422,6 +424,7 @@ class HeldInputs {
         privateManifest: null,
         corpusDigest: this.index.corpusDigest,
         ...(oracleId === null ? {} : { designatedOracleId: oracleId }),
+        ...(set.oracleScope === 'probe' ? { oracleScope: 'probe' } : {}),
         port: undefined,
         // The instant a contract waiver's `expiresAt` is tested against: the one the CLI call was handed as `--scored-at`.
         clock: this.#clock,

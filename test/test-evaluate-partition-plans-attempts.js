@@ -1052,7 +1052,8 @@ try {
       });
     const heldOutObservation = observationOf(heldOutRecords, 'P-003', 'held-out-run');
     assert.ok(JSON.stringify(heldOutObservation).includes(CANARY), 'the held-out observation carries none of the held-out request');
-    const developmentObservation = observationOf(developmentRecords, 'P-002', 'development-run');
+    // The clean control's records hold every step of the view; a seeded probe's mutated arm runs its own steps alone (`trialScope`).
+    const developmentObservation = observationOf(developmentRecords, 'P-001', 'development-run');
     const respelled = (observation, spelling) => ({ ...observation, observationId: spelling(observation.observationId) });
     const spellings = [
       (id) => id,

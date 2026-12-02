@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A mutated arm's scored trials run only the steps its probes' oracles read (the qualification scope, over every probe the mutation seeds) when every operation declares `stateChangeMarker: false`, the deterministic evaluator judges the trials and the contract declares no rubric. Each such set is marked `"oracleScope": "probe"` in `trial-sets.json`, and `score`, its in-process re-score and the `ci` replay call `eval-quality score --oracle-scope probe`, so the oracles of other behaviors are recorded out of scope and the verdict and comparability stand on the probe's own. `score` refuses (exit 10) a set that claims the scope for an arm whose trials ran the whole plan. The clean arm keeps the whole plan. `estimate` and the `--max-calls` hold count each arm's own steps: one adopter's development run drops from 404 to 428 target invocations to 124 to 148.
+- The scoring policy template carries `cleanControlTolerance: 0`, and the skill's harness, gaps and run guidance and the CI how-to say when to raise it: a sampled model target that fails a clean control on one stray trial keeps the `pr` tier's replay at exit 2 at zero tolerance. A tolerated false positive stays in the evidence and the verdict basis.
+
+### Changed
+
+- TeA runs on eval-quality 10.2.0 (peer `>=10.2.0`), which adds `--oracle-scope` and `cleanControlTolerance`. The accepted baselines and engine seals were re-measured on it from their sealed observations with no target or model run.
+
 ## [4.9.1] - 2026-12-02
 
 ### Fixed

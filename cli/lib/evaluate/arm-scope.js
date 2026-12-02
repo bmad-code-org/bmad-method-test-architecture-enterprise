@@ -1,5 +1,5 @@
 /**
- * The steps a seeded probe's qualification arms run.
+ * The steps a seeded probe's qualification arms and its mutated arm's scored trials run.
  *
  * A qualification arm (`mutation.js`: clean, mutated and each restored re-pass) is judged by the oracles of the probe's own
  * behaviors and nothing else (`oraclesOfBehaviors`). When every operation the interaction plan calls declares
@@ -10,11 +10,14 @@
  * an oracle that reads no step of the plan or reads an interaction's `sequence`, or a scope that is the whole plan, runs the
  * whole plan as before.
  *
- * Scored trials always run the whole plan: their records are what eval-quality scores, and the clean arm's trials serve every
- * clean control at once. eval-quality scores each probe on every oracle of the contract, and an oracle whose steps a record
- * holds no observation for resolves `unreached`, an evidence condition that turns the probe's verdict to CONCERNS and its
- * strength to not comparable (a floor then reads `does-not-meet`). A mutated arm narrowed this way would save calls at the
- * cost of every seeded probe's verdict.
+ * A mutated arm's scored trials (`run.js`) run the same scope, over every probe the mutation seeds (`trialScope`), when the
+ * deterministic evaluator judges them and the contract declares no rubric. Each such probe is then scored with
+ * `eval-quality score --oracle-scope probe`: the engine scores it against its own behaviors' oracles and records every other
+ * oracle as out of scope, so the steps the arm did not run resolve no `unreached`, which would hold its verdict at CONCERNS and
+ * its strength not comparable. `trial-sets.json` records the scope on each such set, and `score` and the replay hand it to the
+ * engine from there. The clean arm keeps the whole plan: its trials serve every clean control at once. A command evaluator or a
+ * sealed-brief agent reads the sealed brief, which directs it at the whole plan, and a rubric judge reads the whole plan's
+ * evidence, so their trials keep the whole plan too.
  */
 
 'use strict';
@@ -49,19 +52,19 @@ function probeBehaviors(probe) {
 }
 
 /**
- * The contract one probe's qualification arms run: its plan narrowed to the steps the probe's oracles read and the steps they
- * wait for, or the contract unchanged when narrowing is not sound.
+ * The contract a set of behaviors' arms run: the plan narrowed to the steps their oracles read and the steps they wait for, or
+ * the contract unchanged when narrowing is not sound.
  *
  * @param {object} contract
- * @param {object} probe a committed seeded probe
+ * @param {string[]} behaviorIds
  * @returns {{ contract: object, steps: string[], scoped: boolean }}
  */
-function qualificationScope(contract, probe) {
+function scopeOfBehaviors(contract, behaviorIds) {
   const plan = Array.isArray(contract?.interactionPlan) ? contract.interactionPlan : [];
   const whole = { contract, steps: plan.map((step) => step.stepId), scoped: false };
   if (plan.length < 2) return whole;
   if (plan.some((step) => operationOf(contract, step)?.stateChangeMarker !== false)) return whole;
-  const oracleIds = new Set(oraclesOfBehaviors(contract, probeBehaviors(probe)));
+  const oracleIds = new Set(oraclesOfBehaviors(contract, behaviorIds));
   const oracles = (Array.isArray(contract.oracles) ? contract.oracles : []).filter((oracle) => oracleIds.has(oracle.id));
   if (oracles.length === 0) return whole;
   // An observation's `sequence` counts the steps the arm ran before it (`arm.js`), so an oracle that reads one judges the whole
@@ -86,4 +89,33 @@ function qualificationScope(contract, probe) {
   };
 }
 
-module.exports = { probeBehaviors, qualificationScope };
+/**
+ * The contract one probe's qualification arms run: its plan narrowed to the steps the probe's oracles read and the steps they
+ * wait for, or the contract unchanged when narrowing is not sound.
+ *
+ * @param {object} contract
+ * @param {object} probe a committed seeded probe
+ * @returns {{ contract: object, steps: string[], scoped: boolean }}
+ */
+function qualificationScope(contract, probe) {
+  return scopeOfBehaviors(contract, probeBehaviors(probe));
+}
+
+/**
+ * The contract a mutated arm's scored trials run: the scope of every probe the mutation seeds, when the deterministic evaluator
+ * judges the trials and the contract declares no rubric, or the contract unchanged. A scoped arm's probes are scored with the
+ * engine's probe oracle scope.
+ *
+ * @param {{ contract: object, probes: object[], evaluatorKind?: string }} options
+ * @returns {{ contract: object, steps: string[], scoped: boolean }}
+ */
+function trialScope({ contract, probes, evaluatorKind = 'deterministic' }) {
+  const plan = Array.isArray(contract?.interactionPlan) ? contract.interactionPlan : [];
+  const whole = { contract, steps: plan.map((step) => step.stepId), scoped: false };
+  if (evaluatorKind !== 'deterministic') return whole;
+  if (Array.isArray(contract?.rubrics) && contract.rubrics.length > 0) return whole;
+  if (!Array.isArray(probes) || probes.length === 0) return whole;
+  return scopeOfBehaviors(contract, [...new Set(probes.flatMap((probe) => probeBehaviors(probe)))]);
+}
+
+module.exports = { probeBehaviors, qualificationScope, trialScope };

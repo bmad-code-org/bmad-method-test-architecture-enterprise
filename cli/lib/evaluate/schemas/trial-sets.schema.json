@@ -36,7 +36,11 @@
           "conditionArm": { "type": "string", "minLength": 1 },
           "probe": { "$ref": "#/$defs/RunPath" },
           "records": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/RunPath" } },
-          "isolationManifest": { "$ref": "#/$defs/RunPath" }
+          "isolationManifest": { "$ref": "#/$defs/RunPath" },
+          "oracleScope": {
+            "description": "Present on a mutated arm's set whose trials ran the steps its probes' oracles read and no others: score hands eval-quality `--oracle-scope probe`, and the engine records the oracles of other behaviors as out of scope. Absent, the probe is scored against every oracle.",
+            "const": "probe"
+          }
         }
       }
     }

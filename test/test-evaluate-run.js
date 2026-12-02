@@ -1924,34 +1924,44 @@ function checkTargetUsageReports() {
       run.unreportedResourceUse?.length === 0,
       `reported usage was marked unreported: ${JSON.stringify(run.unreportedResourceUse)}; first stderr: ${JSON.stringify(firstEvidence.steps?.[0]?.observation?.stderr)}; environment: ${JSON.stringify(firstEvidence.steps?.[0]?.request?.channels?.environment)}`,
     );
+    // The clean arm runs both steps in each of its three trials; the mutated arm runs P-002's own step alone, since no oracle
+    // reads `judge-again` (`arm-scope.js` `trialScope`).
     check(
-      run.progress?.usage?.trialCostUsd === '0.015' &&
-        run.progress.usage.reportedTrialCostUsd === '0.015' &&
+      run.progress?.usage?.trialCostUsd === '0.01125' &&
+        run.progress.usage.reportedTrialCostUsd === '0.01125' &&
         run.progress.usage.missingReports === 0,
       `reported trial progress usage is ${JSON.stringify(run.progress?.usage)}`,
     );
     const measuredStatus = evaluate(['status', '--evaluation', reported.folder, '--run', run.invocationId], reported.env);
     check(
-      measuredStatus.status === 0 && measuredStatus.stdout.includes('trial cost $0.015 (trials only)'),
+      measuredStatus.status === 0 && measuredStatus.stdout.includes('trial cost $0.01125 (trials only)'),
       `reported trial status exited ${measuredStatus.status}: ${measuredStatus.output}`,
     );
     const index = readJson(path.join(measuredDirectory, 'trial-sets.json'));
     for (const set of index.trialSets) {
+      const steps = set.oracleScope === 'probe' ? 1 : 2;
       const manifest = readJson(path.join(measuredDirectory, set.isolationManifest));
       check(
-        manifest.actualResourceUse?.inputTokens === 42 &&
-          manifest.actualResourceUse?.outputTokens === 66 &&
-          manifest.actualResourceUse?.costUsd === '0.0075',
+        manifest.actualResourceUse?.inputTokens === 21 * steps &&
+          manifest.actualResourceUse?.outputTokens === 33 * steps &&
+          manifest.actualResourceUse?.costUsd === (steps === 2 ? '0.0075' : '0.00375'),
         `${set.probeId} usage sum is ${JSON.stringify(manifest.actualResourceUse)}`,
       );
       for (const file of set.records) {
         const record = readJson(path.join(measuredDirectory, file));
         check(
-          record.resourceUse?.inputTokens === 14 && record.resourceUse?.outputTokens === 22 && record.resourceUse?.costUsd === '0.0025',
+          record.resourceUse?.inputTokens === 7 * steps &&
+            record.resourceUse?.outputTokens === 11 * steps &&
+            record.resourceUse?.costUsd === (steps === 2 ? '0.0025' : '0.00125'),
           `${file} usage is ${JSON.stringify(record.resourceUse)}`,
         );
       }
     }
+    check(
+      index.trialSets.find((set) => set.probeId === 'P-002')?.oracleScope === 'probe' &&
+        index.trialSets.find((set) => set.probeId === 'P-001')?.oracleScope === undefined,
+      `the trial sets' oracle scopes are ${JSON.stringify(index.trialSets.map((set) => [set.probeId, set.oracleScope]))}`,
+    );
   }
 
   for (const [name, report, missing] of [
