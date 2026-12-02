@@ -3949,7 +3949,11 @@ function syntheticPlan(tiers, file, drop = []) {
 const SKILL_ROOT = path.join(ROOT, 'skills', 'bmad-tea-evaluate');
 const READ_KEYS = ['SKILL.md', 'assets/evaluation-ci-plan.template.json', 'references/ci.md'];
 const CAPTURE_ROOT = path.join(__dirname, 'fixtures', 'evaluate-ci-repos');
-const CAPTURE_SNAPSHOTS = { 'SKILL.md': 'captured-evaluate-skill.md', 'references/ci.md': 'captured-evaluate-ci.md' };
+const CAPTURE_SNAPSHOTS = {
+  'SKILL.md': 'captured-evaluate-skill.md',
+  'references/ci.md': 'captured-evaluate-ci.md',
+  'assets/evaluation-ci-plan.template.json': 'captured-evaluate-ci-plan-template.json',
+};
 
 /** Preserve the live session inputs as recorded; current handoff guidance is checked by test-evaluate-guidance. */
 function capturedSessionInputs() {
@@ -3958,7 +3962,7 @@ function capturedSessionInputs() {
       const snapshot = CAPTURE_SNAPSHOTS[relative];
       if (snapshot === undefined) return [relative, fs.readFileSync(path.join(SKILL_ROOT, relative))];
       const bytes = fs.readFileSync(path.join(CAPTURE_ROOT, snapshot));
-      const provenance = read(path.join(CAPTURE_ROOT, snapshot.replace(/\.md$/, '.provenance.json')));
+      const provenance = read(path.join(CAPTURE_ROOT, snapshot.replace(/\.(?:md|json)$/, '.provenance.json')));
       assert.equal(provenance.snapshot, snapshot);
       assert.equal(provenance.sourcePath, `skills/bmad-testarch-evaluate/${relative}`);
       assert.equal(provenance.sessionReadKey, relative);

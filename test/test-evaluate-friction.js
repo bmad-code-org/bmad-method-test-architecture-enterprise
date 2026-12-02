@@ -30,7 +30,8 @@ const { spawnSync } = require('node:child_process');
 
 const { lintCorpus } = require('../cli/lib/evaluate/corpus-lint');
 const { qualificationScope } = require('../cli/lib/evaluate/arm-scope');
-const { qualificationKey } = require('../cli/lib/evaluate/reuse');
+const { unparsableReply } = require('../cli/lib/evaluate/arm');
+const { qualificationKey, reusableProbe, signatureOf } = require('../cli/lib/evaluate/reuse');
 const { triageLines } = require('../cli/lib/evaluate/triage');
 const { suite } = require('./lib/evaluate-story-121');
 const { scratchDirectories } = require('./lib/scratch-directories');
@@ -228,6 +229,20 @@ function checkScopeAndKey() {
   const principal = structuredClone(split);
   principal.interactionPlan[1].inputBinding.environment = { TOKEN: { principal: 'user' } };
   assert.equal(qualificationKey({ ...base, contract: principal }), null);
+  assert.equal(reusableProbe(principal, probe), false);
+  assert.equal(reusableProbe(split, probe), true);
+  write(path.join(folder, 'mutations', 'M-001.mutation.json'), { find: 'a' });
+  // The reference sets an oracle reads, and the executable a bare registry target resolves to on PATH, are inputs too.
+  const withSet = { ...structuredClone(split), referenceSets: { R: { members: ['a'] } } };
+  const setKey = qualificationKey({ ...base, contract: withSet }).key;
+  withSet.referenceSets.R.members = ['b'];
+  assert.notEqual(qualificationKey({ ...base, contract: withSet }).key, setKey);
+  const bin = scratch.make('bin');
+  fs.writeFileSync(path.join(bin, 'runner-cli'), '#!/bin/sh\necho one\n', { mode: 0o755 });
+  const bare = { ...base, evaluation: { ...base.evaluation, registry: [{ ...base.evaluation.registry[0], target: 'runner-cli' }] } };
+  const bareKey = qualificationKey({ ...bare, env: { PATH: bin } }).key;
+  fs.writeFileSync(path.join(bin, 'runner-cli'), '#!/bin/sh\necho two, upgraded\n', { mode: 0o755 });
+  assert.notEqual(qualificationKey({ ...bare, env: { PATH: bin } }).key, bareKey);
 }
 
 function checkLintThroughCli() {
@@ -373,6 +388,14 @@ process.stdin.on('end', () => process.stdout.write(reply));
 }
 
 function checkUnparsableState() {
+  // The state is the runner's last word with exit 6; an unparsable first attempt followed by a timeout is the timeout.
+  const attempt = 'tea-skill-runner: unparsable reply (attempt 1 of 2): not JSON; asking the agent once more\n';
+  const final = 'tea-skill-runner: unparsable reply: no reply met the output schema (not JSON)\n';
+  const observed = (exitCode, value) => ({ exitCode, stderr: { kind: 'text', value } });
+  assert.equal(unparsableReply(observed(6, attempt + final)), true);
+  assert.equal(unparsableReply(observed(5, `${attempt}tea-skill-runner: the agent did not answer within 60s\n`)), false);
+  assert.equal(unparsableReply(observed(6, `${attempt}tea-skill-runner: could not parse the agent's envelope\n`)), false);
+
   const project = test.project('unparsable', () => {}, {
     marker: true,
     evaluation: {
@@ -447,8 +470,8 @@ function checkCleanTolerance() {
   assert.equal(controls.status, 0, controls.output);
   const ran = read(path.join(test.latest(project.folder), 'run.json'));
   assert.deepEqual(
-    ran.cleanArmTolerance.absorbed.map((entry) => [entry.probeId, entry.phase]),
-    [['P-001', 'clean-control']],
+    ran.cleanArmTolerance.absorbed.map((entry) => [entry.probeIds, entry.phase, entry.firstVerdicts]),
+    [[['P-001'], 'clean-control', { 'P-001': 'violated' }]],
   );
   assert.equal(read(path.join(test.latest(project.folder), 'qualification', 'P-001', 'baseline-first.json')).verdict, 'violated');
 }
@@ -492,6 +515,25 @@ function checkReuse() {
   assert.equal(tampered.status, 0, tampered.output);
   assert.equal(read(path.join(test.latest(project.folder), 'run.json')).reused, undefined);
   assert.equal(launches(project) - counted, legsOnly + 3, 'the tampered qualification was not run again');
+
+  // A record whose signature does not verify is never reused: a newer run directory forged with recomputed digests is passed over,
+  // and the newest genuine record is reused.
+  const genuine = test.latest(project.folder);
+  const forged = path.join(project.folder, 'runs', '29991231T235959999Z-deadbeef');
+  fs.cpSync(genuine, forged, { recursive: true });
+  const record = read(path.join(forged, 'qualification', 'P-002', 'reuse.json'));
+  assert.match(record.signature, /^hmac-sha256:[0-9a-f]{64}$/);
+  write(path.join(forged, 'qualification', 'P-002', 'reuse.json'), {
+    ...record,
+    signature: signatureOf(record, require('node:crypto').randomBytes(32)),
+  });
+  const signed = test.cli(project.folder, 'preflight', [], project.env);
+  assert.equal(signed.status, 0, signed.output);
+  fs.rmSync(forged, { recursive: true, force: true });
+  assert.deepEqual(
+    read(path.join(test.latest(project.folder), 'run.json')).reused.map((entry) => entry.from),
+    [path.basename(genuine)],
+  );
 
   // --no-reuse qualifies again over unchanged inputs.
   const fresh = test.cli(project.folder, 'preflight', ['--no-reuse'], project.env);
@@ -579,7 +621,17 @@ function checkAuto() {
   assert.match(done.stdout, /^score: exit 0/m);
   assert.match(done.stdout, /^accept: exit 0; accepted: run /m);
   assert.equal(read(path.join(project.folder, 'baseline', 'baseline.json')).acceptedRun, runLine[2]);
-  assert.match(done.stdout, /the ladder finished: run \S+ scored and accepted; (\d+) of 200/);
+  assert.match(done.stdout, /the ladder finished: run \S+ scored PASS and accepted; (\d+) of 200/);
+
+  // A finished ladder exits with eval-quality's verdict: a clean trial that fails is a FAIL, exit 2.
+  const failed = test.cli(project.folder, 'auto', ['--budget', '200'], {
+    ...project.env,
+    VERDICT_WHEN: 'trial-clean-1',
+    VERDICT_DO: 'reject',
+  });
+  assert.equal(failed.status, 2, failed.output);
+  assert.match(failed.stdout, /^score: exit 2/m);
+  assert.match(failed.stdout, /the ladder finished: run \S+ scored FAIL;/);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -645,6 +697,21 @@ function checkGapsAndPendingPlan() {
     /replay: eval-quality preflight exited 0, score exited 0; \d+ baseline file\(s\) compared, 0 difference\(s\)/,
   );
   assert.match(enforced.stdout, /note: gap: P-001 is not enforced/);
+
+  // An edit to baseline.json alone takes no probe out of enforcement: moving P-002 into the gaps is refused.
+  const manifestFile = path.join(project.folder, 'baseline', 'baseline.json');
+  const original = fs.readFileSync(manifestFile);
+  write(manifestFile, { ...manifest, gaps: [...manifest.gaps, { probeId: 'P-002', reason: 'edited' }] });
+  const edited = test.cli(project.folder, 'ci', ['--tier', 'pr'], project.env);
+  assert.equal(edited.status, 10, edited.output);
+  assert.match(edited.stdout, /baseline\/baseline\.json: \[baseline-gaps\] names P-002 both as accepted and as a gap/);
+  assert.match(edited.stdout, /\[baseline-gaps\] records P-002 as a gap, yet the accepted score holds its evidence artifact/);
+  // Dropping P-001's gap leaves a trial-set probe named nowhere.
+  write(manifestFile, { ...manifest, gaps: [{ probeId: 'P-009', reason: 'edited' }] });
+  const dropped = test.cli(project.folder, 'ci', ['--tier', 'pr'], project.env);
+  assert.equal(dropped.status, 10, dropped.output);
+  assert.match(dropped.stdout, /\[baseline-gaps\] names neither as accepted nor as a gap P-001/);
+  fs.writeFileSync(manifestFile, original);
 
   // Once accepted, a removed baseline blocks the tier, with a triage line naming the repair.
   fs.rmSync(path.join(project.folder, 'baseline'), { recursive: true });

@@ -1,0 +1,7 @@
+{
+  "snapshot": "captured-evaluate-ci-plan-template.json",
+  "sourcePath": "skills/bmad-testarch-evaluate/assets/evaluation-ci-plan.template.json",
+  "sourceRevision": "bd9415d16f0fd89a234a92c99fe7e3eae176068b",
+  "sessionReadKey": "assets/evaluation-ci-plan.template.json",
+  "digest": "sha256:3d65dbfa3b3f53ddc73aa1b38032162f596ae5773aef0b45e9dd46b26819add4"
+}

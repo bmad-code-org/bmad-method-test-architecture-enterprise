@@ -3,7 +3,8 @@
  * qualification failures it absorbs.
  *
  * A seeded probe's clean arm (`mutation.js` step 1) or the clean controls' qualification arm (`run.js`) that does not pass is
- * run once more while the run has tolerance left. When the second run passes, the failure was intermittent: it is absorbed,
+ * run once more while the run has tolerance left; each retried arm that passes spends one failure, the clean controls' arm once
+ * however many controls it judged. When the second run passes, the failure was intermittent: it is absorbed,
  * recorded in `run.json` `cleanArmTolerance.absorbed` with both arms' evidence under `qualification/`, and the probe qualifies on
  * the passing arm. When it fails again the failure repeats, and the command stops with exit 11 as it always has. With no
  * declaration a run absorbs one failure; `maxFailures: 0` turns the retry off. The declared `reason` is the adopter's and is

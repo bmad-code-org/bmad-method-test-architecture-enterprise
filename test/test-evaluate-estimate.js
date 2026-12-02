@@ -145,6 +145,7 @@ async function checkEstimateMatchesLaunches() {
     minimum: 3,
     maximum: 3 + estimate.reExecutionCap + 1,
     reusable: 3 + estimate.reExecutionCap,
+    byProbe: { 'P-002': 3 + estimate.reExecutionCap },
   });
   assert.ok(estimate.preflight.legs > 0);
   assert.equal(estimate.preflight.minimum, 3 + estimate.preflight.legs);
@@ -193,6 +194,7 @@ async function checkEstimateMatchesLaunches() {
     minimum: 3 + 2,
     maximum: 3 + estimate.reExecutionCap + 1 + 2,
     reusable: 3 + estimate.reExecutionCap,
+    byProbe: { 'P-002': 3 + estimate.reExecutionCap },
   });
   assert.equal(withHistorical.preflight.legs, estimate.preflight.legs + 1);
   assert.equal(withHistorical.run.trials.arms, 3);

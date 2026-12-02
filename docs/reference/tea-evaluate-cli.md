@@ -494,7 +494,7 @@ Output over the verdict evaluation of one controlled-mutation probe and one clea
       "preflight": {
         "minimum": 8,
         "maximum": 11,
-        "qualification": { "minimum": 3, "maximum": 6, "reusable": 5 },
+        "qualification": { "minimum": 3, "maximum": 6, "reusable": 5, "byProbe": { "P-002": 5 } },
         "legs": 5,
         "cleanArmRetries": 1,
         "releaseReports": 0
@@ -518,7 +518,7 @@ Output over the verdict evaluation of one controlled-mutation probe and one clea
 
 Standard error carries one summary line per partition, such as `tea-evaluate estimate: evaluation: preflight 8 to 11, run 15 to 18 target invocations (run includes its preflight)`.
 A controlled-mutation probe's arms count the steps they run: when every operation of the plan declares `stateChangeMarker: false`, only the steps its oracles read and the steps those wait for.
-The maximum adds one clean arm for each intermittent clean-arm failure the run may absorb, and `qualification.reusable` is the part of the qualification a run after a qualification of the same inputs reuses.
+The maximum adds one clean arm for each intermittent clean-arm failure the run may absorb, and `qualification.reusable` is the part of the qualification a run after a qualification of the same inputs can reuse, `byProbe` each controlled-mutation probe's share (a probe whose steps bind a principal is never reused, so it is left out of `reusable`).
 `partition` is `both` for an evaluation with no `partitionPlan`.
 `--max-calls` on `preflight` and `run` holds a command to this maximum before it starts.
 
@@ -529,7 +529,7 @@ The maximum adds one clean arm for each intermittent clean-arm failure the run m
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-evaluate auto --evaluation <path> --budget <calls> [--partition development|held-out] [--accept] [--from-working-tree] [--no-reuse]
+tea-evaluate auto --evaluation <path> --budget <calls> [--partition development|held-out] [--accept] [--from-working-tree] [--no-reuse] [--seed <value>]
 ```
 
 Example, for the development partition of an evaluation that declares a `partitionPlan`:
@@ -546,17 +546,18 @@ npm exec --prefix evals -- tea-evaluate auto --evaluation evals/my-evaluation --
 | `--accept`            | Accept the scored run with `compare --accept --allow-gaps`, which also sets a pending CI plan to accepted. Review a scored run before you pass it. |
 | `--from-working-tree` | Evaluate the working tree, as `preflight` and `run` do.                                                                                            |
 | `--no-reuse`          | Qualify every seeded probe again instead of reusing an earlier qualification.                                                                      |
+| `--seed <value>`      | The matcher seed the smoke rung and the run share, recorded in `run.json`. A fresh one by default; both rungs always use the same one.             |
 
 The rungs:
 
 1. `check` and the [corpus lint](#corpus-lint), offline. A finding, or a lint warning `corpusLint.allow` does not name, exits 10 with no call made.
 2. The [estimate](#estimate) of the partition. A budget below the smoke rung's maximum exits 64 with nothing started.
 3. Smoke: every seeded probe of the partition qualified on its own. A probe that does not qualify is recorded and the next one runs, so one report names every failing probe; no leg or trial runs while one fails.
-4. The full `run`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum with those qualifications taken out fits the budget left.
+4. The full `run`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum, less the qualifications the smoke rung left a signed reuse record for, fits the budget left; a probe whose steps bind a principal, or every probe under `--no-reuse`, is counted at its full qualification.
 5. `score`, which launches no target.
 6. With `--accept`, the accept.
 
-Each rung keeps its own exit codes, and `auto` exits with the code of the rung it stopped on: 0 when the ladder finished (3 when `score` left a probe undecided and `--accept` was not given).
+Each rung keeps its own exit codes, and `auto` exits with the code of the rung it stopped on. A ladder that finished exits with eval-quality's verdict from `score`, accepted or not: 0 PASS, 2 FAIL, 3 insufficient evidence.
 The report names each rung, its exit and the target invocations it made, read from `run.json` `targetInvocations`, and ends with the next command; a stop adds its [triage](#triage) lines.
 
 ```text
@@ -687,18 +688,21 @@ Setting `ENGINE_CLI_ENV` substitutes another executable for the eval-quality CLI
 ### Reuse, scoped arms and the clean-arm tolerance
 
 A seeded probe that qualifies writes `qualification/<probeId>/reuse.json` beside its evidence: a key over every input its qualification read, and the digest of each evidence file.
-The key covers the committed probe's and its mutation's bytes, the plan steps its arms ran with their operations, oracles and behaviors, the content of the target workspace (every file of the copy or worktree, the `.git` link left out, the provisioned directories by their digests), `launch` and `workspace`, the registry entries the steps call and the values the host gives their environment keys (as one digest), the confinement mode, `policy/evaluator-conditions.json`, `policy/scoring-policy.json`, `cleanArmTolerance`, the TEA and eval-quality versions, and the seed when a step binds a matcher.
-A later `preflight` or `run` looks through earlier runs, newest first, for the same key; when every file it lists still has its recorded digest, the files are copied into the new run byte for byte and the probe qualifies from them with no target call.
+The key covers the committed probe's and its mutation's bytes, the plan steps its arms ran with their operations, oracles and behaviors, the contract's reference sets, the content of the target workspace (every file of the copy or worktree, the `.git` link left out, the provisioned directories by their digests), `launch` and `workspace`, the registry entries the steps call and the values the host gives their environment keys (as one digest), the executable each of those entries launches when it lies outside the target (a bare `target` as `PATH` resolves it, an absolute one, by its bytes), the agent CLI a `tea-skill-runner` step launches (the executable its adapter finds on `PATH`, by its bytes), the confinement mode, `policy/evaluator-conditions.json`, `policy/scoring-policy.json`, `cleanArmTolerance`, the TEA and eval-quality versions, and the seed when a step binds a matcher.
+The record is signed with an HMAC whose key the runtime keeps in the user's private root (`/tmp/tea-evaluate-p<uid>/reuse-signing.key`, mode 0600, withheld from every confined target).
+A later `preflight` or `run` looks through earlier runs, newest first, for the same key; when the signature verifies and every file it lists still has its recorded digest, the files are copied into the new run byte for byte and the probe qualifies from them with no target call, and only when the copied clean arm held and the mutated arm was violated.
+A record written by anything other than the runtime of this user on this host (a file added to `runs/` by hand or by a commit, a record copied from another machine) is passed over, and a reboot that clears the private root ends reuse of every earlier record.
 `run.json` `reused` names each probe, the run it came from and the key; `compare` prints the provenance and a baseline accepted from the run keeps it in `baseline.json` `reused`.
 Any changed input changes the key, so nothing is reused across a change.
 A step that binds a principal, a historical probe, a clean control's qualification, a preflight leg and a scored trial are never reused.
-Pass `--no-reuse` to qualify every probe again; under `"confinement": false` a target can write earlier run directories, which is what the digests and the flag guard against.
+Pass `--no-reuse` to qualify every probe again.
+Under `"confinement": false` the target can read and write whatever the user can, the key and the whole evaluation folder included, so an evaluation that opts out of confinement already trusts its target with its probes, contract and baseline; reuse adds nothing to that, and `--no-reuse` is the way to qualify afresh.
 
 When every operation the plan calls declares `stateChangeMarker: false`, a controlled-mutation probe's qualification arms (clean, mutated and each restored re-pass) run only the steps its oracles read and the steps those wait for through `after` or a captured binding, so a plan with one behavior per step costs one call per arm; any other plan runs whole.
 Trials always run the whole plan.
 
 A clean arm that does not pass in qualification, a seeded probe's or the clean controls', runs once more while the run's tolerance lasts: one intermittent failure per command by default, or `evaluation.json` `cleanArmTolerance.maxFailures` with its `reason` (`0` turns the retry off).
-When the second arm passes, the failure is absorbed: `run.json` `cleanArmTolerance.absorbed` names the probe and both verdicts, the failing arm is kept as `qualification/<probeId>/baseline-first.json`, and the probe qualifies on the passing arm.
+When the second arm passes, the failure is absorbed, one per failing arm (the clean controls' arm counts once however many controls it judged): `run.json` `cleanArmTolerance.absorbed` names the probe (`probeIds` for the clean controls' arm) and the verdicts, the failing arm is kept as `qualification/<probeId>/baseline-first.json`, and the probe qualifies on the passing arm.
 When it fails again, the command exits 11 as it always has, with both arms' evidence (`baseline-pass.json` and `baseline-retry.json`).
 The tolerance is a qualification gate of TEA's alone: eval-quality still scores every clean-control trial.
 
@@ -1135,6 +1139,7 @@ A probe `score` could not decide (exit 3 with no evidence artifact, say an oracl
 `compare --accept --allow-gaps` accepts the probes that have an evidence artifact and records each other one as a named gap: `baseline.json` gains `acceptedProbes` and `gaps`, each gap with the probe and the engine's reason, and the score's strength aggregate, which the gap kept from being made, is not required.
 Every other refusal stands.
 The `pr` tier's `replay`, `oracle-agreement` and `gameability` checks then enforce the accepted probes, compare no file of a gap and list each gap in a note, and `compare --allow-gaps` against such a baseline names the gaps beside the relations.
+Each check first holds `baseline.json` to what the accept wrote (exit 10, rule `baseline-gaps`, otherwise): `acceptedProbes` and `gaps` share no probe, together name every probe of the trial sets, and no gap has an evidence artifact in the accepted score, so an edit to `baseline.json` alone takes no probe out of enforcement.
 A later accept of a run that scores the gap closes it.
 
 When `ci/evaluation-ci-plan.json` declares `"baselineState": "pending"`, an accept sets it to `"accepted"` in place and says so; commit the plan with `baseline/` (see [A plan pending its baseline](#a-plan-pending-its-baseline)).
@@ -1296,6 +1301,23 @@ Upload the evaluation folder's `runs/`, which holds every invocation's `<invocat
 
 Accepted baselines hold the neutral path forms of [Paths in the records](/docs/reference/tea-evaluate-evidence.md#paths-in-the-records), so they name no workspace, repository, staging directory or home directory.
 A baseline accepted before those forms existed holds absolute paths in its call records, so its replay reports drift until `compare --accept` records it again.
+
+## Triage
+
+Every `preflight`, `run`, `score`, `ci` and `auto` that ends on an exit other than 0 or 64 prints, after its summary, one `triage:` line per failure: the failure's likely class, the evidence it rests on and the cheapest next command.
+
+```text
+triage: instrument: P-025 mutated arm held: O-005 held; M-005 did not change the answer (evidence evals/my-evaluation/runs/<invocationId>/qualification/P-025/baseline-pass.json, ...): another loaded file may still state the rule it removes, or the case text gives the answer (tea-evaluate check prints answer-leak warnings); next: repair the mutation or the case, then tea-evaluate preflight --evaluation evals/my-evaluation --partition development --probe P-025
+```
+
+| Class             | Read from                                                                                                                                               | Next                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `infrastructure`  | an arm that could not run, the `unparsable` state, a restored workspace that did not pass again, exit 12                                                | rerun the command; qualified probes are reused                               |
+| `instrument`      | a mutated arm that held, a seeded fault eval-quality did not see fire (`D-NNN` in its message), a probe the score could not decide, an authoring defect | repair the mutation, witness, case or oracle, then `preflight --probe`       |
+| `possible-target` | a clean arm or clean control the unmutated target failed, a clean-control trial scored `false-positive`                                                 | read the evidence; a wrong target is a target finding (`run --before-state`) |
+
+The class routes the next step; the verdict stays eval-quality's.
+`ci` prints one line per blocking check, and for a check that needs an absent baseline names `compare --accept` and the pending plan.
 
 ## tea-skill-runner
 
@@ -1461,23 +1483,6 @@ Two setups work.
   ]
 }
 ```
-
-## Triage
-
-Every `preflight`, `run`, `score`, `ci` and `auto` that ends on an exit other than 0 or 64 prints, after its summary, one `triage:` line per failure: the failure's likely class, the evidence it rests on and the cheapest next command.
-
-```text
-triage: instrument: P-025 mutated arm held: O-005 held; M-005 did not change the answer (evidence evals/my-evaluation/runs/<invocationId>/qualification/P-025/baseline-pass.json, ...): another loaded file may still state the rule it removes, or the case text gives the answer (tea-evaluate check prints answer-leak warnings); next: repair the mutation or the case, then tea-evaluate preflight --evaluation evals/my-evaluation --partition development --probe P-025
-```
-
-| Class             | Read from                                                                                                                                               | Next                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `infrastructure`  | an arm that could not run, the `unparsable` state, a restored workspace that did not pass again, exit 12                                                | rerun the command; qualified probes are reused                               |
-| `instrument`      | a mutated arm that held, a seeded fault eval-quality did not see fire (`D-NNN` in its message), a probe the score could not decide, an authoring defect | repair the mutation, witness, case or oracle, then `preflight --probe`       |
-| `possible-target` | a clean arm or clean control the unmutated target failed, a clean-control trial scored `false-positive`                                                 | read the evidence; a wrong target is a target finding (`run --before-state`) |
-
-The class routes the next step; the verdict stays eval-quality's.
-`ci` prints one line per blocking check, and for a check that needs an absent baseline names `compare --accept` and the pending plan.
 
 ## Exit codes
 

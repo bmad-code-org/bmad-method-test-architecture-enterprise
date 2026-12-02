@@ -422,6 +422,7 @@ async function autoCommand(options) {
     accept: options.accept === true,
     reuse: options.reuse !== false,
     fromWorkingTree: options.fromWorkingTree === true,
+    ...(options.seed === undefined ? {} : { seed: options.seed }),
     evaluation: options.evaluation,
   });
 }
@@ -547,6 +548,7 @@ function buildProgram(run) {
     .option('--accept', 'accept the scored run as the baseline with compare --accept --allow-gaps, and set a pending CI plan to accepted')
     .option('--from-working-tree', 'evaluate the working tree, uncommitted work included, in a temp copy recorded as dirty')
     .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
+    .option('--seed <value>', 'the matcher seed the smoke stage and the run share, recorded in run.json; a fresh one by default')
     .action((options) => run(autoCommand, options));
   program
     .command('ci')

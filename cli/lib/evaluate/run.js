@@ -469,7 +469,8 @@ async function qualifyCleanControls({
   let judged = await judge(arm);
   let retried = false;
   // An intermittent clean failure (`clean-tolerance.js`): the arm runs once more while the run has tolerance left. When every
-  // control that must pass passes the second time, the first arm's failures are absorbed and kept as evidence; otherwise the
+  // control that must pass passes the second time, the first arm's failure is absorbed, as one failure whatever the number of
+  // controls it judged, and kept as evidence; otherwise the
   // second arm is the one the controls are judged on, and a control that fails again stops the run as before.
   const failed = failingOn(judged);
   if (failed.length > 0 && tolerance?.available() === true) {
@@ -490,14 +491,13 @@ async function qualifyCleanControls({
     retried = true;
     const rejudged = await judge(retry);
     if (failingOn(rejudged).length === 0) {
-      for (const { probe } of failed) {
-        tolerance.absorb({
-          probeId: probe.probeId,
-          phase: 'clean-control',
-          firstVerdict: armVerdict(judged.get(probe.probeId)),
-          retryVerdict: 'held',
-        });
-      }
+      // One failing arm is one failure, however many controls it judged.
+      tolerance.absorb({
+        probeIds: failed.map(({ probe }) => probe.probeId),
+        phase: 'clean-control',
+        firstVerdicts: Object.fromEntries(failed.map(({ probe }) => [probe.probeId, armVerdict(judged.get(probe.probeId))])),
+        retryVerdict: 'held',
+      });
       run.cleanArmTolerance = tolerance.record();
       writeRun();
       log('the clean controls passed when their arm ran again; the first failure is recorded as intermittent');

@@ -1183,73 +1183,29 @@ async function runInWorkspaces({
   };
   // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify is recorded and the next one runs.
   const unqualified = [];
-  if (seeded.length > 0) {
-    for (const { file, probe } of seeded) {
-      if (probe.qualification.route === 'historical') {
-        // A refused probe runs nowhere; the rest of the run goes on without it (AD-8).
-        const refuse = (reason) => recordRefusal({ run, writer, writeRun, log }, { probeId: probe.probeId, file, reason });
-        // A probe naming no fixCommit takes the deployment route, where one naming neither boundary is unaddressable.
-        if (probe.qualification.deployments !== undefined || probe.qualification.fixCommit === undefined) {
-          const deployments = deploymentPair(probe.qualification, evaluation.registry ?? [], contract);
-          if (deployments.unaddressable !== undefined) {
-            return outcome({
-              stage: 'qualification',
-              exitCode: 12,
-              message: `${file}: the runtime cannot address its deployments: ${deployments.unaddressable}`,
-            });
-          }
-          const historical = await qualifyDeploymentProbe({
-            folder,
-            evaluation,
-            contract,
-            file,
-            probe,
-            deployments,
-            pristine,
-            registry,
-            policy,
-            engine,
-            validate,
-            digests,
-            writer,
-            stop,
-            log,
-            seed: run.seed,
-            signal,
+  // One seeded probe's qualification: nothing when it qualified or was refused, or the outcome that stops the command.
+  const qualifyEntry = async ({ file, probe }) => {
+    if (probe.qualification.route === 'historical') {
+      // A refused probe runs nowhere; the rest of the run goes on without it (AD-8).
+      const refuse = (reason) => recordRefusal({ run, writer, writeRun, log }, { probeId: probe.probeId, file, reason });
+      // A probe naming no fixCommit takes the deployment route, where one naming neither boundary is unaddressable.
+      if (probe.qualification.deployments !== undefined || probe.qualification.fixCommit === undefined) {
+        const deployments = deploymentPair(probe.qualification, evaluation.registry ?? [], contract);
+        if (deployments.unaddressable !== undefined) {
+          return outcome({
+            stage: 'qualification',
+            exitCode: 12,
+            message: `${file}: the runtime cannot address its deployments: ${deployments.unaddressable}`,
           });
-          if (historical.refused === undefined) {
-            qualified.push({ ...historical, file });
-            // The release each deployment reported at each HTTP interface, beside the one the probe declares.
-            run.releases ??= {};
-            run.releases[probe.probeId] = Object.fromEntries(
-              ['preFix', 'fix'].map((side) => [
-                side,
-                { declared: probe.qualification.deployments[side].release, reported: historical.historical.deployments[side].reported },
-              ]),
-            );
-            writeRun();
-          } else refuse(historical.refused);
-          continue;
         }
-        const revisions = historicalRevisions({ pristine, fixCommit: probe.qualification.fixCommit });
-        if (revisions.defect !== undefined) {
-          return outcome({ stage: 'check', exitCode: 10, message: `${file}: ${revisions.defect}` });
-        }
-        if (revisions.refused !== undefined) {
-          refuse(revisions.refused);
-          continue;
-        }
-        const historical = await qualifyHistoricalProbe({
+        const historical = await qualifyDeploymentProbe({
           folder,
-          root,
           evaluation,
           contract,
           file,
           probe,
-          revisions,
+          deployments,
           pristine,
-          make,
-          discard,
           registry,
           policy,
           engine,
@@ -1261,71 +1217,128 @@ async function runInWorkspaces({
           seed: run.seed,
           signal,
         });
-        if (historical.refused === undefined) qualified.push(historical);
-        else refuse(historical.refused);
-        continue;
+        if (historical.refused === undefined) {
+          qualified.push({ ...historical, file });
+          // The release each deployment reported at each HTTP interface, beside the one the probe declares.
+          run.releases ??= {};
+          run.releases[probe.probeId] = Object.fromEntries(
+            ['preFix', 'fix'].map((side) => [
+              side,
+              { declared: probe.qualification.deployments[side].release, reported: historical.historical.deployments[side].reported },
+            ]),
+          );
+          writeRun();
+        } else refuse(historical.refused);
+        return;
       }
-      const keyed = keyOf(file, probe);
-      const found =
-        keyed === null
-          ? null
-          : findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
-      if (found !== null) {
-        const entry = await reuseQualification({
+      const revisions = historicalRevisions({ pristine, fixCommit: probe.qualification.fixCommit });
+      if (revisions.defect !== undefined) {
+        return outcome({ stage: 'check', exitCode: 10, message: `${file}: ${revisions.defect}` });
+      }
+      if (revisions.refused !== undefined) {
+        refuse(revisions.refused);
+        return;
+      }
+      const historical = await qualifyHistoricalProbe({
+        folder,
+        root,
+        evaluation,
+        contract,
+        file,
+        probe,
+        revisions,
+        pristine,
+        make,
+        discard,
+        registry,
+        policy,
+        engine,
+        validate,
+        digests,
+        writer,
+        stop,
+        log,
+        seed: run.seed,
+        signal,
+      });
+      if (historical.refused === undefined) qualified.push(historical);
+      else refuse(historical.refused);
+      return;
+    }
+    const keyed = keyOf(file, probe);
+    const found =
+      keyed === null
+        ? null
+        : findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
+    if (found !== null) {
+      const entry = await reuseQualification({
+        folder,
+        evaluation,
+        contract,
+        file,
+        probe,
+        found,
+        writer,
+        engine,
+        validate,
+        digests,
+        stop,
+        log,
+      });
+      qualified.push(entry);
+      run.reused ??= [];
+      run.reused.push({ probeId: probe.probeId, from: found.from, key: keyed.key });
+      writeRun();
+      return;
+    }
+    // Each probe is qualified in a workspace of its own, so nothing its
+    // mutated arm leaves behind reaches another probe or the legs.
+    const workspace = make(`qualify-${probe.probeId}`, pristine);
+    try {
+      qualified.push(
+        await qualifySeededProbe({
           folder,
           evaluation,
           contract,
           file,
           probe,
-          found,
-          writer,
+          workspace,
+          registry,
+          policy,
           engine,
           validate,
           digests,
+          writer,
           stop,
           log,
-        });
-        qualified.push(entry);
-        run.reused ??= [];
-        run.reused.push({ probeId: probe.probeId, from: found.from, key: keyed.key });
-        writeRun();
-        continue;
-      }
-      // Each probe is qualified in a workspace of its own, so nothing its
-      // mutated arm leaves behind reaches another probe or the legs.
-      const workspace = make(`qualify-${probe.probeId}`, pristine);
+          seed: run.seed,
+          signal,
+          tolerance,
+          keyed,
+        }),
+      );
+    } finally {
+      discard(workspace);
+      run.cleanArmTolerance = tolerance.record();
+      writeRun();
+    }
+    return;
+  };
+  if (seeded.length > 0) {
+    for (const entry of seeded) {
+      // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify, on any route, is recorded and the
+      // next one runs.
+      let stopped;
       try {
-        qualified.push(
-          await qualifySeededProbe({
-            folder,
-            evaluation,
-            contract,
-            file,
-            probe,
-            workspace,
-            registry,
-            policy,
-            engine,
-            validate,
-            digests,
-            writer,
-            stop,
-            log,
-            seed: run.seed,
-            signal,
-            tolerance,
-            keyed,
-          }),
-        );
+        stopped = await qualifyEntry(entry);
       } catch (error) {
         if (!(keepGoing && error instanceof RunStop && [10, 11, 12].includes(error.outcome.exitCode))) throw error;
-        unqualified.push(error.outcome);
-        log(`${file}: did not qualify (exit ${error.outcome.exitCode}); the next probe runs, as --keep-going asks`);
-      } finally {
-        discard(workspace);
-        run.cleanArmTolerance = tolerance.record();
-        writeRun();
+        stopped = error.outcome;
       }
+      if (stopped === undefined) continue;
+      if (!(keepGoing && [10, 11, 12].includes(stopped.exitCode))) return stopped;
+      unqualified.push(stopped);
+      log(`${entry.file}: did not qualify (exit ${stopped.exitCode}); the next probe runs, as --keep-going asks`);
     }
     treeUnchanged('qualification');
   }
@@ -1819,20 +1832,19 @@ async function qualifySeededProbe({
   });
   const refusal = await admissionRefusal({ candidate, contract, engine, validate });
   if (refusal !== null) throw stop({ stage: 'qualification', exitCode: 10, message: `${file}: ${refusal}` });
-  if (keyed !== null) {
-    writer.writeJson(
-      `${directory}/${REUSE_FILE}`,
-      reuseRecord({
-        probeId: probe.probeId,
-        key: keyed.key,
-        inputs: keyed.inputs,
-        files,
-        mutatedDigest: evidence.mutatedDigest,
-        preDigest: evidence.preDigest,
-        digestOf: (relative) => engine.digestBytes(writer.read(relative)),
-      }),
-    );
-  }
+  const record =
+    keyed === null
+      ? null
+      : reuseRecord({
+          probeId: probe.probeId,
+          key: keyed.key,
+          inputs: keyed.inputs,
+          files,
+          mutatedDigest: evidence.mutatedDigest,
+          preDigest: evidence.preDigest,
+          digestOf: (relative) => engine.digestBytes(writer.read(relative)),
+        });
+  if (record !== null) writer.writeJson(`${directory}/${REUSE_FILE}`, record);
   log(`${file}: qualified; the restored digest matched and the baseline passed again`);
   return { probe: candidate, mutation, mutatedDigest: evidence.mutatedDigest };
 }
@@ -1848,8 +1860,12 @@ function qualificationFailure({ folder, writer, probe, file, mutationId, error, 
   let kind;
   let oracles = [];
   if (error.exitCode === 10) kind = 'authoring';
-  else if (error.exitCode === 12) kind = error.fault === undefined ? 'rollback' : 'arm-fault';
-  else if (evidence.mutated === null || evidence.mutated === undefined) {
+  else if (error.exitCode === 12) {
+    // A fault of an arm, a restored workspace that did not pass again, or the workspace itself (a containment or write failure).
+    if (error.fault !== undefined) kind = 'arm-fault';
+    else if ((evidence.rePasses?.length ?? 0) > 0 && evidence.rollbackVerified === false) kind = 'rollback';
+    else kind = 'workspace';
+  } else if (evidence.mutated === null || evidence.mutated === undefined) {
     kind = 'clean-arm';
     oracles = failing(evidence.baselineRetry ?? evidence.baseline);
   } else if (evidence.mutated.verdict === 'violated') {
@@ -1867,6 +1883,7 @@ function qualificationFailure({ folder, writer, probe, file, mutationId, error, 
     repeated: evidence.baselineRetry !== undefined,
     phase: error.fault?.phase ?? null,
     state: error.fault?.state ?? null,
+    message: String(error.message ?? '').split('\n')[0],
     oracles,
     evidence: Object.values(written ?? {}).map((relative) => path.relative(folder, writer.pathOf(relative)).split(path.sep).join('/')),
   };
@@ -1884,6 +1901,14 @@ async function reuseQualification({ folder, evaluation, contract, file, probe, f
   for (const [name, bytes] of found.files) writer.write(`${directory}/${name}`, bytes);
   writer.writeJson(`${directory}/${REUSE_FILE}`, { ...found.record, reusedFrom: found.from });
   const rollback = JSON.parse(found.files.get('rollback.json').toString('utf8'));
+  const verdictOf = (name) => JSON.parse(found.files.get(name).toString('utf8')).verdict;
+  if (verdictOf('baseline-pass.json') !== 'held' || verdictOf('mutated-fail.json') !== 'violated') {
+    throw stop({
+      stage: 'qualification',
+      exitCode: 10,
+      message: `${file}: the reuse record of run ${found.from} lists evidence whose verdicts are not a qualification (a clean arm that held and a mutated arm that was violated); run with --no-reuse`,
+    });
+  }
   const candidate = qualifiedProbe({
     probe,
     mutation,

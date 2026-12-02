@@ -110,6 +110,16 @@ function failureLines({ failure, evaluation, partition }) {
         ),
       ];
     }
+    case 'workspace': {
+      return [
+        line(
+          'infrastructure',
+          `${failure.probeId} workspace`,
+          `${failure.message ?? 'the qualification workspace failed'} (${evidence}); no arm's verdict is in question`,
+          `repair what the message names, then ${probe(failure.probeId)}`,
+        ),
+      ];
+    }
     case 'authoring': {
       return [
         line('instrument', failure.probeId, `an authoring defect stopped its qualification (${evidence})`, commandOf(evaluation, 'check')),

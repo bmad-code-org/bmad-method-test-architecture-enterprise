@@ -605,6 +605,22 @@ function redactPrincipalRequest(request, bindings) {
 }
 
 /**
+ * Whether a command's answer is the skill runner's unparsable state (`structured-output.js`): exit 6 with the runner's last
+ * stderr line naming it. An earlier attempt's line (`unparsable reply (attempt 1 of 2)`) followed by another failure, a timeout
+ * or a transport error, is that other failure.
+ */
+function unparsableReply(observation) {
+  if (observation?.exitCode !== 6) return false;
+  const stderr = observation?.stderr;
+  const text = stderr?.kind === 'text' ? String(stderr.value ?? '') : typeof stderr === 'string' ? stderr : '';
+  const last = text
+    .split('\n')
+    .map((line) => line.trim())
+    .findLast(Boolean);
+  return typeof last === 'string' && last.startsWith(`tea-skill-runner: ${UNPARSABLE}:`);
+}
+
+/**
  * What a run records of an adapter fault: its code, the `reason` eval-quality
  * gives a policy denial (`tool-not-authorized`, `executable-not-authorized`,
  * `interface-not-authorized`, ...), for every kind, the `portFailureReason` it
@@ -615,13 +631,6 @@ function redactPrincipalRequest(request, bindings) {
  * @param {unknown} error
  * @returns {{ code: string|null, reason?: string, portFailureReason?: string, message: string }}
  */
-/** Whether a command's answer is the skill runner's unparsable state (`structured-output.js`): its stderr names it. */
-function unparsableReply(observation) {
-  const stderr = observation?.stderr;
-  const text = stderr?.kind === 'text' ? String(stderr.value ?? '') : typeof stderr === 'string' ? stderr : '';
-  return text.includes(`tea-skill-runner: ${UNPARSABLE}`);
-}
-
 function faultRecord(error) {
   return {
     ...(error?.state === 'unparsable' ? { state: 'unparsable' } : {}),
@@ -1323,4 +1332,5 @@ module.exports = {
   escapedPatternSize,
   stoppedFromOutside,
   targetInvocations,
+  unparsableReply,
 };

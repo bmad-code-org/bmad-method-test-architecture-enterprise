@@ -25,7 +25,8 @@ const { suite } = require('./lib/evaluate-story-121');
 
 const test = suite('tea-evaluate-before-state');
 const KNOWN = 'Known defect at this revision: the strict policy rejects this request. This control records the before state.';
-const FAILING = { VERDICT_WHEN: 'qualify-clean,trial-clean-1', VERDICT_DO: 'reject' };
+// A known defect fails every clean arm, the clean-arm tolerance's retry (`qualify-clean-retry`) included.
+const FAILING = { VERDICT_WHEN: 'qualify-clean,qualify-clean-retry,trial-clean-1', VERDICT_DO: 'reject' };
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const write = (file, value) => fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);

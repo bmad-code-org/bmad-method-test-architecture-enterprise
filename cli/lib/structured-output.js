@@ -216,7 +216,8 @@ function outputSchemaProblem(schema) {
   try {
     const AjvModule = require('ajv/dist/2020');
     const Ajv = AjvModule.default ?? AjvModule;
-    new Ajv({ strict: false, validateFormats: false }).compile(schema);
+    const ajv = new Ajv({ strict: false, validateFormats: false });
+    ajv.compile(schema);
   } catch (error) {
     if (error?.code === 'MODULE_NOT_FOUND') return null;
     return `does not compile as a JSON Schema: ${error.message}`;

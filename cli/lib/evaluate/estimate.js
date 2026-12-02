@@ -38,6 +38,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { qualificationScope } = require('./arm-scope');
+const { reusableProbe } = require('./reuse');
 const { toleranceArms } = require('./clean-tolerance');
 const { historicalProbe } = require('./historical');
 const { qualifiedProbe } = require('./mutation');
@@ -366,6 +367,14 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
 
   // A controlled-mutation probe's arms run the steps its oracles read (`arm-scope.js`), or the whole plan.
   const mutationArmSteps = roles.mutation.map(({ probe }) => qualificationScope(contract, probe).steps.length);
+  // The most calls each controlled-mutation probe's qualification makes, and so the most a reuse of it saves (`reuse.js`); a
+  // probe whose arms bind a principal is never reused.
+  const qualificationByProbe = Object.fromEntries(
+    roles.mutation.map(({ probe }, index) => [probe.probeId, mutationArmSteps[index] * (3 + reExecutionCap)]),
+  );
+  const reusable = roles.mutation
+    .filter(({ probe }) => reusableProbe(contract, probe))
+    .reduce((total, { probe }) => total + qualificationByProbe[probe.probeId], 0);
   const mutationSteps = mutationArmSteps.reduce((total, steps) => total + steps, 0);
   // Each intermittent clean-arm failure the tolerance may absorb runs one more clean arm (`clean-tolerance.js`).
   const retryArms = toleranceArms(evaluation);
@@ -441,9 +450,10 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
     },
     preflight: {
       ...preflight,
-      // `reusable` is the controlled-mutation qualification's maximum, which a run after a qualification of the same inputs
-      // reuses rather than calls (`reuse.js`); `tea-evaluate auto` budgets its full run with it taken out.
-      qualification: { ...qualification, reusable: mutationSteps * (3 + reExecutionCap) },
+      // `reusable` is the part of the controlled-mutation qualification's maximum a run after a qualification of the same inputs
+      // can reuse (`reuse.js`), and `byProbe` each probe's share; `tea-evaluate auto` budgets its full run with the probes its
+      // smoke stage actually left reusable taken out.
+      qualification: { ...qualification, reusable, byProbe: qualificationByProbe },
       legs,
       cleanArmRetries: retryArms,
       releaseReports: reports.qualification + reports.afterLegs,

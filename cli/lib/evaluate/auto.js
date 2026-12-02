@@ -12,19 +12,22 @@
  *      (`preflight` with keepGoing and qualifyOnly): the probes that fail are reported together with their triage, and no
  *      preflight leg or trial is spent while one of them fails.
  *   4. run: the full `run`. Its seeded qualifications are the smoke rung's, reused under the same key (`reuse.js`), so it calls
- *      only its legs, clean controls and trials. It starts only when its maximum with the reused qualifications taken out fits
- *      what is left of the budget; otherwise the ladder stops and says how many calls the run needs.
+ *      only its legs, clean controls and trials; both rungs run under one seed, so a probe whose steps bind a matcher keeps its
+ *      key. It starts only when its maximum, less the qualifications the smoke rung left signed reuse records for, fits what is
+ *      left of the budget; otherwise the ladder stops and says how many calls the run needs.
  *   5. score: eval-quality scores every trial set (no target call).
  *   6. with `--accept`: `compare --accept --allow-gaps`, which accepts the probes with evidence, names the rest as gaps and sets a
  *      pending CI plan to accepted.
  *
- * Every rung's exit keeps its own meaning, and the ladder's exit is the exit of the rung it stopped on (0 when it finished). The
+ * Every rung's exit keeps its own meaning, and the ladder's exit is the exit of the rung it stopped on; a ladder that finished
+ * exits with eval-quality's verdict (0 PASS, 2 FAIL, 3 insufficient evidence), accepted or not (AD-6). The
  * report names each rung, its exit, the target invocations it made (from `run.json` `targetInvocations`), the calls left and the
  * next command; the stopped rung's failures carry their triage (`triage.js`).
  */
 
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -64,6 +67,27 @@ function callsOf(outcome) {
   }
 }
 
+/** The probes a preflight left a signed reuse record for (`reuse.js`), by `qualification/<probeId>/reuse.json`. */
+function signedProbes(runDirectory) {
+  const found = new Set();
+  if (typeof runDirectory !== 'string') return found;
+  let names = [];
+  try {
+    names = fs.readdirSync(path.join(runDirectory, 'qualification'));
+  } catch {
+    return found;
+  }
+  for (const name of names) {
+    try {
+      const record = JSON.parse(fs.readFileSync(path.join(runDirectory, 'qualification', name, 'reuse.json'), 'utf8'));
+      if (typeof record?.signature === 'string' && record.probeId === name) found.add(name);
+    } catch {
+      // No record: the run qualifies the probe again.
+    }
+  }
+  return found;
+}
+
 /**
  * Runs the ladder.
  *
@@ -74,6 +98,7 @@ function callsOf(outcome) {
  * @param {boolean} [options.accept] accept the scored run as the baseline, gaps allowed
  * @param {boolean} [options.reuse]
  * @param {boolean} [options.fromWorkingTree]
+ * @param {string} [options.seed] the matcher seed both the smoke and the run use; a fresh one by default
  * @param {string} options.evaluation the `--evaluation` value, for the next commands it prints
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {(line: string) => void} [options.log]
@@ -87,6 +112,7 @@ async function runAutoCommand(
     accept = false,
     reuse = true,
     fromWorkingTree = false,
+    seed = `auto-${crypto.randomBytes(8).toString('hex')}`,
     evaluation: evaluationArg,
     env = process.env,
     log = () => {},
@@ -165,9 +191,12 @@ async function runAutoCommand(
     selectedProbeIds: planned.selectedProbeIds,
   });
   const smokeMaximum = figures.preflight.qualification.maximum;
-  const runMaximum = figures.run.maximum - figures.preflight.qualification.reusable;
+  const reusable = reuse ? figures.preflight.qualification.reusable : 0;
+  let runMaximum = figures.run.maximum - reusable;
   report.push(
-    `estimate: smoke up to ${smokeMaximum}, run up to ${runMaximum} with the smoke's qualifications reused (${figures.run.maximum} without), against a budget of ${budget}`,
+    reuse
+      ? `estimate: smoke up to ${smokeMaximum}, run up to ${runMaximum} with the smoke's qualifications reused (${figures.run.maximum} without), against a budget of ${budget}`
+      : `estimate: smoke up to ${smokeMaximum}, run up to ${runMaximum} (reuse off), against a budget of ${budget}`,
   );
   const seeded = figures.probes.controlledMutation + figures.probes.historical;
   if (seeded > 0 && smokeMaximum > budget) {
@@ -188,6 +217,7 @@ async function runAutoCommand(
       qualifyOnly: true,
       reuse,
       fromWorkingTree,
+      seed,
       env,
       log,
     });
@@ -197,6 +227,15 @@ async function runAutoCommand(
       `smoke: exit ${smoke.exitCode}, ${calls} target invocation(s); ${smoke.exitCode === 0 ? String(smoke.message).split('\n')[0] : 'see the triage below'}`,
     );
     if (smoke.exitCode !== 0) return stopAt('smoke', smoke);
+    // The run reuses exactly the qualifications the smoke rung left a signed record for; any other is counted at its maximum.
+    const signed = signedProbes(smoke.runDirectory);
+    const unsigned = Object.entries(figures.preflight.qualification.byProbe ?? {}).filter(([probeId]) => !signed.has(probeId));
+    runMaximum = figures.run.maximum - (reuse ? reusable - unsigned.reduce((total, [, calls]) => total + calls, 0) : 0);
+    if (reuse && unsigned.length > 0) {
+      report.push(
+        `smoke: ${unsigned.map(([probeId]) => probeId).join(', ')} left no reuse record, so the run qualifies ${unsigned.length === 1 ? 'it' : 'them'} again; run up to ${runMaximum}`,
+      );
+    }
   } else {
     report.push('smoke: no seeded probe in this partition; nothing to qualify');
   }
@@ -210,7 +249,7 @@ async function runAutoCommand(
       message: `stopped before run: it can make up to ${runMaximum} target invocations and ${left()} of the budget remain; the smoke's qualifications are kept for reuse, so rerun auto with --budget ${spent + runMaximum} or more`,
     });
   }
-  const ran = await runRunCommand(folder, { partition, reuse, fromWorkingTree, env, log });
+  const ran = await runRunCommand(folder, { partition, reuse, fromWorkingTree, seed, env, log });
   const runCalls = callsOf(ran);
   spent += runCalls;
   report.push(
@@ -236,11 +275,11 @@ async function runAutoCommand(
   report.push(`next: ${done}`);
   return new AutoOutcome({
     stage: 'complete',
-    exitCode: scored.exitCode === 3 && !accept ? 3 : 0,
+    exitCode: scored.exitCode,
     runDirectory: ran.runDirectory,
     scores: scored.scores,
     report,
-    message: `the ladder finished: run ${invocationId} scored${accept ? ' and accepted' : ''}; ${spent} of ${budget} target invocation(s) spent`,
+    message: `the ladder finished: run ${invocationId} scored ${['PASS', null, 'FAIL', 'insufficient evidence'][scored.exitCode] ?? `exit ${scored.exitCode}`}${accept ? ' and accepted' : ''}; ${spent} of ${budget} target invocation(s) spent`,
   });
 }
 
