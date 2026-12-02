@@ -1008,6 +1008,66 @@ async function runInWorkspaces({
     return new PreflightOutcome({ stage: 'launch', exitCode: 12, message: `the registry cannot launch: ${problems.join('; ')}` });
   }
 
+  // The scoring policy's bytes, read once: the cycle's reExecutionCap and the reuse key's policy digest both come from them.
+  const policyPath = path.join(folder, POLICY_PATH);
+  const policyBytes = fs.existsSync(policyPath) ? readRegularFile(policyPath) : null;
+  // Earlier qualifications this command may reuse (`reuse.js`): the key needs the target's content digest, taken once.
+  const keyEngine = await loadEngine();
+  const keyContract = JSON.parse(view.bytes.toString('utf8'));
+  let target = null;
+  const keyOf = (file, probe) => {
+    if (!reuse) return null;
+    target ??= targetDigest(pristine, keyEngine.digestBytes);
+    return qualificationKey({
+      folder,
+      file,
+      probe,
+      evaluation,
+      contract: keyContract,
+      digestBytes: keyEngine.digestBytes,
+      target,
+      confinement: confinement.mode,
+      seed,
+      teaVersion: TEA_MANIFEST.version,
+      evalQualityVersion: engineVersion(),
+      policyDigest: policyBytes === null ? null : keyEngine.digestBytes(policyBytes),
+      env,
+    });
+  };
+  // A call budget that fits only with earlier qualifications reused is held here, once the records are looked up and before
+  // the run directory or any target call exists; the qualifications found are used as found.
+  const foundEarlier = new Map();
+  if (deferredBudget !== null) {
+    let saved = 0;
+    for (const { file, probe } of seeded) {
+      const keyed = probe.qualification.route === 'controlled-mutation' ? keyOf(file, probe) : null;
+      if (keyed === null) continue;
+      const found = findReusable({
+        runsDirectory,
+        invocationId,
+        probeId: probe.probeId,
+        key: keyed.key,
+        digestBytes: keyEngine.digestBytes,
+      });
+      if (found === null) continue;
+      foundEarlier.set(probe.probeId, { keyed, found });
+      saved += deferredBudget.byProbe[probe.probeId] ?? 0;
+    }
+    const maximum = deferredBudget.maximum - saved;
+    // A reused qualification saves its minimum too: three arms of its steps out of the 3 + reExecutionCap its maximum counts.
+    const minimum = Math.max(0, deferredBudget.minimum - (saved * 3) / (3 + deferredBudget.reExecutionCap));
+    if (maximum > deferredBudget.maxCalls) {
+      return new PreflightOutcome({
+        stage: 'check',
+        exitCode: 64,
+        message: `this ${command} can make up to ${maximum} target invocations (at least ${minimum}), over --max-calls ${deferredBudget.maxCalls} with the ${foundEarlier.size} qualification(s) earlier runs left reusable taken out, so no target was called; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
+      });
+    }
+    log(
+      `call budget: this ${command} makes up to ${maximum} target invocations with ${foundEarlier.size} qualification(s) reused, within --max-calls ${deferredBudget.maxCalls}`,
+    );
+  }
+
   // Every file below is written through the run directory's writer, which
   // refuses an entry it did not make and holds the digest of every file it
   // wrote (`run-directory.js`): a target can reach runs/ and plant a link there.
@@ -1185,9 +1245,6 @@ async function runInWorkspaces({
 
   progress('qualification', { detail: 'Qualifying probes and clean controls' });
   const qualified = [];
-  const policyPath = path.join(folder, POLICY_PATH);
-  // The scoring policy's bytes, read once: the cycle's reExecutionCap and the reuse key's policy digest both come from them.
-  const policyBytes = fs.existsSync(policyPath) ? readRegularFile(policyPath) : null;
   const policy = policyBytes === null ? null : JSON.parse(policyBytes.toString('utf8'));
   const validate = createArtifactValidator();
   const digests =
@@ -1198,57 +1255,10 @@ async function runInWorkspaces({
   const tolerance = cleanArmTolerance(evaluation);
   state.tolerance = tolerance;
   run.cleanArmTolerance = tolerance.record();
-  // Earlier qualifications this command may reuse (`reuse.js`): the key needs the target's content digest, taken once.
-  let target = null;
-  const keyOf = (file, probe) => {
-    if (!reuse) return null;
-    target ??= targetDigest(pristine, engine.digestBytes);
-    return qualificationKey({
-      folder,
-      file,
-      probe,
-      evaluation,
-      contract,
-      digestBytes: engine.digestBytes,
-      target,
-      confinement: confinement.mode,
-      seed,
-      teaVersion: TEA_MANIFEST.version,
-      evalQualityVersion: run.evalQualityVersion,
-      policyDigest: policyBytes === null ? null : engine.digestBytes(policyBytes),
-      env,
-    });
-  };
   // Reuse records wait for the qualification stage's tree check: a stage whose tree changed leaves none behind.
   const pendingRecords = [];
   // Under keepGoing (every run) a probe that does not qualify is recorded and the next one runs.
   const unqualified = [];
-  // The earlier qualifications a deferred call budget was held against, looked up once and used as found.
-  const foundEarlier = new Map();
-  if (deferredBudget !== null) {
-    let saved = 0;
-    for (const { file, probe } of seeded) {
-      const keyed = probe.qualification.route === 'controlled-mutation' ? keyOf(file, probe) : null;
-      if (keyed === null) continue;
-      const found = findReusable({ runsDirectory, invocationId, probeId: probe.probeId, key: keyed.key, digestBytes: engine.digestBytes });
-      if (found === null) continue;
-      foundEarlier.set(probe.probeId, { keyed, found });
-      saved += deferredBudget.byProbe[probe.probeId] ?? 0;
-    }
-    const maximum = deferredBudget.maximum - saved;
-    // A reused qualification saves its minimum too: three arms of its steps out of the 3 + reExecutionCap its maximum counts.
-    const minimum = Math.max(0, deferredBudget.minimum - (saved * 3) / (3 + deferredBudget.reExecutionCap));
-    if (maximum > deferredBudget.maxCalls) {
-      return outcome({
-        stage: 'check',
-        exitCode: 64,
-        message: `this ${command} can make up to ${maximum} target invocations (at least ${minimum}), over --max-calls ${deferredBudget.maxCalls} with the ${foundEarlier.size} qualification(s) earlier runs left reusable taken out, so no target was called; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
-      });
-    }
-    log(
-      `call budget: this ${command} makes up to ${maximum} target invocations with ${foundEarlier.size} qualification(s) reused, within --max-calls ${deferredBudget.maxCalls}`,
-    );
-  }
   // One seeded probe's qualification: nothing when it qualified or was refused, or the outcome that stops the command.
   const qualifyEntry = async ({ file, probe }) => {
     if (probe.qualification.route === 'historical') {
