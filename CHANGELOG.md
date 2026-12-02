@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.9.0] - 2026-12-02
+
 ### Added
 
 - `tea-evaluate run` is the whole ladder from a checked folder to sealed trials, with one report: it lints the corpus and makes no call while a blocking warning stands unallowed (an action identifier the request names, an open or mismatched action vocabulary), holds the call budget (`--max-calls`, or the new `evaluation.json` `maxCalls`) before any target call, qualifies every seeded probe and reports every one that fails together before any leg or trial runs, then runs the legs and the trials.
