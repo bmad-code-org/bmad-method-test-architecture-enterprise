@@ -95,6 +95,7 @@ const {
   mappingPlan,
   designatedBy,
   setTiers,
+  wideLayer,
 } = createHarness('tea-evaluate-partition-plans-attempts');
 
 /**
@@ -379,6 +380,98 @@ try {
       false,
       'the development contract holds a held-out oracle',
     );
+
+    // Nine behaviors split across the two partitions, the shape an adopter past eight behaviors reaches: each partition's view declares 9
+    // steps and the both view 17, past eval-quality's scripting bound of 16 for one contract. The engine refuses the both view for that
+    // bound alone, no run compiles both partitions as one contract, and each partition's view compiles and seals, so the rows pass and
+    // say why the both view blocks nothing (revert: holding the both view to the bound fails the pull request with exit 4).
+    const wide = viewProject('plan-ci-views-wide', (project) => wideLayer({ folder: project.folder }));
+    assert.equal(cli(wide, 'check').status, 0, 'the nine-behavior plan passes check');
+    const wideRan = cli(wide, 'ci', ['--tier', 'pr']);
+    assert.equal(wideRan.status, 0, wideRan.output);
+    const wideRun = test.latest(wide.folder);
+    const wideJson = read(path.join(wideRun, 'ci.json'));
+    for (const [stage, produced] of STAGES) {
+      for (const view of ['development', 'held-out']) {
+        assert.equal(engineOver(wide, view, stage).status, 0, `the engine's ${stage} of the nine-behavior ${view} view`);
+      }
+      const both = engineOver(wide, 'both', stage);
+      assert.equal(both.status, 4, `the premise: the engine refuses the ${stage} of the nine-behavior both view`);
+      assert.match(both.stderr, /^eval-quality: plan-exceeds-scripting-bound: .*declares 17 steps, past the published bound of 16/m);
+      const row = wideJson.checks.find((item) => item.id === stage);
+      assert.deepEqual([row.exit, row.action], [0, 'pass'], `the ${stage} row of the nine-behavior plan`);
+      assert.deepEqual(row.notes, [
+        `${stage}: the both view is past eval-quality's scripting bound (plan-exceeds-scripting-bound); each partition's view is compiled on its own, and a run names its --partition`,
+      ]);
+      const stdout = fs.readFileSync(path.join(wideRun, 'checks', stage, 'stdout'), 'utf8');
+      for (const view of ['development', 'held-out']) {
+        assert.match(stdout, new RegExp(`^${stage} over the ${view} view: eval-quality exited 0$`, 'm'));
+        assert.equal(fs.existsSync(path.join(wideRun, 'checks', stage, ...(view === 'development' ? [] : [view]), produced)), true);
+      }
+      assert.match(
+        stdout,
+        new RegExp(
+          `^${stage} over the both view: eval-quality exited 4 \\(plan-exceeds-scripting-bound\\), which blocks nothing: the two partitions together are past eval-quality's scripting bound, so no run compiles them as one contract, and each partition runs on its own; its record is runs/\\S+/checks/${stage}/both/engine\\.json$`,
+          'm',
+        ),
+      );
+      assert.equal(read(path.join(wideRun, 'checks', stage, 'both', 'engine.json')).exitCode, 4, `the ${stage} record of the both view`);
+      assert.equal(fs.existsSync(path.join(wideRun, 'checks', stage, 'both', produced)), false, `a refused both view left a ${produced}`);
+    }
+    // A refusal of a partition's own view in the same plan still blocks: the bound excuses the both view alone.
+    const wideRefused = viewProject('plan-ci-views-wide-refused', (project) => {
+      wideLayer({ folder: project.folder });
+      editJson(project, PLAN_FILE, (plan) => (plan.oracles.at(-1).direction.polarity = 'expects-violation'));
+    });
+    const wideRefusedRan = cli(wideRefused, 'ci', ['--tier', 'pr']);
+    assert.equal(wideRefusedRan.status, 4, wideRefusedRan.output);
+    assert.match(wideRefusedRan.output, /^ {2}compile over the held-out view: eval-quality exited 4; its record is /m);
+    // The same plan's live preflight: eval-quality refuses both partitions together before any target launches, so `preflight-live` runs
+    // the development and the held-out preflight on their own and passes (revert: the check exits 4 with the both view's refusal).
+    const widePreflight = planProject('plan-ci-views-wide-preflight');
+    const planFile = path.join(widePreflight.folder, 'ci/evaluation-ci-plan.json');
+    const livePlan = read(planFile);
+    livePlan.checks = livePlan.checks.filter((item) => item.id === 'preflight-live' && item.placement.tier === 'merge');
+    write(planFile, livePlan);
+    setTiers(widePreflight.folder, livePlan);
+    wideLayer({ folder: widePreflight.folder });
+    assert.equal(cli(widePreflight, 'digest').status, 0);
+    const preflightRan = cli(widePreflight, 'ci', ['--tier', 'merge']);
+    assert.equal(preflightRan.status, 0, preflightRan.output);
+    // The preflights the check ran write run directories after the `ci` invocation's own, so the invocation is the newest with a `ci.json`.
+    const preflightRun = fs
+      .readdirSync(path.join(widePreflight.folder, 'runs'))
+      .sort()
+      .map((name) => path.join(widePreflight.folder, 'runs', name))
+      .findLast((run) => fs.existsSync(path.join(run, 'ci.json')));
+    const preflightRow = read(path.join(preflightRun, 'ci.json')).checks.find((item) => item.id === 'preflight-live');
+    assert.deepEqual([preflightRow.exit, preflightRow.action], [0, 'pass'], preflightRan.output);
+    assert.equal(preflightRow.runs.length, 3, 'the refused preflight of both partitions and one preflight per partition');
+    const [refusedWhole, ...perPartition] = preflightRow.runs.map((run) => path.join(widePreflight.folder, run));
+    assert.equal(
+      read(path.join(refusedWhole, 'run.json')).targetInvocations,
+      0,
+      'the refused preflight of both partitions launched the target',
+    );
+    // Each partition's preflight ran its own view: the development one no held-out step, the held-out one no development-only step.
+    assert.deepEqual(
+      perPartition.map((run) => {
+        const { steps } = viewOf(run);
+        return [steps.length, steps.includes('development-run-9'), steps.includes('held-out-run-9')];
+      }),
+      [
+        [9, true, false],
+        [9, false, true],
+      ],
+    );
+    const preflightStdout = fs.readFileSync(path.join(preflightRun, 'checks', 'preflight-live', 'stdout'), 'utf8');
+    assert.match(
+      preflightStdout,
+      /^tea-evaluate preflight: eval-quality refused both partitions together as past its scripting bound \(plan-exceeds-scripting-bound\), before any target launched, so each partition ran on its own$/m,
+    );
+    for (const partition of ['development', 'held-out']) {
+      assert.match(preflightStdout, new RegExp(`^tea-evaluate preflight --partition ${partition}: .*\\(exit 0\\)$`, 'm'));
+    }
 
     // A view that cannot be derived is a finding of that view with exit 10, its stage never runs, and every other view still runs.
     const underivable = (label, edit, { expectDevelopment = 0, pattern, secret = CANARY, scanRun = true }) => {

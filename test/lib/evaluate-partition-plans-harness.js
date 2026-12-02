@@ -331,6 +331,63 @@ function createHarness(suiteName) {
   }
 
   /**
+   * Nine behaviors split across the two partitions, the shape an adopter with more than eight behaviors reaches: B-003 to B-009 each
+   * gain a development-only step and oracle in `contract.json`, a held-out step and oracle in the plan and a development clean control,
+   * beside the fixture's B-001 (the shared step) and B-002 (its development-only and held-out steps). Each partition's view then
+   * declares 9 steps, within eval-quality's scripting bound of 16, and the both view 17, past it, so the engine refuses the both view
+   * (`plan-exceeds-scripting-bound`) and accepts each partition's own.
+   */
+  const WIDE_BEHAVIORS = ['B-003', 'B-004', 'B-005', 'B-006', 'B-007', 'B-008', 'B-009'];
+  function wideLayer({ folder }) {
+    const edit = (file, change) => {
+      const value = read(path.join(folder, file));
+      change(value);
+      write(path.join(folder, file), value);
+    };
+    const retarget = (value, from, to) => JSON.parse(JSON.stringify(value).replaceAll(`/interactions/${from}/`, `/interactions/${to}/`));
+    const ordinal = (behaviorId) => Number(behaviorId.slice(2));
+    const prompted = (step, stepId, literal) => ({
+      ...structuredClone(step),
+      stepId,
+      inputBinding: { ...structuredClone(step.inputBinding), stdin: { prompt: { literal } } },
+    });
+    edit('contract.json', (contract) => {
+      const step = contract.interactionPlan.find((entry) => entry.stepId === 'development-run');
+      const oracle = contract.oracles.find((entry) => entry.id === 'O-002');
+      const behavior = contract.behaviors.find((entry) => entry.id === 'B-002');
+      for (const behaviorId of WIDE_BEHAVIORS) {
+        const n = ordinal(behaviorId);
+        contract.interactionPlan.push(prompted(step, `development-run-${n}`, `Judge the development case ${n}.`));
+        contract.oracles.push({ ...retarget(oracle, 'development-run', `development-run-${n}`), id: `O-00${n}` });
+        contract.behaviors.push({ ...structuredClone(behavior), id: behaviorId, oracles: [`O-00${n}`] });
+      }
+    });
+    edit(PLAN_FILE, (plan) => {
+      const [step] = plan.interactionPlan;
+      const [oracle] = plan.oracles;
+      for (const behaviorId of WIDE_BEHAVIORS) {
+        const n = ordinal(behaviorId);
+        plan.interactionPlan.push(prompted(step, `held-out-run-${n}`, `${CANARY}: judge the held-out case ${n}.`));
+        plan.oracles.push({ ...retarget(oracle, 'held-out-run', `held-out-run-${n}`), id: `O-10${n}` });
+        plan.behaviorOracles[behaviorId] = [`O-10${n}`];
+      }
+    });
+    edit('evaluation.json', (evaluation) => {
+      evaluation.partitionPlan.developmentOnlySteps.push(...WIDE_BEHAVIORS.map((behaviorId) => `development-run-${ordinal(behaviorId)}`));
+      evaluation.heldOutCoverageExclusions = Object.fromEntries(
+        WIDE_BEHAVIORS.map((behaviorId) => [behaviorId, 'A development clean control covers this behavior in the nine-behavior fixture.']),
+      );
+    });
+    for (const behaviorId of WIDE_BEHAVIORS) {
+      write(path.join(folder, `probes/P-01${ordinal(behaviorId)}.probe.json`), {
+        ...read(path.join(folder, 'probes/P-001.probe.json')),
+        probeId: `P-01${ordinal(behaviorId)}`,
+        behaviorId,
+      });
+    }
+  }
+
+  /**
    * Wires the stub sealed-brief agent into a folder (Story 1.107): the stub through the `custom` adapter, the qualification the adopter
    * declares, a tool-call budget for its bridged run, and the model snapshot it runs under. `capture` is the file the stub appends its
    * prompt to. The stub answers the key `verdict-accepted`, so the mapping it reads binds that key. It judges a request of its own
@@ -610,6 +667,8 @@ function createHarness(suiteName) {
     gameabilityProbeOf,
     gameabilityLayer,
     severalOraclesLayer,
+    WIDE_BEHAVIORS,
+    wideLayer,
     sealedBriefAgentLayer,
     mappingLayer,
     judgeCalls,
