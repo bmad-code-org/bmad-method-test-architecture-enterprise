@@ -81,7 +81,8 @@ for (const rule of [
   /technical correctness and evidence, then the template and parser contracts, then reviewer comprehension, then style/,
   /actor, action, condition, and expected result/,
   /keep the gap visible as `UNKNOWN`/,
-  /Write each handoff acceptance criterion as one testable statement/,
+  /Write each handoff acceptance criterion that TEA authors as one testable statement/,
+  /A criterion that is a Given\/When\/Then scenario or is quoted from a source keeps its own form and wording/,
   /Split a criterion that promises several responses into one statement per response/,
   /Given\/When\/Then scenarios, and requirements or criteria quoted from sources/,
   /Never add a trigger, actor, threshold, or obligation the sources do not state/,
@@ -231,6 +232,37 @@ function riskLinks(qa) {
   return links;
 }
 
+/** `shall be` with a regular or common irregular past participle. */
+const PASSIVE =
+  /^be\s+(?:\w+(?:ed|en)|sent|made|kept|left|put|set|built|held|told|sold|paid|read|run|shown|known|done|found|lost|met|brought|bought|caught|spent|cut|shut|won|begun|stuck|struck|dealt|meant|led|fed|bound|said)\b/;
+/** Words that can follow `and` inside one response: determiners, pronouns, numbers and connectives. */
+const NOT_A_VERB = new Set([
+  'a',
+  'an',
+  'the',
+  'its',
+  'their',
+  'each',
+  'every',
+  'all',
+  'no',
+  'any',
+  'one',
+  'two',
+  'both',
+  'it',
+  'with',
+  'without',
+  'only',
+  'exactly',
+  'at',
+  'in',
+  'on',
+  'for',
+  'from',
+  'to',
+]);
+
 /** Every handoff acceptance criterion that breaks the contract's form, as readable problems. */
 function acceptanceCriteriaProblems(handoff, qa) {
   const heading = '\n### P0/P1 Test Scenarios → Story Acceptance Criteria\n';
@@ -268,7 +300,10 @@ function acceptanceCriteriaProblems(handoff, qa) {
         : ''
       : subject;
     if (actor.replace(/^\s*then\b/, '').trim() === '') found.push(`${scenario} names no actor`);
-    if (/^be\s+\w+(?:ed|en)\b/.test(response)) found.push(`${scenario} states a passive response`);
+    if (PASSIVE.test(response)) found.push(`${scenario} states a passive response`);
+    // A second bare verb after `and` or `then` is a second promise under the same `shall`.
+    const second = /(?:,? and|,? then)\s+([a-z]+)\b/.exec(response)?.[1];
+    if (second && !NOT_A_VERB.has(second)) found.push(`${scenario} states 2 responses`);
   }
   return found;
 }
@@ -278,17 +313,32 @@ assert.deepEqual(acceptanceCriteriaProblems(system.handoff, system.qa), [], 'the
 const handoffCase = cases.get('handoff');
 const unlinkedQa = system.qa.replace(/(\| P0-001 .*?\| API +\| )R-001( +\|)/, '$1-    $2');
 assert.notEqual(unlinkedQa, system.qa, 'the unlinked-scenario mutation did not apply');
-// Valid forms: an unlinked scenario with no risk ID, a repository name as actor, a trigger holding a comma.
+// Valid forms: an unlinked scenario with no risk ID, a repository name as actor, a trigger holding a comma,
+// and a single response joined by `and`.
 const validForms = handoffCase.after
   .replace(
     '- P0-001 (R-001): When a batch fails partway, the Ledger Export Service shall',
     '- P0-001: When a batch fails partway, LedgerExportWorker shall',
   )
-  .replace("When a request for tenant B's export carries", "When a request for tenant B's export, signed or not, carries");
+  .replace("When a request for tenant B's export carries", "When a request for tenant B's export, signed or not, carries")
+  .replace('respond `401` with the body', 'respond `401` and the body');
 assert.notEqual(validForms, handoffCase.after, 'the valid-forms mutation did not apply');
 assert.deepEqual(acceptanceCriteriaProblems(validForms, unlinkedQa), [], 'a valid acceptance criterion form was rejected');
 const criterionBreaks = {
   'merged criteria': [(text) => text.replace(/file\.\n- P0-002 \(R-002\): When/, 'file, and when'), 'P0-001 states 2 responses'],
+  'two responses under one shall': [
+    (text) =>
+      text.replace('shall leave no consumer-visible file.', 'shall leave no consumer-visible file and send a failure notification.'),
+    'P0-001 states 2 responses',
+  ],
+  'irregular passive response': [
+    (text) =>
+      text.replace(
+        'the Ledger Export Service shall leave no consumer-visible file',
+        'the Ledger Export Service shall be sent a failure notification',
+      ),
+    'P0-001 states a passive response',
+  ],
   'criterion with no actor': [
     (text) => text.replace('When a batch fails partway, the Ledger Export Service shall leave', 'When a batch fails partway shall leave'),
     'P0-001 names no actor',

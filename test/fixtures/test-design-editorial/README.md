@@ -28,7 +28,7 @@ The pairs are written by hand.
 They prove the contract's invariants can be checked and that the checks catch a broken edit.
 They say nothing about how well a model follows the contract; that needs a separately run evaluation.
 Parsed-field equality covers the scored fields only, so the review table above covers conditions, assertions and uncertainty.
-The acceptance criterion check counts `shall` per statement, so it catches a merged criterion; a single `shall` followed by two responses still needs a reviewer.
+The acceptance criterion check counts `shall` per statement and reads a bare verb after `and` or `then` as a second response. It recognizes regular past participles and a list of common irregular ones. A second response phrased another way, or a rarer irregular participle, still needs a reviewer.
 
 ## Provenance
 
