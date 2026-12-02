@@ -42,7 +42,8 @@ const { regularFileBytes } = require('./score-inputs');
 const { privateRootBase, privateRootIn, treeDigest } = require('./workspace');
 
 const REUSE_FILE = 'reuse.json';
-const REUSE_SCHEMA_VERSION = 2;
+/** The format of `reuse.json`, a record TEA alone writes and reads; a change to its fields or its key moves it. */
+const REUSE_RECORD_FORMAT = 2;
 /** The file beneath the user's private root (`workspace.js`) that holds the key every reuse record is signed with. */
 const SIGNING_FILE = 'reuse-signing.key';
 const INVOCATION = /^\d{8}T\d{9}Z-[0-9a-f]{8}$/;
@@ -255,7 +256,7 @@ function qualificationKey({
   const environmentNames = [...new Set(entries.flatMap((entry) => entry.environmentKeys ?? []))].sort();
   const digest = (value) => digestBytes(Buffer.from(canonical(value)));
   const inputs = {
-    schemaVersion: REUSE_SCHEMA_VERSION,
+    format: REUSE_RECORD_FORMAT,
     evaluationId: evaluation.evaluationId,
     probe: fileDigest(folder, file, digestBytes),
     mutation: fileDigest(folder, `mutations/${probe.qualification.mutation}.mutation.json`, digestBytes),
@@ -305,7 +306,7 @@ function findReusable({ runsDirectory, invocationId, probeId, key, digestBytes, 
     } catch {
       continue;
     }
-    if (record?.schemaVersion !== REUSE_SCHEMA_VERSION || record.key !== key || record.probeId !== probeId) continue;
+    if (record?.format !== REUSE_RECORD_FORMAT || record.key !== key || record.probeId !== probeId) continue;
     if (!signatureHolds(record, signing)) continue;
     if (record.files === null || typeof record.files !== 'object') continue;
     const files = new Map();
@@ -341,7 +342,7 @@ function findReusable({ runsDirectory, invocationId, probeId, key, digestBytes, 
 function reuseRecord({ probeId, key, inputs, files, mutatedDigest, preDigest, digestOf, signing = signingKey() }) {
   if (signing === null) return null;
   const record = {
-    schemaVersion: REUSE_SCHEMA_VERSION,
+    format: REUSE_RECORD_FORMAT,
     probeId,
     key,
     inputs,

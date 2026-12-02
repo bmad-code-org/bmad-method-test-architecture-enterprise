@@ -256,6 +256,7 @@ See [`preflight`](/docs/reference/tea-evaluate-cli.md#preflight).
 ## Step 6: Run the Evaluation
 
 `run` repeats the preflight, then runs every arm the probes need: the clean arm against the skill as it is, and the mutated arm against the skill with `M-001` applied.
+Its qualification of `P-002` is the one `preflight` just made, reused because nothing it read has changed, so it calls the skill only for the legs and the trials.
 Each arm runs three trials, each in a fresh disposable copy.
 
 ```bash
@@ -265,7 +266,7 @@ node cli/evaluate.js run --evaluation "$PROJECT/evaluation"
 You should see:
 
 ```text
-tea-evaluate run: probes/P-002.probe.json: qualified; the restored digest matched and the baseline passed again
+tea-evaluate run: probes/P-002.probe.json: qualified from run …, whose inputs had the same key; no target call was made
 tea-evaluate run: probes/P-001.probe.json: qualified; its baseline passed
 tea-evaluate run: probes/P-003.probe.json: qualified; its baseline passed
 tea-evaluate run: clean: trial 1 of 3
