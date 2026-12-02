@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.10.0] - 2026-12-02
+
 ### Added
 
 - A mutated arm's scored trials run only the steps its probes' oracles read (the qualification scope, over every probe the mutation seeds) when every operation declares `stateChangeMarker: false`, the deterministic evaluator judges the trials and the contract declares no rubric. Each such set is marked `"oracleScope": "probe"` in `trial-sets.json`, and `score`, its in-process re-score and the `ci` replay call `eval-quality score --oracle-scope probe`, so the oracles of other behaviors are recorded out of scope and the verdict and comparability stand on the probe's own. `score` refuses (exit 10) a set that claims the scope for an arm whose trials ran the whole plan. The clean arm keeps the whole plan. `estimate` and the `--max-calls` hold count each arm's own steps: one adopter's development run drops from 404 to 428 target invocations to 124 to 148.
