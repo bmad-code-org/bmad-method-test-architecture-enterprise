@@ -2897,4 +2897,5 @@ module.exports = {
   TEA_MANIFEST,
   checkEvaluation,
   checkWarnings,
+  corpusLintWarnings,
 };

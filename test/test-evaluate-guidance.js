@@ -3590,7 +3590,6 @@ function checkRunGuidance(guide, failures) {
   )
     failures.push('run.md AD-20 private package example changed');
   const expectedCommands = [
-    'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate auto --evaluation <evaluation-folder> --partition development --budget <n>',
     'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate check --evaluation <evaluation-folder>',
     'npm exec --prefix {tea_evaluations_folder} -- tea-evaluate estimate --evaluation <evaluation-folder> --partition development',
     'npm exec --prefix {tea_evaluations_folder} -- eval-quality compile --in <evaluation-folder>/contract.json --out <evaluation-folder>/compiled-contract.json',

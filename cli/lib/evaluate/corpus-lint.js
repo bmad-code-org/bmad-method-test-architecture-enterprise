@@ -22,7 +22,7 @@
  *     none of its `pattern`s, so the clean target can never give it.
  *
  * Every result is a warning: `check`'s exit is unchanged. `evaluation.json` `corpusLint.allow` records the ones an adopter has
- * reviewed, each with a reason; `tea-evaluate auto` spends no call while one stands unallowed. The lint never opens the
+ * reviewed, each with a reason; `tea-evaluate run` makes no call while one stands unallowed. The lint never opens the
  * held-out plan and never reads a held-out probe, so no warning quotes held-out material.
  */
 

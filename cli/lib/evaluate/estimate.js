@@ -453,7 +453,7 @@ async function estimateView({ engine, folder, evaluation, contract, selectedProb
       ...preflight,
       // `reusable` is the part of the controlled-mutation qualification's maximum a run after a qualification of the same inputs
       // can reuse (`reuse.js`), and `byProbe` each reusable probe's share (a probe bound to a principal is in neither);
-      // `tea-evaluate auto` budgets its full run with the probes its smoke stage actually left reusable taken out.
+      // a budgeted preflight or run takes out the shares of the probes it finds reusable (`preflight.js`).
       qualification: { ...qualification, reusable, byProbe: qualificationByProbe },
       legs,
       cleanArmRetries: retryArms,

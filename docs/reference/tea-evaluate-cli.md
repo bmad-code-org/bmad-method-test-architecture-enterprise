@@ -7,7 +7,7 @@ description: 'Commands, exit codes, a platform checklist and a command sequence 
 
 `tea-evaluate` is the runtime behind the Evaluate skill (`bmad-tea-evaluate`).
 It validates an evaluation folder, estimates the target calls a run makes, qualifies each seeded probe in a disposable workspace, runs every arm a probe needs as sealed trial sets, scores them through `eval-quality score`, compares the result with a committed baseline and runs the checks of one CI tier from the evaluation's own plan.
-Ten subcommands cover those jobs, and `auto` runs the live ones as one budgeted ladder. A tenth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
+Nine subcommands cover those jobs. A tenth, opt-in `experiment` command analyzes supported saved Test Design records or prepares a bounded proposal.
 TEA also ships `tea-skill-runner`, the command an evaluation registers to run a skill.
 
 | Command                   | What it does                                                                      | Exit codes                           |
@@ -15,7 +15,6 @@ TEA also ships `tea-skill-runner`, the command an evaluation registers to run a 
 | [`check`](#check)         | Validates the folder and lists every authoring defect                             | 0, 10, 12, 64                        |
 | [`digest`](#digest)       | Writes `corpus-index.json` and prints a digest                                    | 0, 10, 12, 64                        |
 | [`estimate`](#estimate)   | Prints the fewest and the most target invocations of `preflight` and `run`        | 0, 10, 12, 64                        |
-| [`auto`](#auto)           | Checks, lints, qualifies each probe, runs and scores, within one call budget      | 0, 2, 3, 4, 5, 10, 11, 12, 64        |
 | [`preflight`](#preflight) | Qualifies each seeded probe and drives the preflight legs against the real target | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`run`](#run)             | Runs the preflight, then every arm a probe needs, and seals the trials            | 0, 3, 4, 5, 10, 11, 12, 64           |
 | [`status`](#status)       | Reads a run's current progress; `--follow` reports updates until it ends          | 0, 12, 64                            |
@@ -68,13 +67,7 @@ Check the host before the first live command:
 ## A typical sequence
 
 This sequence runs an evaluation folder that already exists; the Evaluate skill writes the folder with you (see [Evaluate a Skill or Agent](/docs/how-to/evaluate/evaluate-a-skill-or-agent.md)).
-The shortest path is one command, which checks, qualifies, runs and scores within a call budget and stops with one report:
-
-```bash
-npm exec --prefix evals -- tea-evaluate auto --evaluation evals/my-evaluation --budget 200
-```
-
-[`auto`](#auto) describes the ladder. The same work, one command at a time, from the project root:
+Run it from the project root:
 
 ```bash
 npm exec --prefix evals -- tea-evaluate digest --evaluation evals/my-evaluation
@@ -84,7 +77,8 @@ npm exec --prefix evals -- tea-evaluate run --evaluation evals/my-evaluation --m
 ```
 
 `estimate` prints how many times `preflight` and `run` can launch the target, and `--max-calls` makes `run` refuse to start when its maximum is over your budget.
-`run` starts with the whole preflight, so a separate `preflight` is an optional diagnostic step: it qualifies the probes and drives the preflight legs without running trials.
+`run` is the whole ladder: it lints the corpus, holds the call budget (`--max-calls`, or `evaluation.json` `maxCalls`), qualifies every seeded probe and reports every one that fails together, then runs the preflight legs and the trials, and stops with one report (see [The run ladder](#the-run-ladder)).
+A separate `preflight` is an optional diagnostic step: it qualifies the probes and drives the preflight legs without running trials.
 Under a `partitionPlan`, add `--partition development` to `run` while you author and `--partition held-out` after the development review; omitted, `run` runs both partitions.
 `run` prints its invocation ID as it starts and again on its last line, and keeps its records under `runs/<invocationId>/`.
 Capture the ID right after the run, while that directory is the newest entry under `runs/`, and name the run explicitly in the commands that follow:
@@ -367,7 +361,7 @@ warning: contract.json: [answer-leak] step development-cases, case unbound-resul
 ```
 
 Record a warning you have reviewed in `evaluation.json` `corpusLint.allow`, each entry naming its `rule`, optionally the `step`, `case` or `probe` it covers, and the `reason` (see [the manifest](/docs/reference/tea-evaluate-manifest.md)).
-[`auto`](#auto) spends no call while a warning stands that `allow` does not name.
+[`run`](#the-run-ladder) makes no call while a warning stands that `allow` does not name.
 
 ## target-findings
 
@@ -522,54 +516,6 @@ The maximum adds one clean arm for each intermittent clean-arm failure the run m
 `partition` is `both` for an evaluation with no `partitionPlan`.
 `--max-calls` on `preflight` and `run` holds a command to this maximum before it starts.
 
-## auto
-
-`auto` takes a checked folder to a scored run as one command with one call budget, and stops with one report at the first rung that fails or would pass the budget.
-
-Synopsis, with optional arguments in brackets:
-
-```text
-tea-evaluate auto --evaluation <path> --budget <calls> [--partition development|held-out] [--accept] [--from-working-tree] [--no-reuse] [--seed <value>]
-```
-
-Example, for the development partition of an evaluation that declares a `partitionPlan`:
-
-```bash
-npm exec --prefix evals -- tea-evaluate auto --evaluation evals/my-evaluation --partition development --budget 150
-```
-
-| Option                | Meaning                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--evaluation <path>` | The evaluation folder, or its `evaluation.json`. Required.                                                                                         |
-| `--budget <calls>`    | The most target invocations the ladder may make. Required. A rung whose maximum would pass what is left is not started.                            |
-| `--partition <name>`  | `development` or `held-out`. Required when `evaluation.json` declares a `partitionPlan`.                                                           |
-| `--accept`            | Accept the scored run with `compare --accept --allow-gaps`, which also sets a pending CI plan to accepted. Review a scored run before you pass it. |
-| `--from-working-tree` | Evaluate the working tree, as `preflight` and `run` do.                                                                                            |
-| `--no-reuse`          | Qualify every seeded probe again instead of reusing an earlier qualification.                                                                      |
-| `--seed <value>`      | The matcher seed the smoke rung and the run share, recorded in `run.json`. A fresh one by default; both rungs always use the same one.             |
-
-The rungs:
-
-1. `check` and the [corpus lint](#corpus-lint), offline. A finding, or a lint warning `corpusLint.allow` does not name, exits 10 with no call made.
-2. The [estimate](#estimate) of the partition. A budget below the smoke rung's maximum exits 64 with nothing started.
-3. Smoke: every seeded probe of the partition qualified on its own. A probe that does not qualify is recorded and the next one runs, so one report names every failing probe; no leg or trial runs while one fails.
-4. The full `run`, with what is left of the budget as its `--max-calls`, whose seeded qualifications are the smoke rung's, [reused](#reuse-scoped-arms-and-the-clean-arm-tolerance) under the same key, so it calls only its legs, its clean controls and its trials. It starts only when its maximum, less the qualifications the smoke rung left a signed reuse record for, fits the budget left; a probe whose steps bind a principal, or every probe under `--no-reuse`, is counted at its full qualification.
-5. `score`, which launches no target.
-6. With `--accept`, the accept.
-
-Each rung keeps its own exit codes, and `auto` exits with the code of the rung it stopped on. A ladder that finished exits with eval-quality's verdict from `score`, accepted or not: 0 PASS, 2 FAIL, 3 insufficient evidence.
-The report names each rung, its exit and the target invocations it made, read from `run.json` `targetInvocations`, and ends with the next command; a stop adds its [triage](#triage) lines.
-
-```text
-check: exit 0, no authoring defect; no call made
-estimate: smoke up to 6, run up to 13 with the smoke's qualifications reused (18 without), against a budget of 40
-smoke: exit 0, 3 target invocation(s); 1 seeded probe(s) qualified; no preflight leg ran, since this was the qualification stage alone
-run: exit 0, 12 target invocation(s), 20261202T101500000Z-0a1b2c3d
-score: exit 0, no target call; 2 probe(s) scored
-next: review the scores, then tea-evaluate compare --evaluation evals/my-evaluation --run 20261202T101500000Z-0a1b2c3d --accept --allow-gaps
-tea-evaluate auto: the ladder finished: run 20261202T101500000Z-0a1b2c3d scored; 15 of 40 target invocation(s) spent (exit 0, evals/my-evaluation/runs/20261202T101500000Z-0a1b2c3d)
-```
-
 ## preflight
 
 `preflight` qualifies each seeded probe in a disposable workspace, drives the preflight legs against the real target and takes the verdict from `eval-quality preflight`.
@@ -577,7 +523,7 @@ tea-evaluate auto: the ladder finished: run 20261202T101500000Z-0a1b2c3d scored;
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition development|held-out] [--probe <probeId>]... [--max-calls <n>]
+tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition development|held-out] [--probe <probeId>]... [--max-calls <n>] [--no-reuse]
 ```
 
 Examples, for an evaluation with no `partitionPlan` and for the development partition of one that declares it:
@@ -594,6 +540,7 @@ npm exec --prefix evals -- tea-evaluate preflight --evaluation evals/my-evaluati
 | `--partition <name>`  | `development` or `held-out`. Required when `evaluation.json` declares a `partitionPlan`; otherwise omitting it qualifies every probe.      |
 | `--probe <probeId>`   | Qualify only this seeded probe, and plan the legs over it alone. Repeat it to name several. `run.json` records them as `probeSelection`.   |
 | `--max-calls <n>`     | Refuse to start, with exit 64, when the preflight can launch the target more than `n` times (see [estimate](#estimate)).                   |
+| `--no-reuse`          | Qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs.                                   |
 
 Exit codes:
 
@@ -716,10 +663,21 @@ The tolerance is a qualification gate of TEA's alone: eval-quality still scores 
 
 It starts with the whole preflight, so a run that cannot qualify its probes stops before the first trial.
 
+### The run ladder
+
+Every `run` is a ladder that stops at the first rung that fails, before the next one spends a call, and ends with one report:
+
+1. `check` and the [corpus lint](#corpus-lint), offline. An authoring finding, or a lint warning `evaluation.json` `corpusLint.allow` does not name, exits 10 with no call made.
+2. The call budget: `--max-calls`, or `evaluation.json` `maxCalls` when the command names none. A run whose [estimate](#estimate) maximum, less the qualifications earlier runs left [reusable](#reuse-scoped-arms-and-the-clean-arm-tolerance), exceeds it exits 64 before any target call.
+3. Every seeded probe qualified, an earlier qualification of the same inputs reused. A probe that does not qualify is recorded and the next one runs, so the stop names every failing probe with its [triage](#triage) and no preflight leg or trial runs while one fails.
+4. The preflight legs, the clean controls and the trials, sealed for `score`.
+
+After a repair, run it again: the probes whose inputs did not change are reused, so the rerun calls only what changed.
+
 Synopsis, with optional arguments in brackets:
 
 ```text
-tea-evaluate run --evaluation <path> [--from-working-tree] [--partition development|held-out] [--seed <value>] [--before-state] [--max-calls <n>]
+tea-evaluate run --evaluation <path> [--from-working-tree] [--partition development|held-out] [--seed <value>] [--before-state] [--max-calls <n>] [--no-reuse]
 ```
 
 Examples, over both partitions and over the development partition with the uncommitted working tree:
@@ -736,7 +694,8 @@ npm exec --prefix evals -- tea-evaluate run --evaluation evals/my-evaluation --p
 | `--partition <name>`  | `development` or `held-out`. Omitted, `run` runs both partitions.                                                                                                                                                        |
 | `--seed <value>`      | Seed the `matcher` bindings of the interaction plan and record the seed in `run.json`. The same seed repeats the same bytes.                                                                                             |
 | `--before-state`      | Record the starting point of a target with known defects: a clean control that declares its defect may fail its baseline. The run is never accepted as a baseline (see [Record a before state](#record-a-before-state)). |
-| `--max-calls <n>`     | Refuse to start, with exit 64, when the run can launch the target more than `n` times, its preflight included (see [estimate](#estimate)).                                                                               |
+| `--max-calls <n>`     | Refuse to start, with exit 64, when the run can launch the target more than `n` times, its preflight included (see [estimate](#estimate)). Overrides `evaluation.json` `maxCalls`.                                       |
+| `--no-reuse`          | Qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs.                                                                                                                 |
 
 Exit codes:
 
@@ -1306,7 +1265,7 @@ A baseline accepted before those forms existed holds absolute paths in its call 
 
 ## Triage
 
-Every `preflight`, `run`, `score`, `ci` and `auto` that ends on an exit other than 0 or 64 prints, after its summary, one `triage:` line per failure: the failure's likely class, the evidence it rests on and the cheapest next command.
+Every `preflight`, `run`, `score` and `ci` that ends on an exit other than 0 or 64 prints, after its summary, one `triage:` line per failure: the failure's likely class, the evidence it rests on and the cheapest next command.
 
 ```text
 triage: instrument: P-025 mutated arm held: O-005 held; M-005 did not change the answer (evidence evals/my-evaluation/runs/<invocationId>/qualification/P-025/baseline-pass.json, ...): another loaded file may still state the rule it removes, or the case text gives the answer (tea-evaluate check prints answer-leak warnings); next: repair the mutation or the case, then tea-evaluate preflight --evaluation evals/my-evaluation --partition development --probe P-025
@@ -1507,8 +1466,8 @@ For `ci`, the final exit is the most severe blocking result in the order given b
 | 1    | `ci`: a gate's policy violation or undocumented exit, ranked after other blocking exits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 2    | A FAIL from eval-quality, passed through by `score` and `ci`. On `release`, `ci` also uses 2 for a breached strength floor.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 3-5  | Engine exits passed through: 3 for failed preflight or Invalid evidence, 4 for a contract defect, 5 for a runtime fault. `score` passes through a stage's exit only when its artifact, exit and reason lines are what the held inputs produce (see [Score input integrity](/docs/explanation/why-evaluate-confines-the-target.md#score-input-integrity)). `ci` passes through the exits of its engine stages. Qualification score faults can become 12.                                                                                                                                                                                                                    |
-| 10   | Authoring or input defect: invalid schemas, references, registry entries, digests, records, baseline inputs, or `ci` plan fields. Dirty runs and before states cannot be accepted as baselines. `auto` also exits 10 on a corpus lint warning `corpusLint.allow` does not name.                                                                                                                                                                                                                                                                                                                                                                                            |
+| 10   | Authoring or input defect: invalid schemas, references, registry entries, digests, records, baseline inputs, or `ci` plan fields. Dirty runs and before states cannot be accepted as baselines. `run` also exits 10 on a corpus lint warning `corpusLint.allow` does not name.                                                                                                                                                                                                                                                                                                                                                                                             |
 | 11   | Evaluation weakness: a probe fails to distinguish its arms, a clean control fails, judge calibration falls below `judgeCalibration.minimumAgreement`, or a sealed-brief agent fails `evaluatorQualification.minimumAgreement`. `ci` also uses 11 for oracle disagreement or a stale baseline on `release`.                                                                                                                                                                                                                                                                                                                                                                 |
 | 12   | infrastructure: a process cannot run, a resource ceiling is exceeded, evidence cannot be verified, or the baseline cannot be swapped safely. For `score`: a staged evidence artifact that fails eval-quality's published schema, names another corpus or carries no outcome for its probe; an input that changed or appeared while a call ran; or a call whose staged artifact, exit or `eval-quality:` diagnostic lines the held inputs do not reproduce. For evaluator qualification: an input that changed or was not the bytes the runtime wrote, or a staged artifact, exit or `eval-quality:` line the held bytes do not give. `ci` uses it when a check cannot run. |
 | 13   | `ci`: evaluation evidence drift. Replaying the committed baseline changed, added, or omitted verdicts, evidence artifacts, score call records, strength aggregates, or floors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, an invalid `ci` tier, a `--max-calls` budget below the command's maximum target invocations, or an `auto --budget` below the next rung's maximum. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                           |
+| 64   | Usage or wiring error: missing or malformed arguments, missing evaluation or run, an invalid `ci` tier, or a `--max-calls` (or `evaluation.json` `maxCalls`) budget below the command's maximum target invocations. Engine stages' usage exits pass through where the command section specifies.                                                                                                                                                                                                                                                                                                                                                                           |

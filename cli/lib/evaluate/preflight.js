@@ -88,7 +88,7 @@ const path = require('node:path');
 
 const { admissionRefusal, armVerdict, referenceTo } = require('./admission');
 const { causeNote, faultRecord, hostEnvironmentPort, persistableRequest, reasonNote, runArm, targetInvocations } = require('./arm');
-const { TEA_MANIFEST, checkEvaluation } = require('./check');
+const { TEA_MANIFEST, checkEvaluation, corpusLintWarnings } = require('./check');
 const { confines, layerPrefix, selectConfinement } = require('./confinement');
 const { chanceMountNotes, lossyLegs, mountRefusal, mountsOfEveryLeg } = require('./isolation-allowlist');
 const { MANIFEST_NAME } = require('./folder');
@@ -661,8 +661,9 @@ async function pipeline(
     progressIntervalMs = 30_000,
     progressStartedAt,
     reuse = true,
-    keepGoing = false,
-    qualifyOnly = false,
+    // A run qualifies every seeded probe before it stops on one that fails, so one report names them all and no leg or trial
+    // runs while one fails; a preflight stops at the first.
+    keepGoing = command === 'run',
   },
   state,
 ) {
@@ -677,6 +678,22 @@ async function pipeline(
   }
 
   const evaluation = readJson(path.join(folder, MANIFEST_NAME));
+  // A run starts only over a corpus the lint passes (`corpus-lint.js`): a warning `evaluation.json` `corpusLint.allow` does not
+  // name stops it before any call, since a leaking case, a call scored against many cases or an open action vocabulary is what
+  // turns a full run into a wasted one. `check` reports the same warnings with no change to its exit.
+  if (command === 'run') {
+    const lint = corpusLintWarnings(folder, findings);
+    if (lint.length > 0) {
+      return new PreflightOutcome({
+        stage: 'check',
+        exitCode: 10,
+        message: `${lint.length} corpus lint warning(s) stand, so the run made no call; resolve each, or record it in evaluation.json corpusLint.allow with a reason`,
+        findings: lint,
+      });
+    }
+  }
+  // The call budget: --max-calls, or `evaluation.json` `maxCalls` when the command names none.
+  if (maxCalls === undefined && Number.isInteger(evaluation.maxCalls)) maxCalls = evaluation.maxCalls;
   // The contract this partition runs, derived once and before anything starts (Story 1.51): every launch, the run's
   // contract.json, the compiled contract, the sealed brief and every artifact after them carry its steps and no others.
   // With no partitionPlan these are the folder's own bytes, and a development run never opens the held-out plan.
@@ -882,7 +899,6 @@ async function pipeline(
       reuse,
       deferredBudget,
       keepGoing,
-      qualifyOnly,
       probeSelection,
       httpPort,
       confinement,
@@ -949,7 +965,6 @@ async function runInWorkspaces({
   reuse,
   deferredBudget = null,
   keepGoing,
-  qualifyOnly,
   probeSelection,
   httpPort,
   confinement,
@@ -1197,7 +1212,7 @@ async function runInWorkspaces({
   };
   // Reuse records wait for the qualification stage's tree check: a stage whose tree changed leaves none behind.
   const pendingRecords = [];
-  // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify is recorded and the next one runs.
+  // Under keepGoing (every run) a probe that does not qualify is recorded and the next one runs.
   const unqualified = [];
   // The earlier qualifications a deferred call budget was held against, looked up once and used as found.
   const foundEarlier = new Map();
@@ -1368,8 +1383,7 @@ async function runInWorkspaces({
   };
   if (seeded.length > 0) {
     for (const entry of seeded) {
-      // Under keepGoing (`tea-evaluate auto`'s smoke stage) a probe that does not qualify, on any route, is recorded and the
-      // next one runs.
+      // Under keepGoing (every run) a probe that does not qualify, on any route, is recorded and the next one runs.
       let stopped;
       try {
         stopped = await qualifyEntry(entry);
@@ -1380,7 +1394,7 @@ async function runInWorkspaces({
       if (stopped === undefined) continue;
       if (!(keepGoing && [10, 11, 12].includes(stopped.exitCode))) return stopped;
       unqualified.push(stopped);
-      log(`${entry.file}: did not qualify (exit ${stopped.exitCode}); the next probe runs, as --keep-going asks`);
+      log(`${entry.file}: did not qualify (exit ${stopped.exitCode}); the next probe runs, so one stop names every failing probe`);
     }
     treeUnchanged('qualification');
     for (const { path: relative, record } of pendingRecords) writer.writeJson(relative, record);
@@ -1395,16 +1409,6 @@ async function runInWorkspaces({
         (run.refused ?? []).length > 0 ? `; ${run.refused.length} refused (refused/)` : '',
       ].join('')}\n${unqualified.map((entry) => entry.message).join('\n')}`,
       failures: unqualified.flatMap((entry) => entry.failures),
-    });
-  }
-  if (qualifyOnly) {
-    run.qualifyOnly = true;
-    writeRun();
-    const reusedCount = (run.reused ?? []).length;
-    return outcome({
-      stage: 'qualification',
-      exitCode: 0,
-      message: `${qualified.length} seeded probe(s) qualified${reusedCount > 0 ? `, ${reusedCount} of them reused from earlier runs` : ''}; no preflight leg ran, since this was the qualification stage alone`,
     });
   }
   // Each gameability probe qualified over its degenerate response, launching nothing, so

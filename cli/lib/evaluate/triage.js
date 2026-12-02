@@ -1,5 +1,5 @@
 /**
- * Triage on a stop: every `preflight`, `run`, `score`, `ci` and `auto` that ends on an exit other than 0 prints, for each failure
+ * Triage on a stop: every `preflight`, `run`, `score` and `ci` that ends on an exit other than 0 prints, for each failure
  * it holds, the failure's likely class, the evidence it rests on and the cheapest next command.
  *
  *   - `infrastructure`: the target could not run or answer (an infrastructure exit, the unparsable state of a reply no schema
@@ -212,22 +212,20 @@ function scoreLines({ folder, outcome, evaluation, partition }) {
  * The triage lines for one command's outcome; none for an outcome that passed.
  *
  * @param {object} options
- * @param {string} options.command `preflight`, `run`, `score`, `ci` or `auto`
+ * @param {string} options.command `preflight`, `run`, `score` or `ci`
  * @param {object} options.outcome the command's outcome
  * @param {string} options.folder the resolved evaluation folder
  * @param {string} options.evaluation the `--evaluation` value as the caller gave it, for the next commands
  * @param {string} [options.partition]
- * @param {number|string} [options.budget] `auto`'s --budget, which its rerun command carries
  * @returns {string[]}
  */
-function triageLines({ command, outcome, folder, evaluation, partition, budget }) {
+function triageLines({ command, outcome, folder, evaluation, partition }) {
   if (outcome === null || outcome === undefined || outcome.exitCode === 0 || outcome.exitCode === 64) return [];
   const record = outcome.runDirectory ? runRecord(outcome) : null;
   const scope = partitionArgs(record, partition);
   const lines = [];
   for (const failure of outcome.failures ?? []) lines.push(...failureLines({ failure, evaluation, partition: scope }));
-  // `auto` stopped at its score rung carries the score's entries, read the same way.
-  if (command === 'score' || command === 'auto') lines.push(...scoreLines({ folder, outcome, evaluation, partition: scope }));
+  if (command === 'score') lines.push(...scoreLines({ folder, outcome, evaluation, partition: scope }));
   if (lines.length === 0 && outcome.stage === 'engine')
     lines.push(...engineLines({ folder, message: outcome.message, evaluation, partition: scope }));
   if (lines.length === 0 && [2, 3].includes(outcome.exitCode) && outcome.stage === 'verdict') {
@@ -236,8 +234,7 @@ function triageLines({ command, outcome, folder, evaluation, partition, budget }
   if (lines.length > 0) return lines;
   const summary = String(outcome.message ?? '').split('\n')[0];
   const where = outcome.runDirectory ? ` (${path.relative(folder, outcome.runDirectory).split(path.sep).join('/')})` : '';
-  // `auto` needs its --budget again to run at all.
-  const again = commandOf(evaluation, command, command === 'auto' && budget !== undefined ? [...scope, '--budget', String(budget)] : scope);
+  const again = commandOf(evaluation, command, scope);
   switch (outcome.exitCode) {
     case 10: {
       return [line('instrument', 'authoring', `${summary}${where}`, commandOf(evaluation, 'check'))];

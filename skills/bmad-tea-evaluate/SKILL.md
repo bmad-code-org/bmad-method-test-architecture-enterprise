@@ -130,7 +130,7 @@ Scaffold the runner and scoring policy. Load `references/harness.md`.
 
 ### Stage 10: Run
 
-Run the clean and mutated arms and score them through the ladder, once the evaluator, the mutations and the harness of Stages 7 to 9 are final, after one budget question: ask the adopter for a call budget and run `npm exec --prefix {tea_evaluations_folder} -- tea-evaluate auto --evaluation <evaluation-folder> --partition development --budget <n>` (for TeA's own package, `node cli/evaluate.js auto` with the same arguments from the repository root). It lints the corpus offline, then runs the estimate, a smoke rung that qualifies every seeded probe on its own, the run with those qualifications reused and the score, stops before any rung the budget cannot cover, and prints one report (`## Run the ladder with auto` in `references/run.md`). Run a rung by hand only when a `triage:` line names it; a stop for budget (exit 64) names the budget the next rung needs. Load `references/run.md`.
+Run the clean and mutated arms with `tea-evaluate run`, which is the whole ladder (lint, budget, every seeded probe qualified, then the trials) and stops with one report, then score them. Load `references/run.md`.
 
 ### Stage 11: Gaps
 

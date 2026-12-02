@@ -20,25 +20,16 @@ In `{tea_evaluations_folder}`, create a private `package.json` with TeA and eval
 { "private": true, "devDependencies": { "eval-quality": "latest", "bmad-method-test-architecture-enterprise": "latest" } }
 ```
 
-## Run the ladder with auto
+## The run ladder
 
-`tea-evaluate auto` is the default path from a checked folder to a scored development run: one command, one budget, one report. Ask the adopter once for the call budget, then run it and report what it prints; do not run `estimate`, `preflight`, `run` and `score` by hand unless a stop asks for one of them.
-
-```sh
-npm exec --prefix {tea_evaluations_folder} -- tea-evaluate auto --evaluation <evaluation-folder> --partition development --budget <n>
-```
-
-The ladder runs these rungs and stops at the first that fails or would pass the budget:
+`tea-evaluate run` is the ladder from a checked folder to sealed trials, with one report; it needs no other command and no choice from the adopter. It stops at the first rung that fails:
 
 1. `check` with the corpus lint, offline. Every lint warning (`answer-leak`, `corpus-fanout`, `probe-fanout`, `open-vocabulary`, `vocabulary-mismatch`) stops it with exit 10 before any call. Repair the case, step or schema, or record a reviewed warning in `evaluation.json` `corpusLint.allow` with the adopter's reason.
-2. The estimate. A budget below the smoke rung's maximum exits 64 with the figure it needs.
-3. Smoke: every seeded probe qualified on its own. A probe that fails does not stop the others, so one report names every failing probe with its triage.
-4. The full `run`, with what is left of the budget as its `--max-calls`. Each qualification the smoke made is reused (the same key: same probe, mutation, steps, target bytes, registry, model and policy), so the run calls only its legs, its clean controls and its trials. It starts only when its maximum, less the qualifications actually found reusable, fits what is left.
-5. `score`, which calls no target.
+2. The call budget: `--max-calls`, or `evaluation.json` `maxCalls` when the command names none. A run whose maximum, less the qualifications earlier runs left reusable, exceeds it exits 64 before any target call, and its message names the maximum.
+3. Every seeded probe qualified. A probe that fails does not stop the others, so one stop names every failing probe with its triage, and no leg or trial runs while one fails. A qualification an earlier run made under the same key (same probe, mutation, steps, target bytes, registry, model and policy) is reused with no call.
+4. The preflight legs, the clean controls and the trials.
 
-Add `--accept` once the adopter has reviewed a previous scored run and agreed that the next clean one becomes the baseline: the ladder then accepts it with `compare --accept --allow-gaps` and sets a pending CI plan to accepted. Every rung keeps its own exit codes, and `auto` exits with the code of the rung it stopped on.
-
-A budget stop (exit 64) prints no triage: its message names the budget the next rung needs, so ask the adopter for that budget and rerun `auto`. Every other stop prints `triage:` lines: each failure's class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command, usually `preflight --probe <probeId>`. Route each through `references/gaps.md` `## Read the triage`. After a repair, run `auto` again: probes whose inputs did not change are reused, so the rerun calls only what changed. Run `--partition held-out` the same way after the development review.
+A budget stop (exit 64) prints no triage: its message names the maximum, so record the adopter's budget in `evaluation.json` `maxCalls` or pass `--max-calls`. Every other stop prints `triage:` lines: each failure's class (`infrastructure`, `instrument` or `possible-target`), its evidence files and the cheapest next command, usually `preflight --probe <probeId>`. Route each through `references/gaps.md` `## Read the triage`. After a repair, run `run` again: probes whose inputs did not change are reused, so the rerun calls only what changed.
 
 ## Check, compile, seal and preflight
 

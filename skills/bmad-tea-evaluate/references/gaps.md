@@ -44,7 +44,7 @@ The same test holds for every target kind. Only the artifact a fix lands in chan
 
 ## Read the triage
 
-Every `preflight`, `run`, `score`, `ci` and `auto` that stops prints one `triage:` line per failure: its likely class, the evidence it rests on and the cheapest next command. Start every classification from those lines, then confirm it in the cited files.
+Every `preflight`, `run`, `score` and `ci` that stops prints one `triage:` line per failure: its likely class, the evidence it rests on and the cheapest next command. Start every classification from those lines, then confirm it in the cited files.
 
 - `infrastructure`: the target could not run or answer, including the `unparsable` state (no reply met the registry entry's `outputSchema` after one retry). Nothing about behavior is known, so there is nothing to classify: rerun the command it names. Seeded probe qualifications made earlier under the same inputs are reused and make no qualification call, so the failed probe qualifies again; the legs, the clean controls and the scored trials of a `run` always run again.
 - `instrument`: a mutated arm that held, a seeded fault eval-quality did not see fire, an authoring defect or a probe the score could not decide. Repair the mutation, witness, case or oracle (`## Map discipline and preflight checks to repairs`), check that the corpus lint is clean, and prove the probe alone with `preflight --probe <probeId>`.

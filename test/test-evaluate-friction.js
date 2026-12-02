@@ -5,7 +5,7 @@
  * - the corpus lint (`corpus-lint.js`): an expected action named verbatim, as its words or quoted in its own case; a vocabulary
  *   list and an echoed argument that are no leak; a call scored against many cases or behaviors; a probe scored against many
  *   cases; an action-sequence oracle with no output schema, and an expected action outside the schema; `allow`; `check` prints
- *   the warnings and keeps its exit; `auto` stops on one before any launch;
+ *   the warnings and keeps its exit; `run` stops on one before any launch;
  * - structured output in `tea-skill-runner` (`structured-output.js`): the claude adapter's `--json-schema` and its validated
  *   value; one retry of an unparsable reply; a second unparsable reply exits 6 with the marker; the runtime records the
  *   `unparsable` state and its triage;
@@ -13,7 +13,8 @@
  *   exits 11, `maxFailures: 0`, and a clean control's arm retried;
  * - qualification scope (`arm-scope.js`) and reuse (`reuse.js`): a stateless plan narrowed to a probe's steps, a changed input
  *   that is never reused, evidence edited after the fact that is never reused, `--no-reuse`;
- * - `auto`: the whole ladder, a budget too small, a failing probe stopped at smoke with its triage, `--accept`;
+ * - the run ladder: every failing seeded probe reported together with no leg or trial run, a `--max-calls` that fits only with
+ *   reuse refused until the qualifications are reusable, and `evaluation.json` `maxCalls`;
  * - per-probe baselines and a pending CI plan: `compare --accept --allow-gaps`, the pr tier enforcing the accepted probes, a
  *   plan pending its baseline exiting 0 with `pending-baseline`, the accept setting it to accepted, and a removed baseline then
  *   exiting 64.
@@ -259,12 +260,12 @@ function checkLintThroughCli() {
   const checked = test.cli(project.folder, 'check', [], project.env);
   assert.equal(checked.status, 0, checked.output);
   assert.match(checked.stderr, /^warning: contract\.json: \[answer-leak\] step judge-run: the request text names "verdict: accepted"/m);
-  const auto = test.cli(project.folder, 'auto', ['--budget', '100'], project.env);
-  assert.equal(auto.status, 10, auto.output);
-  assert.match(auto.stdout, /\[answer-leak\]/);
-  assert.match(auto.stdout, /stopped at check: 1 corpus lint warning\(s\) stand; 0 of 100/);
-  assert.match(auto.stdout, /^triage: instrument: /m);
-  assert.equal(launches(project), 0, 'auto launched the target over a lint warning');
+  const ran = test.cli(project.folder, 'run', [], project.env);
+  assert.equal(ran.status, 10, ran.output);
+  assert.match(ran.output, /\[answer-leak\]/);
+  assert.match(ran.output, /1 corpus lint warning\(s\) stand, so the run made no call/);
+  assert.match(ran.output, /^triage: instrument: /m);
+  assert.equal(launches(project), 0, 'run launched the target over a lint warning');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -580,58 +581,62 @@ function checkScopedQualification() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// auto
+// The run ladder
 
-function checkAuto() {
-  const project = test.project('auto', () => {}, { marker: true });
+/** A second seeded probe on the same mutation, with a leg of its own. */
+function secondSeededProbe(folder) {
+  const probe = read(path.join(folder, 'probes', 'P-002.probe.json'));
+  probe.probeId = 'P-003';
+  probe.defects[0].defectId = 'D-002';
+  probe.defects[0].manifestationWitness.legId = 'manifest-lenient-again';
+  probe.defects[0].manifestationWitness.relation.operands[0].pointer = '/interactions/manifest-lenient-again/stdout';
+  write(path.join(folder, 'probes', 'P-003.probe.json'), probe);
+}
+
+function checkRunLadder() {
+  const project = test.project('ladder', ({ folder }) => secondSeededProbe(folder), { marker: true });
   const estimate = JSON.parse(test.cli(project.folder, 'estimate', [], project.env).stdout).partitions[0];
+  assert.deepEqual(Object.keys(estimate.preflight.qualification.byProbe).sort(), ['P-002', 'P-003']);
 
-  // A budget below the smoke rung's maximum starts nothing.
-  const small = test.cli(project.folder, 'auto', ['--budget', String(estimate.preflight.qualification.maximum - 1)], project.env);
-  assert.equal(small.status, 64, small.output);
-  assert.match(small.stdout, /stopped at estimate: the smoke stage can make up to/);
-  assert.equal(launches(project), 0);
-
-  // A probe whose mutated arm holds stops the ladder at smoke, with its triage and the probe's own preflight as the next command.
-  const held = test.cli(project.folder, 'auto', ['--budget', '200'], {
-    ...project.env,
-    VERDICT_WHEN: 'qualify-P-002',
-    VERDICT_DO: 'accept',
-  });
+  // Two seeded probes that do not qualify: the run qualifies both, names both with their triage, and runs no leg or trial.
+  const held = test.cli(project.folder, 'run', [], { ...project.env, VERDICT_WHEN: 'qualify-P-002,qualify-P-003', VERDICT_DO: 'accept' });
   assert.equal(held.status, 11, held.output);
-  // The clean and mutated arms ran; a mutated arm that holds stops before any re-pass.
-  assert.match(held.stdout, /^smoke: exit 11, 2 target invocation\(s\)/m);
-  assert.match(
-    held.stdout,
-    /^triage: instrument: P-002 mutated arm held: .*next: .*tea-evaluate preflight --evaluation \S+ --probe P-002$/m,
-  );
+  assert.match(held.output, /2 of 2 seeded probe\(s\) did not qualify/);
+  for (const probeId of ['P-002', 'P-003']) {
+    assert.match(held.output, new RegExp(`^triage: instrument: ${probeId} mutated arm held: .*--probe ${probeId}$`, 'm'));
+  }
+  // The clean and the mutated arm of each probe, and nothing after them.
+  assert.equal(launches(project), 4, 'a leg or a trial ran while a seeded probe failed');
 
-  // The whole ladder: smoke, then a run that reuses the smoke's qualification, then score, then the accept.
-  const done = test.cli(project.folder, 'auto', ['--budget', '200', '--accept'], project.env);
-  assert.equal(done.status, 0, done.output);
-  assert.match(done.stdout, /^check: exit 0/m);
-  assert.match(done.stdout, /^smoke: exit 0, 3 target invocation\(s\)/m);
-  const runLine = /^run: exit 0, (\d+) target invocation\(s\), (\S+)$/m.exec(done.stdout);
-  assert.ok(runLine, done.stdout);
-  assert.equal(Number(runLine[1]), estimate.run.minimum - 3, 'the run did not reuse the smoke qualification');
+  // A budget that fits only with both qualifications reused: refused before any target call while none is reusable.
+  const tight = estimate.run.maximum - estimate.preflight.qualification.reusable;
+  let counted = launches(project);
+  const early = test.cli(project.folder, 'run', ['--max-calls', String(tight)], project.env);
+  assert.equal(early.status, 64, early.output);
+  assert.match(early.output, /with the 0 qualification\(s\) earlier runs left reusable, over --max-calls/);
+  assert.equal(launches(project), counted, 'a refused budget called the target');
+
+  // A run that passes leaves both qualifications reusable, and the same budget then holds.
+  const full = test.cli(project.folder, 'run', [], project.env);
+  assert.equal(full.status, 0, full.output);
+  counted = launches(project);
+  const reused = test.cli(project.folder, 'run', ['--max-calls', String(tight)], project.env);
+  assert.equal(reused.status, 0, reused.output);
+  assert.match(reused.output, /with 2 qualification\(s\) reused, within --max-calls/);
   assert.deepEqual(
-    read(path.join(project.folder, 'runs', runLine[2], 'run.json')).reused.map((entry) => entry.probeId),
-    ['P-002'],
+    read(path.join(test.latest(project.folder), 'run.json'))
+      .reused.map((entry) => entry.probeId)
+      .sort(),
+    ['P-002', 'P-003'],
   );
-  assert.match(done.stdout, /^score: exit 0/m);
-  assert.match(done.stdout, /^accept: exit 0; accepted: run /m);
-  assert.equal(read(path.join(project.folder, 'baseline', 'baseline.json')).acceptedRun, runLine[2]);
-  assert.match(done.stdout, /the ladder finished: run \S+ scored PASS and accepted; (\d+) of 200/);
+  assert.ok(launches(project) - counted <= tight);
 
-  // A finished ladder exits with eval-quality's verdict: a clean trial that fails is a FAIL, exit 2.
-  const failed = test.cli(project.folder, 'auto', ['--budget', '200'], {
-    ...project.env,
-    VERDICT_WHEN: 'trial-clean-1',
-    VERDICT_DO: 'reject',
-  });
-  assert.equal(failed.status, 2, failed.output);
-  assert.match(failed.stdout, /^score: exit 2/m);
-  assert.match(failed.stdout, /the ladder finished: run \S+ scored FAIL;/);
+  // evaluation.json maxCalls is the budget when the command names none.
+  const budgeted = test.project('ladder-budget', () => {}, { marker: true, evaluation: { maxCalls: 1 } });
+  const refused = test.cli(budgeted.folder, 'run', [], budgeted.env);
+  assert.equal(refused.status, 64, refused.output);
+  assert.match(refused.output, /over --max-calls 1/);
+  assert.equal(launches(budgeted), 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -755,12 +760,12 @@ async function main() {
       ['qualification scope and reuse key', checkScopeAndKey],
       ['triage lines', checkTriageUnits],
       ['tea-skill-runner structured output', checkStructuredOutput],
-      ['the corpus lint through check and auto', checkLintThroughCli],
+      ['the corpus lint through check and run', checkLintThroughCli],
       ['the unparsable state', checkUnparsableState],
       ['the clean-arm tolerance', checkCleanTolerance],
       ['reuse', checkReuse],
       ['scoped qualification arms', checkScopedQualification],
-      ['auto', checkAuto],
+      ['the run ladder', checkRunLadder],
       ['gaps and a pending plan', checkGapsAndPendingPlan],
     ]) {
       // `--only=<case name>` runs one case, for a quick rerun while repairing it.

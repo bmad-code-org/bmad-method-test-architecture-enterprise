@@ -19,19 +19,16 @@
  *   tea-evaluate estimate --evaluation <path> [--partition <development|held-out>]
  *                                             check the folder, then print, as JSON, the fewest and the most target
  *                                             invocations preflight and run make, per partition, launching nothing
- *   tea-evaluate auto --evaluation <path> --budget <calls> [--partition <development|held-out>] [--accept]
- *                     [--from-working-tree] [--no-reuse]
- *                                             check and lint offline, qualify every seeded probe on its own, run the
- *                                             partition with those qualifications reused and score it, stopping before
- *                                             any rung the budget cannot cover; with --accept, compare --accept
- *                                             --allow-gaps (`auto.js`)
  *   tea-evaluate preflight --evaluation <path> [--from-working-tree] [--partition <development|held-out>]
  *                          [--probe <probeId>]... [--max-calls <n>] [--no-reuse]
  *                                             qualify the seeded probes (with --probe, only the named ones) in a
  *                                             disposable workspace, drive the preflight legs and take the verdict
  *                                             from eval-quality
  *   tea-evaluate run --evaluation <path> [--from-working-tree] [--partition <development|held-out>] [--max-calls <n>]
- *                                             the preflight, then each arm (clean, mutated, historical,
+ *                                             the corpus lint (a warning corpusLint.allow does not name stops it
+ *                                             before any call), the budget (--max-calls, or evaluation.json maxCalls,
+ *                                             less what earlier runs left reusable), every seeded probe qualified with
+ *                                             all failures reported together, then the preflight legs and each arm (clean, mutated, historical,
  *                                             gameability) `trials` times in fresh workspaces, judged by the
  *                                             deterministic evaluator and any rubric judge, sealed as one
  *                                             trial set per probe under runs/<invocationId>/
@@ -52,7 +49,7 @@
  *                                             runs/<invocationId>/; the stage exits pass through verbatim and the final
  *                                             exit is the most severe blocking one (64, 12, 5, 4, 3, 13, 11, 10, 2, 1, 0)
  *
- * Every stop of preflight, run, score, ci and auto prints `triage:` lines after its summary (`triage.js`).
+ * Every stop of preflight, run, score and ci prints `triage:` lines after its summary (`triage.js`).
  *
  * `--evaluation` names the folder or its evaluation.json. Nothing else locates
  * an evaluation: no default path and no project configuration.
@@ -155,7 +152,6 @@ const { runCompareCommand } = require('./lib/evaluate/compare');
 const { runScoreCommand } = require('./lib/evaluate/score');
 const { runCiCommand } = require('./lib/evaluate/ci');
 const { runStatusCommand } = require('./lib/evaluate/status');
-const { runAutoCommand } = require('./lib/evaluate/auto');
 const { TIERS } = require('./lib/evaluate/ci-plan');
 const { escapeUnprintable, findingLine } = require('./lib/evaluate/finding-lines');
 const { calibrationInputsOf } = require('./lib/evaluate/records-calibration');
@@ -362,7 +358,6 @@ async function runDriven(name, command, options, extra) {
           folder,
           evaluation: options.evaluation,
           partition: options.partition,
-          budget: options.budget,
         });
   for (const entry of triage) process.stdout.write(`${escapeUnprintable(entry)}\n`);
   return outcome.exitCode;
@@ -414,26 +409,6 @@ async function statusCommand(options) {
   return result.exitCode;
 }
 
-/** A --budget value: a non-negative integer of target invocations, required. */
-function budgetOf(value) {
-  if (value === undefined) throw new UsageError('--budget is required: the most target invocations the ladder may make');
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
-    throw new UsageError(`--budget ${value} is not a whole number of calls`);
-  return Number(value);
-}
-
-async function autoCommand(options) {
-  return runDriven('auto', runAutoCommand, options, {
-    partition: options.partition,
-    budget: budgetOf(options.budget),
-    accept: options.accept === true,
-    reuse: options.reuse !== false,
-    fromWorkingTree: options.fromWorkingTree === true,
-    ...(options.seed === undefined ? {} : { seed: options.seed }),
-    evaluation: options.evaluation,
-  });
-}
-
 async function ciCommand(options) {
   if (!TIERS.includes(options.tier)) {
     throw new UsageError(
@@ -448,7 +423,7 @@ function buildProgram(run) {
   program
     .name(NAME)
     .description(
-      'Validate, digest, estimate, run the auto ladder, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.',
+      'Validate, digest, estimate, preflight, run, score, compare, report status and run the CI tiers of an Evaluate evaluation folder.',
     )
     .showHelpAfterError()
     .exitOverride()
@@ -545,19 +520,6 @@ function buildProgram(run) {
     .option('--follow', 'print progress changes and periodic heartbeats until the run ends')
     .action((options) => run(statusCommand, options));
   program
-    .command('auto')
-    .description(
-      'Check and lint offline, qualify every seeded probe on its own, run the partition with those qualifications reused, then score; stops at --budget with one report.',
-    )
-    .option('--evaluation <path>', 'the evaluation folder, or its evaluation.json')
-    .option('--partition <name>', 'development or held-out; required when evaluation.json declares a partitionPlan')
-    .option('--budget <calls>', 'the most target invocations the ladder may make; a rung that would pass it is not started')
-    .option('--accept', 'accept the scored run as the baseline with compare --accept --allow-gaps, and set a pending CI plan to accepted')
-    .option('--from-working-tree', 'evaluate the working tree, uncommitted work included, in a temp copy recorded as dirty')
-    .option('--no-reuse', 'qualify every seeded probe again instead of reusing an earlier qualification made under the same inputs')
-    .option('--seed <value>', 'the matcher seed the smoke stage and the run share, recorded in run.json; a fresh one by default')
-    .action((options) => run(autoCommand, options));
-  program
     .command('ci')
     .description(
       'Run the checks ci/evaluation-ci-plan.json places on a tier, passing every stage exit through; the final exit is the most severe blocking one.',
@@ -617,7 +579,7 @@ async function main(argv) {
   } catch (error) {
     if (error instanceof UsageError) {
       process.stderr.write(
-        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|estimate|auto|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
+        `${NAME}: ${error.message}\nUsage: ${NAME} <check|digest|estimate|preflight|run|score|compare|status|ci|target-findings> --evaluation <path>\n`,
       );
       return EXIT_CODES.usage;
     }
