@@ -61,7 +61,7 @@ In `review_mode: pr`, the report speaks only to what the pull request changed or
 
 Before finalizing, review the complete output document for quality.
 
-Edit wording only. Keep these exact: file paths and line numbers, the criteria table rows, scores and the recommendation value, convention fractions, the manifests, and the `**Execution Mode**:` line.
+Edit wording only. Keep these exact: the YAML frontmatter, file paths and line numbers, the criteria table rows, scores and the recommendation value, convention fractions, the manifests, each finding's `**Severity**:`, `**Row**:` and `**Provenance**:` lines, and the `**Context Basis**:`, `**Context Waivers Applied**:`, `**Execution Mode**:`, `**Total Violations**:` and `**Convention Baseline**:` lines. `cli/lib/parse-report.js` reads each of these lines.
 
 Then make these edits:
 

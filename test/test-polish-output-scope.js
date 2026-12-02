@@ -38,6 +38,7 @@ const RERUN = /Section 1 ran before this pass, so after an edit to content a sec
 const surfaces = {
   'bmad-tea-automate/red/steps-c/step-05-validate-and-complete.md': {
     keeps: [
+      'the YAML frontmatter',
       'acceptance criterion IDs and text',
       'unusable-criterion IDs and reasons',
       'Given/When/Then scenarios',
@@ -47,32 +48,69 @@ const surfaces = {
     rerun: true,
   },
   'bmad-tea-automate/steps-c/step-04-validate-and-summarize.md': {
-    keeps: ['test priorities and levels', '`file:line: reason` deviation lines', 'the recorded execution status'],
+    keeps: ['the YAML frontmatter', 'test priorities and levels', '`file:line: reason` deviation lines', 'the recorded execution status'],
     consistency: 'priorities, test levels, test file paths',
     rerun: true,
   },
   'bmad-tea-nfr/steps-c/step-05-generate-report.md': {
-    keeps: ['`Threshold Source`', '`Supports`', 'the Evidence Gaps and Recorded-Only NFR Criteria entries', 'the Gate YAML Snippet'],
+    keeps: [
+      'the YAML frontmatter',
+      '`Threshold Source`',
+      '`Supports`',
+      'the Evidence Gaps and Recorded-Only NFR Criteria entries',
+      'the Gate YAML Snippet',
+    ],
     consistency: 'domain statuses, thresholds, and evidence references',
     rerun: false,
   },
   'bmad-tea-test-review/steps-c/step-04-generate-report.md': {
-    keeps: ['file paths and line numbers', 'scores and the recommendation value', 'the `**Execution Mode**:` line'],
+    keeps: [
+      'the YAML frontmatter',
+      'file paths and line numbers',
+      'scores and the recommendation value',
+      "each finding's `**Severity**:`, `**Row**:` and `**Provenance**:` lines",
+      '`**Context Basis**:`, `**Context Waivers Applied**:`, `**Execution Mode**:`, `**Total Violations**:` and `**Convention Baseline**:` lines',
+    ],
     consistency: 'the quality score, finding locations',
     rerun: false,
   },
 };
 
+/** Every way one Polish Output section breaks its surface's scope, as readable problems. */
+function problems(relative, surface, section) {
+  const found = [];
+  if (section.includes(GENERIC)) found.push(`${relative} still asks for risk scores its report does not carry`);
+  const keep = section.indexOf('Edit wording only. Keep these exact:');
+  if (keep === -1) found.push(`${relative} does not limit the pass to wording`);
+  else if (keep > section.indexOf('\n1. ')) found.push(`${relative} lists its edits before the content they must keep`);
+  for (const item of surface.keeps) if (!section.includes(item)) found.push(`${relative} does not keep ${item} exact`);
+  if (!section.includes(surface.consistency)) found.push(`${relative} does not name its own consistency targets`);
+  if (surface.rerun !== RERUN.test(section)) found.push(`${relative} ${surface.rerun ? 'omits' : 'adds'} the validation rerun`);
+  return found;
+}
+
 for (const [relative, surface] of Object.entries(surfaces)) {
   const section = polish(relative);
-  assert.ok(!section.includes(GENERIC), `${relative} still asks for risk scores its report does not carry`);
-  const keep = section.indexOf('Edit wording only. Keep these exact:');
-  assert.notEqual(keep, -1, `${relative} does not limit the pass to wording`);
-  assert.ok(keep < section.indexOf('\n1. '), `${relative} lists its edits before the content they must keep`);
-  for (const item of surface.keeps) assert.ok(section.includes(item), `${relative} does not keep ${item} exact`);
-  assert.ok(section.includes(surface.consistency), `${relative} does not name its own consistency targets`);
-  if (surface.rerun) assert.match(section, RERUN, `${relative} polishes after validation without rerunning the checks`);
-  else assert.doesNotMatch(section, RERUN, `${relative} validates after this pass and needs no rerun`);
+  assert.deepEqual(problems(relative, surface, section), [], `${relative} breaks its Polish Output scope`);
+  // Negative controls: the generic block, a dropped protected item and a dropped rerun are each caught.
+  const generic = section.replace(`Ensure terminology, ${surface.consistency}`, `${GENERIC}; ${surface.consistency}`);
+  assert.notEqual(generic, section, `${relative}: the generic-block mutation did not apply`);
+  assert.ok(
+    problems(relative, surface, generic).some((problem) => problem.includes('risk scores')),
+    `${relative}: the generic block was not caught`,
+  );
+  const unprotected = section.replace(surface.keeps.at(-1), '');
+  assert.ok(
+    problems(relative, surface, unprotected).some((problem) => problem.includes('does not keep')),
+    `${relative}: a dropped item was not caught`,
+  );
+  if (surface.rerun) {
+    const unchecked = section.replace(RERUN, '');
+    assert.ok(
+      problems(relative, surface, unchecked).some((problem) => problem.includes('omits')),
+      `${relative}: a dropped rerun was not caught`,
+    );
+  }
 }
 
 // The protected example: Test Design's outputs carry risk scores, so its pass keeps that wording.

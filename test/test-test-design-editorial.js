@@ -13,11 +13,13 @@
  *   literal, adds the wording its edit claims and drops the filler it names.
  *   The system-level after files agree on risk IDs, categories and scores
  *   across the architecture document, the QA document and the handoff.
- * - The handoff acceptance criteria: each one cites one scenario and the risk
- *   the QA coverage plan links it to, and states one response from a named
- *   actor, or keeps its Given/When/Then form. A merged criterion, a criterion
- *   with no actor, a wrong risk link and a rewritten Given/When/Then scenario
- *   are each caught.
+ * - The handoff acceptance criteria: each one cites one scenario and exactly
+ *   the risk the QA coverage plan links to it (none for `-`), and states one
+ *   active response from a named actor, or keeps its Given/When/Then form. An
+ *   unlinked scenario, a repository name as actor and a trigger holding a
+ *   comma pass. A merged criterion, a criterion with no actor, a passive
+ *   response, a wrong or invented risk link and a rewritten Given/When/Then
+ *   scenario are each caught.
  * - The negative controls: broken edits of the epic pair (a renamed priority
  *   heading, an `Example:` label over the register, a dropped score band, a
  *   changed score, a weakened operator, an invented threshold, a planned test
@@ -218,6 +220,17 @@ assert.ok(
   'a QA category that disagrees with the architecture register was not caught',
 );
 
+/** The risk link the QA coverage plan gives each test ID: `R-###`, or null for `-`. */
+function riskLinks(qa) {
+  const links = new Map();
+  for (const table of parseTables(qa)) {
+    const [idColumn, linkColumn] = ['Test IDs', 'Risk Link'].map((name) => table.header.indexOf(name));
+    if (idColumn === -1 || linkColumn === -1) continue;
+    for (const row of table.rows) links.set(row[idColumn], row[linkColumn] === '-' ? null : row[linkColumn]);
+  }
+  return links;
+}
+
 /** Every handoff acceptance criterion that breaks the contract's form, as readable problems. */
 function acceptanceCriteriaProblems(handoff, qa) {
   const heading = '\n### P0/P1 Test Scenarios → Story Acceptance Criteria\n';
@@ -229,21 +242,33 @@ function acceptanceCriteriaProblems(handoff, qa) {
     .split('\n')
     .filter((line) => line.startsWith('- '));
   if (criteria.length === 0) return ['the handoff lists no acceptance criteria'];
+  const links = riskLinks(qa);
   const found = [];
   for (const line of criteria) {
-    const match = /^- (P[0-3]-\d{3}) \((R-\d{3})\): (.+)$/.exec(line);
+    const match = /^- (P[0-3]-\d{3})(?: \((R-\d{3})\))?: (.+)$/.exec(line);
     if (!match) {
-      found.push(`an acceptance criterion cites no single scenario and risk: ${line}`);
+      found.push(`an acceptance criterion cites no single scenario: ${line}`);
       continue;
     }
-    const [, scenario, risk, statement] = match;
-    if (!new RegExp(`^\\| ${scenario} +\\|[^\\n]*\\| ${risk} +\\|`, 'm').test(qa)) {
-      found.push(`${scenario} does not link ${risk} in the QA coverage plan`);
-    }
-    if (/^Given\b.*\bWhen\b.*\bThen\b/.test(statement)) continue;
+    const [, scenario, risk = null, statement] = match;
+    if (!links.has(scenario)) found.push(`${scenario} is not in the QA coverage plan`);
+    else if (links.get(scenario) !== risk)
+      found.push(`${scenario} cites ${risk ?? 'no risk'}; the QA coverage plan links ${links.get(scenario) ?? 'none'}`);
+    if (/^Given\b.*?\bWhen\b.*?\bThen\b/.test(statement)) continue;
     const responses = statement.match(/\bshall\b/g)?.length ?? 0;
-    if (responses !== 1) found.push(`${scenario} states ${responses} responses`);
-    if (!/^(?:(?:When|While) [^,]+, |If [^,]+, then )?[Tt]he [^,]+? shall \S/.test(statement)) found.push(`${scenario} names no actor`);
+    if (responses !== 1) {
+      found.push(`${scenario} states ${responses} responses`);
+      continue;
+    }
+    const [subject, response] = statement.split(/\bshall\b/).map((part) => part.trim());
+    // The actor is the subject after the last comma of a leading trigger or state clause.
+    const actor = /^(?:When|While|If)\b/.test(subject)
+      ? subject.includes(',')
+        ? subject.slice(subject.lastIndexOf(',') + 1)
+        : ''
+      : subject;
+    if (actor.replace(/^\s*then\b/, '').trim() === '') found.push(`${scenario} names no actor`);
+    if (/^be\s+\w+(?:ed|en)\b/.test(response)) found.push(`${scenario} states a passive response`);
   }
   return found;
 }
@@ -251,21 +276,37 @@ function acceptanceCriteriaProblems(handoff, qa) {
 // The handoff acceptance criteria keep the contract's form, and each broken form is caught.
 assert.deepEqual(acceptanceCriteriaProblems(system.handoff, system.qa), [], 'the handoff acceptance criteria break the contract');
 const handoffCase = cases.get('handoff');
+const unlinkedQa = system.qa.replace(/(\| P0-001 .*?\| API +\| )R-001( +\|)/, '$1-    $2');
+assert.notEqual(unlinkedQa, system.qa, 'the unlinked-scenario mutation did not apply');
+// Valid forms: an unlinked scenario with no risk ID, a repository name as actor, a trigger holding a comma.
+const validForms = handoffCase.after
+  .replace(
+    '- P0-001 (R-001): When a batch fails partway, the Ledger Export Service shall',
+    '- P0-001: When a batch fails partway, LedgerExportWorker shall',
+  )
+  .replace("When a request for tenant B's export carries", "When a request for tenant B's export, signed or not, carries");
+assert.notEqual(validForms, handoffCase.after, 'the valid-forms mutation did not apply');
+assert.deepEqual(acceptanceCriteriaProblems(validForms, unlinkedQa), [], 'a valid acceptance criterion form was rejected');
 const criterionBreaks = {
   'merged criteria': [(text) => text.replace(/file\.\n- P0-002 \(R-002\): When/, 'file, and when'), 'P0-001 states 2 responses'],
   'criterion with no actor': [
-    (text) => text.replace('the Ledger Export Service shall leave no consumer-visible file', 'no consumer-visible file shall remain'),
+    (text) => text.replace('When a batch fails partway, the Ledger Export Service shall leave', 'When a batch fails partway shall leave'),
     'P0-001 names no actor',
+  ],
+  'passive response': [
+    (text) => text.replace('the Ledger Export Service shall leave no consumer-visible file', 'the consumer-visible file shall be removed'),
+    'P0-001 states a passive response',
   ],
   'wrong risk link': [
     (text) => text.replace('- P0-001 (R-001):', '- P0-001 (R-002):'),
-    'P0-001 does not link R-002 in the QA coverage plan',
+    'P0-001 cites R-002; the QA coverage plan links R-001',
   ],
+  'invented risk link': [(text) => text, 'P0-001 cites R-001; the QA coverage plan links none', unlinkedQa],
 };
-for (const [name, [mutate, expected]] of Object.entries(criterionBreaks)) {
+for (const [name, [mutate, expected, qa = system.qa]] of Object.entries(criterionBreaks)) {
   const broken = mutate(handoffCase.after);
-  assert.notEqual(broken, handoffCase.after, `the ${name} mutation did not apply`);
-  const found = acceptanceCriteriaProblems(broken, system.qa);
+  if (qa === system.qa) assert.notEqual(broken, handoffCase.after, `the ${name} mutation did not apply`);
+  const found = acceptanceCriteriaProblems(broken, qa);
   assert.ok(found.includes(expected), `the ${name} edit was not caught as "${expected}": ${found.join('; ') || 'no problem'}`);
 }
 const rewrittenScenario = handoffCase.after.replace(

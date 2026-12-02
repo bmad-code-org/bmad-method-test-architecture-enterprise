@@ -65,7 +65,7 @@ Execution failures follow the shared bounded loop; retain its product defects, u
 
 Before finalizing, review the complete output document for quality.
 
-Edit wording only. Keep these exact: test priorities and levels, `file:line: reason` deviation lines, commands, paths, and the recorded execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
+Edit wording only. Keep these exact: the YAML frontmatter, test priorities and levels, `file:line: reason` deviation lines, commands, paths, and the recorded execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
 
 Then make these edits:
 

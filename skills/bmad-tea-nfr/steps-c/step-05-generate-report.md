@@ -83,7 +83,7 @@ risks, actions, compliance results, or gate entries for recorded-only criteria.
 
 Before finalizing, review the complete output document for quality.
 
-Edit wording only. Keep these exact: every `Threshold`, `Threshold Source`, `Evidence`, `Supports`, and `Status` value, the Evidence Gaps and Recorded-Only NFR Criteria entries, finding counts, and the Gate YAML Snippet. Section 3 checks several of them against the evidence ledger character for character.
+Edit wording only. Keep these exact: the YAML frontmatter, every `Threshold`, `Threshold Source`, `Evidence`, `Supports`, and `Status` value, the Evidence Gaps and Recorded-Only NFR Criteria entries, finding counts, and the Gate YAML Snippet. Section 3 checks several of them against the evidence ledger character for character.
 
 Then make these edits:
 
