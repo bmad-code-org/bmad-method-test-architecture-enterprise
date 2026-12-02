@@ -46,6 +46,12 @@ const TOKEN = /[A-Za-z0-9_][A-Za-z0-9_-]*/g;
 const ACTION = /^([A-Za-z][A-Za-z0-9]*(?:[_.-][A-Za-z0-9]+)*)(?::([\s\S]*))?$/;
 
 const RULES = Object.freeze(['answer-leak', 'corpus-fanout', 'probe-fanout', 'open-vocabulary', 'vocabulary-mismatch']);
+/**
+ * The rules whose warning stops `tea-evaluate run` before any call: an action identifier the request names (a phrase answer-leak
+ * only warns), and an action vocabulary the reply is not held to. A fanout warning is design advice (one behavior per call) and
+ * only warns.
+ */
+const BLOCKING_RULES = new Set(['open-vocabulary', 'vocabulary-mismatch']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -455,6 +461,8 @@ function lintCorpus({ evaluation, contract, probes = [] }) {
           rule: 'answer-leak',
           step: stepId,
           case: comparison.caseKey ?? undefined,
+          // An action identifier in the request is what a target echoes; a phrase can be an input the answer quotes back.
+          blocking: action !== null,
           message: `${where}: the request text names ${shown}, an answer oracle ${comparison.oracleId} expects for it, so a target can echo the request instead of applying the rule and a mutated arm can still pass; state the facts and leave the answer out, or record it in evaluation.json corpusLint.allow with a reason`,
         });
       }
@@ -561,10 +569,12 @@ function lintCorpus({ evaluation, contract, probes = [] }) {
         (entry.case === undefined || entry.case === warning.case) &&
         (entry.probe === undefined || entry.probe === warning.probe),
     );
+  for (const warning of results) warning.blocking ??= BLOCKING_RULES.has(warning.rule);
   return { warnings: results.filter((warning) => !allows(warning)), allowed: results.filter((warning) => allows(warning)) };
 }
 
 module.exports = {
+  BLOCKING_RULES,
   DEFAULT_MAX_BEHAVIORS,
   DEFAULT_MAX_CASES,
   RULES,

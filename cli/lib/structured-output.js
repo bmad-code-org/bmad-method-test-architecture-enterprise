@@ -14,9 +14,11 @@
 'use strict';
 
 /** The variable the evaluation runtime hands the runner the schema in, as JSON text. */
-const OUTPUT_SCHEMA_VARIABLE = 'TEA_SKILL_RUNNER_OUTPUT_SCHEMA';
+const TEA_SKILL_RUNNER_OUTPUT_SCHEMA = 'TEA_SKILL_RUNNER_OUTPUT_SCHEMA';
+const OUTPUT_SCHEMA_VARIABLE = TEA_SKILL_RUNNER_OUTPUT_SCHEMA;
 /** The variable a custom agent command finds the schema's file in. */
-const OUTPUT_SCHEMA_FILE_VARIABLE = 'TEA_OUTPUT_SCHEMA_FILE';
+const TEA_OUTPUT_SCHEMA_FILE = 'TEA_OUTPUT_SCHEMA_FILE';
+const OUTPUT_SCHEMA_FILE_VARIABLE = TEA_OUTPUT_SCHEMA_FILE;
 /** The words the runner's last stderr line starts with when neither reply could be used; the runtime reads them as the unparsable state. */
 const UNPARSABLE = 'unparsable reply';
 /** How many times one call asks the agent: the reply and one retry. */

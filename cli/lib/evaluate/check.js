@@ -2830,10 +2830,11 @@ function corpusLintWarnings(folder, findings) {
     const contract = folderJson(folder, CONTRACT_NAME);
     if (evaluation === null || contract === null) return [];
     const probes = lintableProbes(folder).filter(({ file }) => !unreadable.has(file));
-    return lintCorpus({ evaluation, contract, probes }).warnings.map(({ file, rule, message }) => ({
+    return lintCorpus({ evaluation, contract, probes }).warnings.map(({ file, rule, message, blocking }) => ({
       file,
       rule,
       message,
+      blocking,
     }));
   } catch {
     // Advice only: a folder the lint cannot read is the findings' to report.

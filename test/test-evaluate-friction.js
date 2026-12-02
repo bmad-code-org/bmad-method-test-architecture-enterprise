@@ -13,8 +13,9 @@
  *   exits 11, `maxFailures: 0`, and a clean control's arm retried;
  * - qualification scope (`arm-scope.js`) and reuse (`reuse.js`): a stateless plan narrowed to a probe's steps, a changed input
  *   that is never reused, evidence edited after the fact that is never reused, `--no-reuse`;
- * - the run ladder: every failing seeded probe reported together with no leg or trial run, a `--max-calls` that fits only with
- *   reuse refused until the qualifications are reusable, and `evaluation.json` `maxCalls`;
+ * - the run ladder: a blocking lint warning stops it before any call, every failing seeded probe reported together with no
+ *   leg or trial run, a `--max-calls` that fits only with reuse refused until the qualification is reusable, and
+ *   `evaluation.json` `maxCalls`;
  * - per-probe baselines and a pending CI plan: `compare --accept --allow-gaps`, the pr tier enforcing the accepted probes, a
  *   plan pending its baseline exiting 0 with `pending-baseline`, the accept setting it to accepted, and a removed baseline then
  *   exiting 64.
@@ -127,7 +128,12 @@ function checkCorpusLint() {
   // allow: a reviewed warning, named by rule and case, is left out of the warnings and kept as allowed.
   const allowed = lintCorpus({
     evaluation: {
-      registry: [{ ...RUNNER_ENTRY, outputSchema: schema }],
+      registry: [
+        {
+          ...RUNNER_ENTRY,
+          outputSchema: schema,
+        },
+      ],
       corpusLint: {
         maxCasesPerCall: 5,
         maxBehaviorsPerCall: 5,
@@ -247,19 +253,20 @@ function checkScopeAndKey() {
 }
 
 function checkLintThroughCli() {
-  // The verdict prompt names the answer its oracle expects ("verdict: accepted").
+  // The prompt names the action identifier its oracle expects (accept_request): a blocking answer-leak.
   const project = test.project(
     'lint-leak',
     ({ folder }) => {
       const contract = read(path.join(folder, 'contract.json'));
-      contract.interactionPlan[0].inputBinding.stdin.prompt.literal = 'Judge the request and print verdict: accepted.';
+      contract.interactionPlan[0].inputBinding.stdin.prompt.literal = 'Judge the request and print accept_request.';
+      contract.oracles[0].check.operands[1].operands[1].literal = 'accept_request';
       write(path.join(folder, 'contract.json'), contract);
     },
     { marker: true },
   );
   const checked = test.cli(project.folder, 'check', [], project.env);
   assert.equal(checked.status, 0, checked.output);
-  assert.match(checked.stderr, /^warning: contract\.json: \[answer-leak\] step judge-run: the request text names "verdict: accepted"/m);
+  assert.match(checked.stderr, /^warning: contract\.json: \[answer-leak\] step judge-run: the request text names "accept_request"/m);
   const ran = test.cli(project.folder, 'run', [], project.env);
   assert.equal(ran.status, 10, ran.output);
   assert.match(ran.output, /\[answer-leak\]/);
@@ -594,40 +601,42 @@ function secondSeededProbe(folder) {
 }
 
 function checkRunLadder() {
-  const project = test.project('ladder', ({ folder }) => secondSeededProbe(folder), { marker: true });
-  const estimate = JSON.parse(test.cli(project.folder, 'estimate', [], project.env).stdout).partitions[0];
-  assert.deepEqual(Object.keys(estimate.preflight.qualification.byProbe).sort(), ['P-002', 'P-003']);
+  const pair = test.project('ladder-pair', ({ folder }) => secondSeededProbe(folder), { marker: true });
+  const pairEstimate = JSON.parse(test.cli(pair.folder, 'estimate', [], pair.env).stdout).partitions[0];
+  assert.deepEqual(Object.keys(pairEstimate.preflight.qualification.byProbe).sort(), ['P-002', 'P-003']);
 
   // Two seeded probes that do not qualify: the run qualifies both, names both with their triage, and runs no leg or trial.
-  const held = test.cli(project.folder, 'run', [], { ...project.env, VERDICT_WHEN: 'qualify-P-002,qualify-P-003', VERDICT_DO: 'accept' });
+  const held = test.cli(pair.folder, 'run', [], { ...pair.env, VERDICT_WHEN: 'qualify-P-002,qualify-P-003', VERDICT_DO: 'accept' });
   assert.equal(held.status, 11, held.output);
   assert.match(held.output, /2 of 2 seeded probe\(s\) did not qualify/);
   for (const probeId of ['P-002', 'P-003']) {
     assert.match(held.output, new RegExp(`^triage: instrument: ${probeId} mutated arm held: .*--probe ${probeId}$`, 'm'));
   }
   // The clean and the mutated arm of each probe, and nothing after them.
-  assert.equal(launches(project), 4, 'a leg or a trial ran while a seeded probe failed');
+  assert.equal(launches(pair), 4, 'a leg or a trial ran while a seeded probe failed');
 
-  // A budget that fits only with both qualifications reused: refused before any target call while none is reusable.
+  // A budget that fits only with the qualification reused: refused before any target call while none is reusable.
+  const project = test.project('ladder', () => {}, { marker: true });
+  const estimate = JSON.parse(test.cli(project.folder, 'estimate', [], project.env).stdout).partitions[0];
   const tight = estimate.run.maximum - estimate.preflight.qualification.reusable;
   let counted = launches(project);
   const early = test.cli(project.folder, 'run', ['--max-calls', String(tight)], project.env);
   assert.equal(early.status, 64, early.output);
-  assert.match(early.output, /with the 0 qualification\(s\) earlier runs left reusable, over --max-calls/);
+  assert.match(early.output, /over --max-calls \d+ with the 0 qualification\(s\) earlier runs left reusable taken out/);
   assert.equal(launches(project), counted, 'a refused budget called the target');
 
-  // A run that passes leaves both qualifications reusable, and the same budget then holds.
+  // A run that passes leaves the qualification reusable, and the same budget then holds.
   const full = test.cli(project.folder, 'run', [], project.env);
   assert.equal(full.status, 0, full.output);
   counted = launches(project);
   const reused = test.cli(project.folder, 'run', ['--max-calls', String(tight)], project.env);
   assert.equal(reused.status, 0, reused.output);
-  assert.match(reused.output, /with 2 qualification\(s\) reused, within --max-calls/);
+  assert.match(reused.output, /with 1 qualification\(s\) reused, within --max-calls/);
   assert.deepEqual(
     read(path.join(test.latest(project.folder), 'run.json'))
       .reused.map((entry) => entry.probeId)
       .sort(),
-    ['P-002', 'P-003'],
+    ['P-002'],
   );
   assert.ok(launches(project) - counted <= tight);
 
@@ -646,7 +655,11 @@ function prPlan(folder) {
   const committed = read(path.join(ROOT, 'test/fixtures/evaluate/mutation/evals/verdict-ci/ci/evaluation-ci-plan.json'));
   const checks = committed.checks.filter((entry) => entry.placement.tier === 'pr');
   fs.mkdirSync(path.join(folder, 'ci'), { recursive: true });
-  write(path.join(folder, 'ci', 'evaluation-ci-plan.json'), { schemaVersion: 1, baselineState: 'pending', checks });
+  write(path.join(folder, 'ci', 'evaluation-ci-plan.json'), {
+    schemaVersion: 1,
+    baselineState: 'pending',
+    checks,
+  });
 }
 
 function checkGapsAndPendingPlan() {

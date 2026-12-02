@@ -678,19 +678,22 @@ async function pipeline(
   }
 
   const evaluation = readJson(path.join(folder, MANIFEST_NAME));
-  // A run starts only over a corpus the lint passes (`corpus-lint.js`): a warning `evaluation.json` `corpusLint.allow` does not
-  // name stops it before any call, since a leaking case, a call scored against many cases or an open action vocabulary is what
-  // turns a full run into a wasted one. `check` reports the same warnings with no change to its exit.
+  // A run starts only over a corpus the lint passes (`corpus-lint.js`): a blocking warning `evaluation.json` `corpusLint.allow`
+  // does not name (an action identifier the request names, an action vocabulary the reply is not held to) stops it before any
+  // call, since that is what turns a full run into a wasted one. Every other warning (a fanout, a phrase the request names) is
+  // printed and the run goes on. `check` reports the same warnings with no change to its exit.
   if (command === 'run') {
     const lint = corpusLintWarnings(folder, findings);
-    if (lint.length > 0) {
+    const blocking = lint.filter((warning) => warning.blocking);
+    if (blocking.length > 0) {
       return new PreflightOutcome({
         stage: 'check',
         exitCode: 10,
-        message: `${lint.length} corpus lint warning(s) stand, so the run made no call; resolve each, or record it in evaluation.json corpusLint.allow with a reason`,
-        findings: lint,
+        message: `${blocking.length} corpus lint warning(s) stand, so the run made no call; resolve each, or record it in evaluation.json corpusLint.allow with a reason`,
+        findings: blocking.map(({ file, rule, message }) => ({ file, rule, message })),
       });
     }
+    for (const { file, rule, message } of lint) log(`warning: ${file}: [${rule}] ${message}`);
   }
   // The call budget: --max-calls, or `evaluation.json` `maxCalls` when the command names none.
   if (maxCalls === undefined && Number.isInteger(evaluation.maxCalls)) maxCalls = evaluation.maxCalls;
@@ -729,7 +732,13 @@ async function pipeline(
     const { minimum, maximum } = estimate[command];
     const reusable = reuse ? (estimate.preflight.qualification.reusable ?? 0) : 0;
     if (maximum > maxCalls && maximum - reusable <= maxCalls) {
-      deferredBudget = { maximum, minimum, maxCalls, byProbe: estimate.preflight.qualification.byProbe ?? {} };
+      deferredBudget = {
+        maximum,
+        minimum,
+        maxCalls,
+        byProbe: estimate.preflight.qualification.byProbe ?? {},
+        reExecutionCap: estimate.reExecutionCap,
+      };
       log(
         `call budget: this ${command} makes up to ${maximum} target invocations, within --max-calls ${maxCalls} only with earlier qualifications reused; held again once they are looked up`,
       );
@@ -1227,11 +1236,13 @@ async function runInWorkspaces({
       saved += deferredBudget.byProbe[probe.probeId] ?? 0;
     }
     const maximum = deferredBudget.maximum - saved;
+    // A reused qualification saves its minimum too: three arms of its steps out of the 3 + reExecutionCap its maximum counts.
+    const minimum = Math.max(0, deferredBudget.minimum - (saved * 3) / (3 + deferredBudget.reExecutionCap));
     if (maximum > deferredBudget.maxCalls) {
       return outcome({
         stage: 'check',
         exitCode: 64,
-        message: `this ${command} can make up to ${maximum} target invocations with the ${foundEarlier.size} qualification(s) earlier runs left reusable, over --max-calls ${deferredBudget.maxCalls}, so no target was called; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
+        message: `this ${command} can make up to ${maximum} target invocations (at least ${minimum}), over --max-calls ${deferredBudget.maxCalls} with the ${foundEarlier.size} qualification(s) earlier runs left reusable taken out, so no target was called; raise --max-calls, or narrow it with --partition${command === 'preflight' ? ' or --probe' : ''} (tea-evaluate estimate shows the breakdown)`,
       });
     }
     log(
