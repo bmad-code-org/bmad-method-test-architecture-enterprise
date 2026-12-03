@@ -48,7 +48,7 @@ const path = require('node:path');
 const { admissionRefusal, armVerdict, referenceTo } = require('./admission');
 const { faultRecord, hostEnvironmentPort, reasonNote, runArm } = require('./arm');
 const { expectedSchemaVersion, loadAdapters } = require('./engine');
-const { evaluateOracles, oraclesOfBehaviors } = require('./evaluator');
+const { evaluateOracles, oraclesOfBehaviors, stopOnRefusal } = require('./evaluator');
 
 /** Where a gameability probe's degenerate response is committed, relative to the evaluation folder. */
 function degenerateResponsePath(probeId) {
@@ -242,7 +242,12 @@ async function qualifyGameabilityProbes({
     const naiveOracleId = probe.qualification.naiveOracle;
     const disciplinedOracleIds = oraclesOfBehaviors(contract, [probe.behaviorId]);
     const resolve = (oracleIds) =>
-      evaluateOracles({ contract, stepObservations: arm.stepObservations, oracleIds, regexMatchStepBudget: policy.regexMatchStepBudget });
+      evaluateOracles({
+        contract,
+        stepObservations: arm.stepObservations,
+        oracleIds,
+        regexMatchStepBudget: policy.regexMatchStepBudget,
+      }).catch(stopOnRefusal(stop, 'qualification', `${file}: the degenerate response`));
     const phases = [
       {
         name: 'naive-oracle-satisfied',

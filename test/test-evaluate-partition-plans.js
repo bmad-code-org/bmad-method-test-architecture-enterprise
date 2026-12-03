@@ -1297,6 +1297,21 @@ try {
     // development-only step is replaced by the derivation, so each criterion has a view.
     const rubricsPristine = cli(rubricGuarded, 'check');
     assert.equal(rubricsPristine.status, 0, rubricsPristine.output);
+    // A held-out oracle's regex is held to eval-quality's evaluator refusals before any call: compile reads the held-out view only
+    // when a held-out or both run starts, and the evaluator refuses a nested-quantifier pattern after the target was called.
+    const nestedPattern = String.raw`^[\s\S]*(?:[iI][fF] ([iI][tT]'?[sS] )?[uU][sS][eE][fF][uU][lL])[\s\S]*$`;
+    const heldOutRegex = rubricChecked(() =>
+      rubricChange(PLAN_FILE, (plan) => {
+        const oracle = plan.oracles[0];
+        const pointer = JSON.stringify(oracle.check).match(/"pointer":"(\/interactions\/[^/"]+\/[^"]+)"/)[1];
+        oracle.check = { op: 'regex', operands: [{ pointer }], pattern: nestedPattern };
+      }),
+    );
+    assert.equal(heldOutRegex.status, 10, heldOutRegex.output);
+    const regexRule = heldOutRegex.output.split('\n').filter((line) => line.includes('[regex-refused]'));
+    assert.equal(regexRule.length, 1, heldOutRegex.output);
+    assert.match(regexRule[0], /^corpus\/held-out\/plan\.json: \[regex-refused\] oracles\[id=[^\]]+\]\.check\.pattern: regex pattern /);
+    assert.match(regexRule[0], /nested-quantifier shape/);
     // Story 1.51's id-only rule holds over the plan's rubrics: a criterion the plan declares is named by its ID when the ID has the
     // schema's shape and by its index otherwise, and its pointer, channel, member and levels are never printed.
     const idOnlyCases = [

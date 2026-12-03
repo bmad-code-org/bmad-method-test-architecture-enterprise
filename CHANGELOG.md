@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tea-evaluate check` refuses (exit 10, rule `regex-refused`) a regex operand eval-quality's evaluator would refuse when it resolves the check: an invalid ECMA-262 source, one over the source limit, a nested-quantifier shape such as `(?:x\n+)?` or `([iI][tT]'?[sS] )?`, a construct outside the bounded subset, or an unanchored pattern. It reads every `contract.json` oracle and sensitivity witness, every held-out plan oracle, and every probe's defect signature and manifestation witnesses through eval-quality's own `regexRejectionsOf`, so the answer is the evaluator's. Such a pattern used to pass `check`, compile and seal, and one adopter's run stopped after 23 target calls.
+- An oracle eval-quality's evaluator refuses to resolve (`operator-cannot-accept-operand`, or `budget-exhausted` from a regex) is an authoring defect: the qualification, clean-control, gameability, historical or trial stage stops with exit 10 and triages `instrument`. It used to read as a target that could not run (exit 12, `infrastructure`), and the rerun the triage suggested could only fail again.
+
+### Changed
+
+- TeA runs on eval-quality 10.3.0 (peer `>=10.3.0`), whose compile refuses every regex its evaluator would refuse and which exports `regexRejectionsOf`. The accepted baselines and engine seals were re-measured on it from their sealed observations with no target or model run.
+
 ## [4.10.1] - 2026-12-02
 
 ### Fixed

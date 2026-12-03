@@ -1850,6 +1850,9 @@ function checkUsage() {
 // ---------------------------------------------------------------------------
 // The authoring defects, one per temp copy
 
+/** One of the two patterns a behavioral evaluation sealed cleanly that eval-quality's evaluator refused mid-run. */
+const NESTED_QUANTIFIER_PATTERN = String.raw`^[\s\S]*(?:[iI][fF] ([iI][tT]'?[sS] )?[uU][sS][eE][fF][uU][lL])[\s\S]*$`;
+
 const DEFECT_CASES = [
   {
     name: 'a stale corpus-index.json',
@@ -1939,6 +1942,56 @@ const DEFECT_CASES = [
           operands: [{ op: 'existence', operands: [{ pointer: '/interactions/observed/artifact/scaffold' }] }],
         };
       }),
+  },
+  {
+    // The shape a behavioral evaluation sealed cleanly and eval-quality's evaluator then refused mid-run, after paid target calls.
+    name: 'a contract oracle regex with a nested-quantifier shape',
+    file: 'contract.json',
+    rule: 'regex-refused',
+    plant: (folder) =>
+      editJson(folder, 'contract.json', (value) => {
+        value.oracles[1].check = {
+          op: 'regex',
+          operands: [{ pointer: '/interactions/tea-atdd-runner-run/artifact/scaffold' }],
+          pattern: NESTED_QUANTIFIER_PATTERN,
+        };
+      }),
+    expect: (output) => [
+      [output.includes('oracles[id=O-002].check.pattern'), 'the finding does not name the oracle'],
+      [output.includes(JSON.stringify(NESTED_QUANTIFIER_PATTERN)), 'the finding does not quote the pattern'],
+      [output.includes('nested-quantifier shape'), 'the finding does not say why the evaluator refuses it'],
+    ],
+  },
+  {
+    name: 'a defect signature regex outside the bounded subset',
+    file: 'probes/P-002.probe.json',
+    rule: 'regex-refused',
+    plant: (folder) =>
+      editJson(folder, 'probes/P-002.probe.json', (value) => {
+        value.defectSignature.observableChannel = 'stdout';
+        value.defectSignature.condition.predicate = {
+          op: 'regex',
+          operands: [{ pointer: '/interactions/observed/stdout' }],
+          pattern: String.raw`^(a)\1$`,
+        };
+      }),
+    expect: (output) => [[output.includes('defectSignature.condition.predicate.pattern'), 'the finding does not name the predicate']],
+  },
+  {
+    name: 'a manifestation witness regex with a nested-quantifier shape',
+    file: 'probes/P-002.probe.json',
+    rule: 'regex-refused',
+    plant: (folder) =>
+      editJson(folder, 'probes/P-002.probe.json', (value) => {
+        value.defects[0].manifestationWitness.relation = {
+          op: 'regex',
+          operands: [{ pointer: '/interactions/manifest-active-tests/stdout' }],
+          pattern: NESTED_QUANTIFIER_PATTERN,
+        };
+      }),
+    expect: (output) => [
+      [output.includes('defects[0].manifestationWitness.relation.pattern'), 'the finding does not name the witness relation'],
+    ],
   },
   {
     name: 'a behavior discharged by a defect probe declaring two oracles',
@@ -2074,6 +2127,7 @@ const STORY_RULES = [
   'provisioned-target',
   'web-interface',
   'written-file-signature',
+  'regex-refused',
   'oracle-count',
   'id-pattern',
   'qualification-digest',

@@ -141,7 +141,8 @@ const AjvModule = require('ajv/dist/2020');
 const { ENGINE_CLI_ENV, engineCliPath, loadAdapters, loadEngine } = require('../cli/lib/evaluate/engine');
 const { ArmError, hostEnvironmentPort, runArm, stoppedFromOutside } = require('../cli/lib/evaluate/arm');
 const { uncommittedUnder } = require('../cli/lib/evaluate/preflight');
-const { judgeTrial } = require('../cli/lib/evaluate/evaluator');
+const { OracleRefusal, judgeTrial, stopOnRefusal } = require('../cli/lib/evaluate/evaluator');
+const { triageLines } = require('../cli/lib/evaluate/triage');
 const { recordObservation, createArtifactValidator } = require('../cli/lib/evaluate/records');
 const { RunDirectory, RunDirectoryError } = require('../cli/lib/evaluate/run-directory');
 const {
@@ -2651,6 +2652,57 @@ async function checkUnits() {
     accepted.findings.length === 0 && accepted.oracleDispositions[0].disposition === 'held',
     `an accepted verdict judged as ${JSON.stringify(accepted)}`,
   );
+
+  // An oracle the evaluator refuses to resolve (a nested-quantifier regex eval-quality's compile would also refuse) is the
+  // instrument's: exit 10, never a target that could not run, and the triage line says so.
+  const refused = structuredClone(contract);
+  refused.oracles[0].check = {
+    op: 'regex',
+    operands: [{ pointer: '/interactions/judge-run/stdout' }],
+    pattern: String.raw`^[\s\S]*(?:[iI][fF] ([iI][tT]'?[sS] )?[uU][sS][eE][fF][uU][lL])[\s\S]*$`,
+  };
+  let refusal;
+  try {
+    await judge(refused, observation({ stdout: 'verdict: rejected\n' }));
+  } catch (error) {
+    refusal = error;
+  }
+  check(
+    refusal instanceof OracleRefusal &&
+      refusal.exitCode === 10 &&
+      refusal.code === 'budget-exhausted' &&
+      refusal.artifactPath === 'EvalContract.oracles[id=O-001].check' &&
+      refusal.message.includes("refused oracle O-001's check"),
+    `a refused oracle threw ${refusal?.stack ?? refusal}`,
+  );
+  const stopped = (fields) => Object.assign(new Error('stop'), { fields });
+  let converted;
+  try {
+    stopOnRefusal(stopped, 'trial', 'clean trial 1')(refusal);
+  } catch (error) {
+    converted = error.fields;
+  }
+  check(
+    converted?.stage === 'trial' &&
+      converted.exitCode === 10 &&
+      converted.message.startsWith('clean trial 1: eval-quality refused oracle O-001'),
+    `a refusal stopped as ${JSON.stringify(converted)}`,
+  );
+  const passthrough = new Error('not a refusal');
+  let rethrown;
+  try {
+    stopOnRefusal(stopped, 'trial', 'clean trial 1')(passthrough);
+  } catch (error) {
+    rethrown = error;
+  }
+  check(rethrown === passthrough, 'stopOnRefusal converted an error that is no oracle refusal');
+  const [triaged] = triageLines({
+    command: 'run',
+    outcome: { exitCode: 10, stage: 'trial', message: converted?.message ?? '' },
+    folder: os.tmpdir(),
+    evaluation: 'evals/verdict',
+  });
+  check(/instrument/.test(triaged ?? '') && !/infrastructure/.test(triaged ?? ''), `a refused oracle triaged as ${triaged}`);
 
   // An empty stdout quotes the exit code; an exit-code oracle quotes it too.
   const empty = await judge(contract, observation({ stdout: '' }));

@@ -100,7 +100,7 @@ const { effectiveProbeTimeoutMs, observationProblems, observedVersions, versions
 const { corpusDigestOf, heldOutDigestOf } = require('./corpus-index');
 const { calibrationObservation, calibrationPartial, calibrationStepPair, readCalibration, runCalibration } = require('./calibration');
 const { expectedSchemaVersion, loadEngine } = require('./engine');
-const { evaluateOracles, judgeTrial, oraclesOfBehaviors } = require('./evaluator');
+const { evaluateOracles, judgeTrial, oraclesOfBehaviors, stopOnRefusal } = require('./evaluator');
 const {
   EvaluatorLayerError,
   IDENTITIES,
@@ -455,7 +455,7 @@ async function qualifyCleanControls({
         stepObservations: arm.stepObservations,
         oracleIds: oraclesOfBehaviors(contract, [probe.behaviorId]),
         regexMatchStepBudget: policy.regexMatchStepBudget,
-      });
+      }).catch(stopOnRefusal(stop, 'qualification', `the clean controls' baseline arm, judged for ${probe.probeId}`));
       judged.set(probe.probeId, oracles);
     }
     return judged;
@@ -965,7 +965,7 @@ async function concludeTrial(context, facts) {
       probeId: probe.probeId,
       behaviorIds: [probe.behaviorId, ...probe.defects.map((defect) => defect.behaviorId)],
       regexMatchStepBudget: policy.regexMatchStepBudget,
-    });
+    }).catch(stopOnRefusal(stop, 'trial', `${label}, judged for ${probe.probeId}`));
   }
   const [anyJudgment] = Object.values(judgments);
   const written = {
