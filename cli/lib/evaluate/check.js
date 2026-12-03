@@ -25,6 +25,9 @@
  *   workspace holds read-only.
  * - `web-interface`: the contract declares an interface of kind `web`.
  * - `written-file-signature`: a defect signature addresses a file the target wrote.
+ * - `regex-refused`: a regex operand eval-quality's evaluator would refuse when it resolves the check (invalid source, over the
+ *   source limit, a nested-quantifier shape, outside the bounded subset, unanchored), in a `contract.json` oracle or sensitivity
+ *   witness, a held-out plan oracle, a defect signature or a manifestation witness, found through eval-quality's `regexRejectionsOf`.
  * - `oracle-count`: a behavior a defect, gameability or zero-action defect probe discharges does not declare exactly one oracle.
  * - `held-out` coverage: a held-out set leaves a `material` or `critical` behavior without a qualifying probe or a documented exclusion.
  * - `mandatory-action`: a behavior `mandatoryActionBehaviors` lists that the contract does not declare, or that no zero-action defect
@@ -481,6 +484,55 @@ function contractFor(folder) {
   }
 }
 
+/**
+ * Every regex operand eval-quality's evaluator would refuse mid-run (an invalid ECMA-262 source, one over the source limit, a
+ * nested-quantifier shape, a construct outside the bounded subset, or an unanchored pattern), found before any call through the
+ * engine's own `regexRejectionsOf`, which asks the functions the evaluator refuses a pattern with. `sites` names each expression
+ * by where it sits in `relative`: a contract or held-out plan oracle's check, a sensitivity or manifestation witness's relation,
+ * a defect signature's predicate. A refusal the evaluator makes at run time stops the run after paid target calls, so it is an
+ * authoring defect here.
+ */
+function checkRegexOperands(report, relative, engine, sites) {
+  if (typeof engine.regexRejectionsOf !== 'function')
+    throw new TypeError("the installed eval-quality exports no regexRejectionsOf; install the version this package's peer range names");
+  for (const { label, expression } of sites) {
+    if (!isPlainObject(expression)) continue;
+    let rejections;
+    try {
+      rejections = engine.regexRejectionsOf(expression);
+    } catch {
+      // A malformed expression is the schema's finding, which the caller already reports.
+      continue;
+    }
+    for (const { path: at, pattern, reason } of rejections) {
+      report.add(
+        relative,
+        'regex-refused',
+        `${label}${at}: regex pattern ${JSON.stringify(pattern)} ${reason}; eval-quality's evaluator refuses it when it resolves the check, after the target has been called, so repair the pattern`,
+      );
+    }
+  }
+}
+
+/** The contract's own expressions `checkRegexOperands` reads: each oracle's check and each sensitivity witness's relation. */
+function contractRegexSites(contract) {
+  const sites = [];
+  for (const oracle of Array.isArray(contract?.oracles) ? contract.oracles : []) {
+    sites.push({ label: `oracles[id=${oracle?.id}].check`, expression: oracle?.check });
+  }
+  for (const [interfaceIndex, declared] of (Array.isArray(contract?.permittedInterfaces) ? contract.permittedInterfaces : []).entries()) {
+    for (const [operationIndex, operation] of (Array.isArray(declared?.operations) ? declared.operations : []).entries()) {
+      const witness = operation?.sensitivityWitness;
+      if (!isPlainObject(witness)) continue;
+      sites.push({
+        label: `permittedInterfaces[${interfaceIndex}].operations[${operationIndex}].sensitivityWitness.relation`,
+        expression: witness.relation,
+      });
+    }
+  }
+  return sites;
+}
+
 function checkContract(report, folder, context) {
   if (!fs.existsSync(path.join(folder, CONTRACT_NAME))) {
     report.add(CONTRACT_NAME, 'missing-file', `the evaluation folder has no ${CONTRACT_NAME}`);
@@ -489,6 +541,7 @@ function checkContract(report, folder, context) {
   const contract = parseInto(report, folder, CONTRACT_NAME);
   if (contract === undefined) return;
   validateInto(report, CONTRACT_NAME, 'engine-schema', context.validate.contract, contract);
+  checkRegexOperands(report, CONTRACT_NAME, context.engine, contractRegexSites(contract));
   const interfaces = Array.isArray(contract?.permittedInterfaces) ? contract.permittedInterfaces : [];
   for (const [index, declared] of interfaces.entries()) {
     if (declared?.kind === 'web') {
@@ -1096,6 +1149,14 @@ function checkProbe(report, relative, probe, context, behaviors, mutations, regi
       );
     }
   }
+
+  checkRegexOperands(report, relative, context.engine, [
+    { label: 'defectSignature.condition.predicate', expression: probe.defectSignature?.condition?.predicate },
+    ...defects.map((defect, index) => ({
+      label: `defects[${index}].manifestationWitness.relation`,
+      expression: defect?.manifestationWitness?.relation,
+    })),
+  ]);
 
   checkId(report, relative, context.patterns.probe, probe.probeId, 'probe ID');
   checkId(report, relative, context.patterns.behavior, probe.behaviorId, 'behavior ID');
@@ -2101,6 +2162,10 @@ function checkPartitionPlan(report, folder, evaluation, context, { openPlan = tr
   }
   const problems = partitionPlanProblems({ contract, evaluation, heldOutPlan, heldOutBehaviors });
   for (const problem of problems) report.add(problem.file, problem.rule, problem.message);
+  // eval-quality's compile reads the held-out view only when a held-out or both run starts, so a held-out oracle's pattern is
+  // held to the evaluator's refusals here.
+  if (heldOutPlan !== undefined)
+    checkRegexOperands(report, plan.heldOutPlan, context.engine, contractRegexSites({ oracles: heldOutPlan.oracles }));
   // A records harness answers with its own sealed records, and its calibration judgments answer one labelled file for one
   // contract, so no partition derives them (Story 1.107): a records evaluator beside a rubric of either file is refused. A
   // development check never opens the plan, so the rubric of `contract.json` refuses on its own, and the plan's rubrics join it

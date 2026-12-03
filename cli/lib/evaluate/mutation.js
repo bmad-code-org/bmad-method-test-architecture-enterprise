@@ -344,6 +344,13 @@ async function runMutationCycle({ root, within = root, mutation, runArm, reExecu
   }
 }
 
+/** How a stopped arm's message names the stop: a registry denial, an oracle the evaluator refused, or an arm that could not run. */
+function armStopWording(error) {
+  if (error?.code === 'forbidden-target') return `was denied by the registry${reasonNote(error)}`;
+  if (error?.name === 'OracleRefusal') return 'ran, and its oracles could not be judged';
+  return 'could not run';
+}
+
 /** AD-8's six steps over a planned target, whose directory `runMutationCycle` holds open throughout. */
 async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, cleanRetry, log }) {
   const evidence = {
@@ -368,7 +375,7 @@ async function cycle(planned, { mutation, runArm, reExecutionCap, digestOf, clea
       if (error instanceof QualificationError) throw error;
       const stop = new QualificationError(
         Number.isInteger(error?.exitCode) ? error.exitCode : QUALIFICATION_EXITS.infrastructure,
-        `${mutation.mutationId}: the ${phase} arm ${error?.code === 'forbidden-target' ? `was denied by the registry${reasonNote(error)}` : 'could not run'}: ${error?.message ?? error}${causeNote(error)}`,
+        `${mutation.mutationId}: the ${phase} arm ${armStopWording(error)}: ${error?.message ?? error}${causeNote(error)}`,
         evidence,
       );
       stop.fault = {

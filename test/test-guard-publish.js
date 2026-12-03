@@ -138,7 +138,7 @@ function checkWiring() {
 function goodManifest() {
   return {
     bin: { 'tea-evaluate': 'cli/evaluate.js' },
-    peerDependencies: { 'eval-quality': '>=10.2.0' },
+    peerDependencies: { 'eval-quality': '>=10.3.0' },
     peerDependenciesMeta: { 'eval-quality': { optional: true } },
   };
 }
@@ -176,6 +176,7 @@ function checkManifestMatrix() {
     ['a peer floor of 10.0.0', (manifest) => (manifest.peerDependencies['eval-quality'] = '>=10.0.0')],
     ['a peer floor of 10.1.0', (manifest) => (manifest.peerDependencies['eval-quality'] = '>=10.1.0')],
     ['a peer floor of 10.1.1', (manifest) => (manifest.peerDependencies['eval-quality'] = '>=10.1.1')],
+    ['a peer floor of 10.2.0', (manifest) => (manifest.peerDependencies['eval-quality'] = '>=10.2.0')],
     ['a caret range admitting 3.x', (manifest) => (manifest.peerDependencies['eval-quality'] = '^3.4.0 || ^4.0.0')],
     ['a peer range admitting every version', (manifest) => (manifest.peerDependencies['eval-quality'] = '*')],
     ['an invalid peer range', (manifest) => (manifest.peerDependencies['eval-quality'] = 'not-a-range')],
@@ -188,12 +189,12 @@ function checkManifestMatrix() {
     check(checkManifest(manifest, PROJECT_ROOT).length > 0, `checkManifest accepts a manifest with ${label}`);
   }
 
-  for (const range of ['>=10.2.0', '^10.2.0', '>=10.3.0', '10.2.0', '>=10.2.0 <11']) {
+  for (const range of ['>=10.3.0', '^10.3.0', '>=10.4.0', '10.3.0', '>=10.3.0 <11']) {
     const manifest = goodManifest();
     manifest.peerDependencies['eval-quality'] = range;
     check(
       checkManifest(manifest, PROJECT_ROOT).length === 0,
-      `checkManifest refuses the peer range ${range}, whose floor is 10.2.0 or later`,
+      `checkManifest refuses the peer range ${range}, whose floor is 10.3.0 or later`,
     );
   }
 

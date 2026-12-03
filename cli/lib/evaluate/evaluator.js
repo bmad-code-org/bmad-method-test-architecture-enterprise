@@ -25,6 +25,32 @@ const { loadEngine } = require('./engine');
 
 const INTERACTION_POINTER = /^\/interactions\/([^/]+)(?:\/|$)/;
 
+/**
+ * eval-quality's runtime faults that refuse an oracle's own expression: an operand the operator cannot accept (a regex source
+ * it cannot read or that leaves the bounded subset) and an exhausted budget (a nested-quantifier pattern, or one whose work
+ * exceeds the scoring policy's `regexMatchStepBudget`). Each is the instrument's: the target ran and answered, and the oracle
+ * could not be resolved over what it answered.
+ */
+const ORACLE_REFUSAL_CODES = new Set(['operator-cannot-accept-operand', 'budget-exhausted']);
+
+/**
+ * An oracle the evaluator refused to resolve, an authoring defect (exit 10) that `triage.js` classes `instrument`. It keeps the
+ * engine fault's `code` and `artifactPath`, so the fault record a run writes reads the same as the engine's.
+ */
+class OracleRefusal extends Error {
+  constructor(oracleId, fault) {
+    super(
+      `eval-quality refused oracle ${oracleId}'s check: ${fault.message}; repair the oracle (tea-evaluate check names a regex the evaluator refuses before any call)`,
+      { cause: fault },
+    );
+    this.name = 'OracleRefusal';
+    this.oracleId = oracleId;
+    this.code = fault.code;
+    this.artifactPath = fault.artifactPath;
+    this.exitCode = 10;
+  }
+}
+
 /** Every `pointer` operand under an expression. */
 function pointersIn(expression, found = []) {
   if (Array.isArray(expression)) {
@@ -80,14 +106,20 @@ async function evaluateOracles({ contract, stepObservations, oracleIds, regexMat
   return oracleIds.map((oracleId) => {
     const oracle = (contract.oracles ?? []).find((candidate) => candidate.id === oracleId);
     if (oracle === undefined) throw new Error(`the contract declares no oracle ${oracleId}`);
-    const { resolution } = engine.resolveCheck(
-      oracle.check,
-      resolveOperand,
-      denotesCollection,
-      referenceSetKeys,
-      regexMatchStepBudget,
-      `EvalContract.oracles[id=${oracleId}].check`,
-    );
+    let resolution;
+    try {
+      ({ resolution } = engine.resolveCheck(
+        oracle.check,
+        resolveOperand,
+        denotesCollection,
+        referenceSetKeys,
+        regexMatchStepBudget,
+        `EvalContract.oracles[id=${oracleId}].check`,
+      ));
+    } catch (error) {
+      if (error instanceof engine.RuntimeFault && ORACLE_REFUSAL_CODES.has(error.code)) throw new OracleRefusal(oracleId, error);
+      throw error;
+    }
     const stepIds = [...new Set(pointersIn(oracle.check).map((pointer) => INTERACTION_POINTER.exec(pointer)?.[1]))];
     const observationIds = stepIds
       .filter((stepId) => stepId !== undefined && Object.hasOwn(stepObservations, stepId))
@@ -250,4 +282,15 @@ async function judgeTrial({ contract, stepObservations, probeId, behaviorIds, re
   return { oracles, oracleDispositions, findings, discharged: [...discharged] };
 }
 
-module.exports = { dispositionOf, evaluateOracles, judgeTrial, oraclesOfBehaviors };
+/**
+ * A `.catch` handler for a judgment: an `OracleRefusal` becomes the caller's stop at `stage` with exit 10, its message led by
+ * `where`, and anything else passes through unchanged.
+ */
+function stopOnRefusal(stop, stage, where) {
+  return (error) => {
+    if (error instanceof OracleRefusal) throw stop({ stage, exitCode: 10, message: `${where}: ${error.message}` });
+    throw error;
+  };
+}
+
+module.exports = { OracleRefusal, dispositionOf, evaluateOracles, judgeTrial, oraclesOfBehaviors, stopOnRefusal };

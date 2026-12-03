@@ -72,7 +72,7 @@ const { admissionRefusal, armVerdict, referenceTo } = require('./admission');
 const { ArmError, causeNote, faultRecord, hostEnvironmentPort, reasonNote, runArm } = require('./arm');
 const { DeploymentUnreachable, isApiEntry, originKey, originTarget, sharedOrigin } = require('./http-target');
 const { expectedSchemaVersion } = require('./engine');
-const { evaluateOracles, oraclesOfBehaviors } = require('./evaluator');
+const { evaluateOracles, oraclesOfBehaviors, stopOnRefusal } = require('./evaluator');
 const { workspaceDirectory } = require('./recorded-paths');
 const { quotedIdentifier, reportedRelease, reportsProblems } = require('./release-report');
 const { WorkspaceRefusal, gitAccessOf, isDirectory, runGit, trackedTreeDigest } = require('./workspace');
@@ -180,7 +180,7 @@ async function revisionArm({ contract, port, where, registry, oracleIds, policy,
     stepObservations: arm.stepObservations,
     oracleIds,
     regexMatchStepBudget: policy.regexMatchStepBudget,
-  });
+  }).catch(stopOnRefusal(stop, 'qualification', `${file}: the ${phase} arm`));
   return { verdict: armVerdict(oracles), oracles, steps: arm.steps };
 }
 
