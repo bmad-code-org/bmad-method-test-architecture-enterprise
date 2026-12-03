@@ -1,7 +1,7 @@
 {
-  "command": "node tools/refresh-evaluate-seals.js --source b9d573e078b358737ab611e2a6b94a5ac3f33280",
-  "sourceCommit": "b9d573e078b358737ab611e2a6b94a5ac3f33280",
-  "engineVersion": "10.2.0",
+  "command": "node tools/refresh-evaluate-seals.js --source 7303325fa44a8fc729e5e38319fef439535d5127",
+  "sourceCommit": "7303325fa44a8fc729e5e38319fef439535d5127",
+  "engineVersion": "10.3.0",
   "purpose": "Current-engine seal expectations; original captured evidence remains immutable.",
   "allowedChange": "Evaluator direction wording only; contract and every other sealed field unchanged.",
   "files": {
