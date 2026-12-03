@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- TeA runs on eval-quality 10.3.0 (peer `>=10.3.0`), whose compile refuses every regex its evaluator would refuse and which exports `regexRejectionsOf`.
+- TeA runs on eval-quality 10.3.0 (peer `>=10.3.0`), whose compile refuses every regex its evaluator would refuse and which exports `regexRejectionsOf`. The accepted baselines and engine seals were re-measured on it from their sealed observations with no target or model run.
 
 ## [4.10.1] - 2026-12-02
 
