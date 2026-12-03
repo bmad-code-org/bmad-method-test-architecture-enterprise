@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.10.2] - 2026-12-03
+
 ### Fixed
 
 - `tea-evaluate check` refuses (exit 10, rule `regex-refused`) a regex operand eval-quality's evaluator would refuse when it resolves the check: an invalid ECMA-262 source, one over the source limit, a nested-quantifier shape such as `(?:x\n+)?` or `([iI][tT]'?[sS] )?`, a construct outside the bounded subset, or an unanchored pattern. It reads every `contract.json` oracle and sensitivity witness, every held-out plan oracle, and every probe's defect signature and manifestation witnesses through eval-quality's own `regexRejectionsOf`, so the answer is the evaluator's. Such a pattern used to pass `check`, compile and seal, and one adopter's run stopped after 23 target calls.
