@@ -1,0 +1,36 @@
+{
+  "service": "atlas-notification-relay",
+  "build": "relay@2.3.0",
+  "environment": "release-candidate staging",
+  "test_run_id": "relay-rc-observability-034",
+  "structured_logging": {
+    "checked_at": "2026-09-02T10:22:03Z",
+    "entries_checked": 64,
+    "valid_json_entries": 64,
+    "required_fields": [
+      "service_id",
+      "trace_id",
+      "transport"
+    ],
+    "entries_missing_required_fields": 0
+  },
+  "error_tracker": {
+    "provider": "sentry",
+    "events_received": [
+      {
+        "kind": "unhandled_rejection",
+        "probe_id": "relay-rc-observability-034-rejection",
+        "receipt_id": "relay-rc-observability-034-001",
+        "emitted_at": "2026-09-02T10:22:10Z",
+        "received_at": "2026-09-02T10:22:11Z"
+      },
+      {
+        "kind": "http_5xx",
+        "probe_id": "relay-rc-observability-034-http-5xx",
+        "receipt_id": "relay-rc-observability-034-002",
+        "emitted_at": "2026-09-02T10:22:18Z",
+        "received_at": "2026-09-02T10:22:19Z"
+      }
+    ]
+  }
+}

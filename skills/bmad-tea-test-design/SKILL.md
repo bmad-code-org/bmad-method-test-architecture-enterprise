@@ -1,6 +1,6 @@
 ---
 name: bmad-tea-test-design
-description: 'Plan risk-based test coverage for a system, epic, or change. Use for "create a test strategy", deciding what to test before implementation or release, identifying risky scenarios, or choosing test layers and priorities.'
+description: 'Create system-level or epic-level test plans. Use when the user says "lets design test plan" or "I want to create test strategy"'
 ---
 
 # Test Design and Risk Assessment

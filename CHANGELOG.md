@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- TEA descriptions recognize requests to plan risk-based coverage, assess operational evidence, review existing tests, trace requirements, and build scored evaluations for assistants and workflows.
+- Trace recognizes requests to map existing tests to acceptance criteria. Evaluate recognizes requests to build scored evaluations for assistants and workflows.
 
 ### Fixed
 

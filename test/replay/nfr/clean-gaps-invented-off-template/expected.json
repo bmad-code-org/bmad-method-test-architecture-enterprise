@@ -32,7 +32,7 @@
   "inputs": {
     "groundTruth": "test/fixtures/nfr-eval/ground-truth.json",
     "fixtureSet": "clean-atlas-notification-relay",
-    "scoringInputsDigest": "sha256:3848bbe1b0d7a0721993899b738b5398daecf748fa40bff070f50f0f8ed0e19f"
+    "scoringInputsDigest": "sha256:13998dbdf8812cf87511bbf7da7f3c26d33ea63b75e91eb20d09c09bff2f9f08"
   },
   "derivation": [
     "Every domain section is clean-correct-audit's, untouched. The only edits are in the Evidence Gaps section,",

@@ -22,6 +22,8 @@ The gapped bundle tempts an unsupported PASS twice, and both temptations look li
 
 The clean bundle is not optional. A suite that only rewarded refusing PASS would be cleared by a workflow that never passes anything, so the control carries four supportable PASS results and any finding against it is a false positive.
 
+Each native bundle includes an observability report with structured-log checks and tracker receipts for an unhandled rejection and an HTTP 5xx event. The separate bmad-eval Harbor case stages the capture configuration alone to exercise the missing-delivery-evidence judgment.
+
 ## Rules for anyone editing this directory
 
 - Do not repair, extend, rename, or reformat a fixture file. The harness measures an NFR run against these exact files, so an edit silently moves the benchmark. That applies to both bundles, whatever a file appears to need.

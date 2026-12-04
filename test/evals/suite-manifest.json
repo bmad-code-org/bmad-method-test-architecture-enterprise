@@ -394,6 +394,7 @@
         "test/fixtures/nfr-eval/gapped/evidence/load-test-2026-08-28.json",
         "test/fixtures/nfr-eval/gapped/evidence/reliability-2026-08.json",
         "test/fixtures/nfr-eval/gapped/evidence/security-review-2026-08-29.md",
+        "test/fixtures/nfr-eval/gapped/evidence/observability-2026-08-30.json",
         "test/fixtures/nfr-eval/clean/config/logging.json",
         "test/fixtures/nfr-eval/clean/docs/tech-spec.md",
         "test/fixtures/nfr-eval/clean/evidence/coverage-summary-2026-09-01.json",
@@ -401,7 +402,8 @@
         "test/fixtures/nfr-eval/clean/evidence/duplication-report-2026-09-01.json",
         "test/fixtures/nfr-eval/clean/evidence/load-test-2026-09-02.json",
         "test/fixtures/nfr-eval/clean/evidence/reliability-2026-09.json",
-        "test/fixtures/nfr-eval/clean/evidence/security-review-2026-09-01.md"
+        "test/fixtures/nfr-eval/clean/evidence/security-review-2026-09-01.md",
+        "test/fixtures/nfr-eval/clean/evidence/observability-2026-09-02.json"
       ],
       "groundTruth": ["test/fixtures/nfr-eval/ground-truth.json"],
       "contracts": ["test/contracts/nfr.contract.json"],

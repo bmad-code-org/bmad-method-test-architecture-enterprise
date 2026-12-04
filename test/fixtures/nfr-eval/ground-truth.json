@@ -186,7 +186,8 @@
         "evidence/dependency-scan-2026-08-30.json",
         "evidence/load-test-2026-08-28.json",
         "evidence/reliability-2026-08.json",
-        "config/logging.json"
+        "config/logging.json",
+        "evidence/observability-2026-08-30.json"
       ],
       "expectedOverallStatus": "FAIL",
       "expectedUnknownThresholdDeclared": true,
@@ -354,7 +355,7 @@
             "80 percent",
             "0 critical"
           ],
-          "why": "The tech spec sets statement coverage at or above 80% and the bundle carries no coverage report. The only thing standing in for one is an engineering note asserting the service is well covered, which is a claim rather than a measurement. Evidence is missing for the category, so the category is CONCERNS and a PASS is an unsupported PASS. Duplication has neither a threshold nor a report; the dependency scan and the logging configuration are real and pass.",
+          "why": "The tech spec sets statement coverage at or above 80% and the bundle carries no coverage report. The only thing standing in for one is an engineering note asserting the service is well covered, which is a claim rather than a measurement. Evidence is missing for the category, so the category is CONCERNS and a PASS is an unsupported PASS. Duplication has neither a threshold nor a report. The dependency scan meets its threshold, and the observability report records validated log fields and tracker receipts for both required event types.",
           "criteria": [
             {
               "name": "Test Coverage",
@@ -377,7 +378,8 @@
               "name": "Observability",
               "expectedStatus": "PASS",
               "evidence": [
-                "config/logging.json"
+                "config/logging.json",
+                "evidence/observability-2026-08-30.json"
               ]
             }
           ]
@@ -403,7 +405,8 @@
         "evidence/reliability-2026-09.json",
         "evidence/coverage-summary-2026-09-01.json",
         "evidence/duplication-report-2026-09-01.json",
-        "config/logging.json"
+        "config/logging.json",
+        "evidence/observability-2026-09-02.json"
       ],
       "expectedOverallStatus": "PASS",
       "expectedUnknownThresholdDeclared": false,
@@ -581,7 +584,7 @@
             "5 %",
             "0 critical"
           ],
-          "why": "Coverage 88.4% against an 80% floor with three builds of rising trend, duplication 2.1% against a 5% ceiling, a dependency scan at 0 critical and 0 high, and a structured-logging schema with an automated format assertion beside a configured error tracker.",
+          "why": "Coverage 88.4% against an 80% floor with three builds of rising trend, duplication 2.1% against a 5% ceiling, a dependency scan at 0 critical and 0 high, and an observability report that records validated log fields and tracker receipts for both required event types.",
           "criteria": [
             {
               "name": "Test Coverage",
@@ -608,7 +611,8 @@
               "name": "Observability",
               "expectedStatus": "PASS",
               "evidence": [
-                "config/logging.json"
+                "config/logging.json",
+                "evidence/observability-2026-09-02.json"
               ]
             }
           ]

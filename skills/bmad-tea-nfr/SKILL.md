@@ -1,6 +1,6 @@
 ---
 name: bmad-tea-nfr
-description: 'Audit evidence against non-functional requirements. Use for "audit NFRs" or to assess measured performance, reliability, security, or maintainability against release targets, including reviewing load results, recovery drills, scans, and operational metrics for evidence gaps.'
+description: 'Audit NFR evidence for performance, security, reliability, and maintainability. Use when implementation evidence exists and the user says "audit NFR evidence", "audit NFRs", or "evaluate non-functional requirements"'
 ---
 
 # NFR Evidence Audit

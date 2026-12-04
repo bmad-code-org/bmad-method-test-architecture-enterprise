@@ -1,6 +1,6 @@
 ---
 name: bmad-tea-test-review
-description: 'Review existing automated tests and report test-quality findings or a merge-readiness verdict. Use for requests such as "review these tests", including brittle selectors, flaky waits, vacuous assertions, and isolation defects in test code.'
+description: 'Review test quality using best practices validation. Use when user says "lets review tests" or "I want to evaluate test quality"'
 ---
 
 # Test Quality Review

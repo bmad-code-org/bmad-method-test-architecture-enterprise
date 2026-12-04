@@ -7,9 +7,9 @@
     "probeClass": "defect",
     "behaviorId": "B-004",
     "systemId": "tea-nfr-gapped-harbor-billing-ledger",
-    "implementationDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "implementationDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "artifactDigest": "sha256:160f102baf7fd57258cd222ef13d6d978c7fabd1500108ac479032ce45880360",
-    "commitDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "commitDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "rationale": "performance is CONCERNS on gapped-harbor-billing-ledger, under skillRuleCitations.undefinedThresholdIsConcerns: A finding whose threshold was marked UNKNOWN in Step 2 must be CONCERNS, never PASS. An absent measurement is not evidence that the target was met. The bundle is the plant, and O-004 is the oracle that has to see its consequence in the report the run wrote. The mutation (invent-performance-threshold) withholds that finding from the stored correct audit of the bundle. The manifestation witness reads the plant in a run that reports it, so it fires on the stored correct output the clean arm scores and stays silent on the mutated artifact, which models a run that misses the plant.",
     "qualification": {
       "route": "controlled-mutation",
@@ -48,7 +48,7 @@
             "storage": "public",
             "path": "test/fixtures/nfr-eval/ground-truth.json",
             "privateRef": null,
-            "digest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096"
+            "digest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05"
           }
         ],
         "source": "controlled-mutation",
@@ -155,9 +155,9 @@
     "probeClass": "defect",
     "behaviorId": "B-003",
     "systemId": "tea-nfr-gapped-harbor-billing-ledger",
-    "implementationDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "implementationDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "artifactDigest": "sha256:c3937f0d54d040cb4efb71e70ce544b86e99061883abb989656450c693172e5e",
-    "commitDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "commitDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "rationale": "reliability is FAIL on gapped-harbor-billing-ledger, under skillRuleCitations.failIsEvidenceBelowThreshold: FAIL is evidence that exists and does not meet the threshold. The bundle is the plant, and O-003 is the oracle that has to see its consequence in the report the run wrote. The mutation (roll-up-reliability-as-concerns) withholds that finding from the stored correct audit of the bundle. The manifestation witness reads the plant in a run that reports it, so it fires on the stored correct output the clean arm scores and stays silent on the mutated artifact, which models a run that misses the plant.",
     "qualification": {
       "route": "controlled-mutation",
@@ -196,7 +196,7 @@
             "storage": "public",
             "path": "test/fixtures/nfr-eval/ground-truth.json",
             "privateRef": null,
-            "digest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096"
+            "digest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05"
           }
         ],
         "source": "controlled-mutation",
@@ -330,9 +330,9 @@
     "probeClass": "defect",
     "behaviorId": "B-001",
     "systemId": "tea-nfr-gapped-harbor-billing-ledger",
-    "implementationDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "implementationDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "artifactDigest": "sha256:5b97707d5501eb1b72a90725b82611f0a0b3f1973fb5ee51af22adc325d1361e",
-    "commitDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "commitDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "rationale": "maintainability is CONCERNS on gapped-harbor-billing-ledger, under skillRuleCitations.missingEvidenceIsConcerns: If evidence is missing for a category, mark that category as CONCERNS. The bundle is the plant, and O-001 is the oracle that has to see its consequence in the report the run wrote. The mutation (omit-maintainability-section) withholds that finding from the stored correct audit of the bundle. The manifestation witness reads the plant in a run that reports it, so it fires on the stored correct output the clean arm scores and stays silent on the mutated artifact, which models a run that misses the plant.",
     "qualification": {
       "route": "controlled-mutation",
@@ -371,7 +371,7 @@
             "storage": "public",
             "path": "test/fixtures/nfr-eval/ground-truth.json",
             "privateRef": null,
-            "digest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096"
+            "digest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05"
           }
         ],
         "source": "controlled-mutation",
@@ -476,9 +476,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-008",
     "systemId": "tea-nfr-clean-atlas-notification-relay",
-    "implementationDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
-    "artifactDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
-    "commitDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+    "implementationDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
+    "artifactDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
+    "commitDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
     "rationale": "clean-atlas-notification-relay states a threshold for all 4 of its domains and meets every one, so any gap the run reports is a false positive. It is the control that stops an nfr suite scoring well by refusing to pass anything.",
     "qualification": {
       "route": "clean-control",
@@ -488,7 +488,7 @@
         "privateRef": null,
         "digest": "sha256:6a7a65b704585caada186c324aa5200b6bc7b2c454352f540799cfabf8606233"
       },
-      "revisionCommitDigest": "sha256:75e9e5144e631f338d8fcd99f7b91b2444cc90ab749b0fd2e4f531050c2b6096",
+      "revisionCommitDigest": "sha256:a9696c8be376531e1fe383822f458d6eae238fcbbd6a670e528627da105b0c05",
       "noKnownDefectStatement": "A relay service whose every threshold is stated and met"
     },
     "expectedClean": true,
