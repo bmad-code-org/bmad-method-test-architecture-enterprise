@@ -1,6 +1,6 @@
 ---
 name: bmad-tea-evaluate
-description: 'Build and run scored behavioral evaluations for agents, assistants, and workflows. Use when asked to "evaluate this agent", measure the effect of a prompt change, assess saved evaluation records, or find and repair measured behavior gaps.'
+description: 'Run scored behavioral evaluations and repair gaps. Use when the user says "evaluate this agent" or "I want proof this behaves correctly"'
 ---
 
 # Evaluate
