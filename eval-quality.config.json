@@ -2146,7 +2146,7 @@
           "reason": "a hand-read count of test/evals/suite-manifest.json's deferred array; no export replaced NO_SKILLS_DEFERRED because the invariant this sentence states (zero named skills since Story 1.16 registered bmad-tea-evaluate's own suite) legitimately changes as skills are deferred and un-deferred, so it is pinned to the file's hash instead of a boolean. When this claim's hash goes stale after a legitimate manifest edit: re-count the deferred array, update the sentence if the count or the named skill changed, then run `node tools/regenerate-doc-claim-hash.mjs test/evals/suite-manifest.json` and paste the printed hash in below",
           "asOf": {
             "subject": "test/evals/suite-manifest.json",
-            "hash": "00fa43b2588d46ccf2adceb91000447353512f23413192139232bef8204643a2"
+            "hash": "9bff989cc8a5ba3c09f9ad448e8b67d6bf138c64cdc8606f0c574dd6602b7797"
           }
         },
         {
@@ -2225,7 +2225,7 @@
           "reason": "an intro label for the table that follows, transcribed by hand from test/evals/suite-manifest.json's own suites and deferred entries; no predicate reads the manifest and regenerates the table, but the transcription can be pinned to the file it was read against. When this claim's hash goes stale after a legitimate manifest edit: re-read the table above against the new manifest, update it if it drifted, then run `node tools/regenerate-doc-claim-hash.mjs test/evals/suite-manifest.json` and paste the printed hash in below",
           "asOf": {
             "subject": "test/evals/suite-manifest.json",
-            "hash": "00fa43b2588d46ccf2adceb91000447353512f23413192139232bef8204643a2"
+            "hash": "9bff989cc8a5ba3c09f9ad448e8b67d6bf138c64cdc8606f0c574dd6602b7797"
           }
         },
         {
@@ -2283,7 +2283,7 @@
           "reason": "a hand-read count of test/evals/suite-manifest.json's deferred array; no export replaced NO_SKILLS_DEFERRED because the invariant this sentence states (zero named skills since Story 1.16 registered bmad-tea-evaluate's own suite) legitimately changes as skills are deferred and un-deferred, so it is pinned to the file's hash instead of a boolean. When this claim's hash goes stale after a legitimate manifest edit: re-count the deferred array, update the sentence if the count or the named skill changed, then run `node tools/regenerate-doc-claim-hash.mjs test/evals/suite-manifest.json` and paste the printed hash in below",
           "asOf": {
             "subject": "test/evals/suite-manifest.json",
-            "hash": "00fa43b2588d46ccf2adceb91000447353512f23413192139232bef8204643a2"
+            "hash": "9bff989cc8a5ba3c09f9ad448e8b67d6bf138c64cdc8606f0c574dd6602b7797"
           }
         },
         {
@@ -2293,7 +2293,7 @@
           "reason": "Trace probe strength records retain three uncovered whole-body falsifiers; reviewed against the stored expected-strength artifact.",
           "asOf": {
             "subject": "test/probes/expected-strength.json",
-            "hash": "3ae962a02a3a527033d4f5f4fbf0f928102c4eff6b42e7b0cf2b0108a8a6d80d"
+            "hash": "9db8ed05038a6c525f4659df9c182b404232187c62b9840bdc7717d196578ea2"
           }
         },
         {

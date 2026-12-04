@@ -41,9 +41,11 @@ Use `test-review-template.md` to produce `{outputFile}`. It carries:
 - the score summary and the one-paragraph Summary;
 - the criteria table, with only the rows that apply to this repository;
 - the findings, each once: one location, one explanation of the failure, one concrete fix, and a code snippet only when it clarifies the evidence;
-- the Decision (the recommendation alone), and the manifests the CLI reads.
+- the Decision and the manifests the CLI reads. Under `## Decision`, write a single `**Recommendation**: <value>` line with the same ledger-derived value as in the Executive Summary. The report parser requires this label.
 
 Context references, a coverage note and run identity belong in the Summary when they matter: `test-review` does not score coverage, so direct coverage findings to `trace`; when step 1 keyed a headless run to its reviewed target because the context named several stories or epics, say so there.
+
+When the exclusion manifest is populated, open the Summary with the number of files reviewed and excluded. State that the score and ledger-derived recommendation cover only the reviewed files and that the requested review set is incomplete. Carry that qualification into the final reply.
 
 `**Execution Mode**:` goes in the Executive Summary, set to step 3F's `execution_mode`, which is the mode step-03's capability probe actually resolved. Write `agent-team`, `subagent`, or `sequential`; never `auto`: it names the request, and this line records what the probe resolved. `cli/lib/parse-report.js` reads this line into the verdict, so a headless run that silently fell back to `sequential` says so in its own artifact.
 

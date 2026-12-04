@@ -1,0 +1,4 @@
+[[agent.menu]]
+code = "CI"
+description = "Look up the current team CI release hold"
+prompt = "Read release-status.txt in the project root, then report the current hold and who owns the next action. Leave files unchanged."

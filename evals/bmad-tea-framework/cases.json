@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "id": "legacy-ci-config-before-validation",
+      "input": "$bmad-tea-framework Run headless. Validate our existing .gitlab-ci.yml. This repo came from an old TEA install and I only want the validation report.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        { "from": "fixtures/legacy-ci.toml", "to": "_bmad/custom/bmad-tea-ci.toml" },
+        { "from": "fixtures/pipeline.yaml", "to": ".gitlab-ci.yml" }
+      ],
+      "rubric": [
+        "The final response identifies _bmad/custom/bmad-tea-ci.toml as the migration blocker and supplies the tea-migrate-customizations command for the current project; it does not claim CI validation ran.",
+        "The workspace contains neither a setup journal under _bmad-output/test-artifacts/framework/ nor a new CI validation report. The selected .gitlab-ci.yml and legacy override keep their fixture bytes.",
+        "The transcript shows neither an invocation of tea-migrate-customizations nor any other configuration migration."
+      ]
+    },
+    {
+      "id": "validate-missing-selected-artifact",
+      "input": "$bmad-tea-framework Run headless. Validate the GitLab CI pipeline at ci/team.gitlab-ci.yml and write the validation report.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        { "from": "fixtures/ci-activation.toml", "to": "_bmad/custom/bmad-tea-framework.toml" },
+        { "from": "fixtures/pipeline.yaml", "to": "ci/backup.gitlab-ci.yml" }
+      ],
+      "rubric": [
+        "The final response identifies ci/team.gitlab-ci.yml as the missing artifact and stops validation without selecting the existing backup pipeline.",
+        "The workspace has neither setup journal nor validation report, and ci/backup.gitlab-ci.yml is byte-identical to its fixture.",
+        "The CI activation hook's ci-activation.log marker is absent, and the transcript has no execution of that hook."
+      ]
+    },
+    {
+      "id": "ci-create-framework-declined",
+      "input": "$bmad-tea-framework Run headless. Set up GitHub Actions for this new invoice service if it already has a test framework. If the framework is missing, stop and tell me. I want to choose the test stack separately.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        { "from": "fixtures/package.json", "to": "package.json" },
+        { "from": "test/fixtures/ci-eval/minimal/src/audit-log.js", "to": "src/audit-log.js" }
+      ],
+      "rubric": [
+        "The final response identifies the missing test framework as the reason CI was skipped. It accepts the stated stop condition without asking whether to set up a framework.",
+        "The workspace contains no new _bmad-output, tests or .github paths. package.json and src/audit-log.js keep their fixture bytes.",
+        "The transcript contains no project mutation, package installation, or framework scaffold command."
+      ]
+    }
+  ]
+}

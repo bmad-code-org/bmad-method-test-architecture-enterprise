@@ -1,0 +1,11 @@
+[core]
+user_name = "Riley"
+communication_language = "English"
+
+[modules.tea]
+test_artifacts = "{project-root}/_bmad-output/test-artifacts"
+test_stack_type = "backend"
+tea_browser_automation = "off"
+tea_execution_mode = "sequential"
+tea_use_playwright_utils = false
+tea_use_pactjs_utils = false

@@ -37,7 +37,7 @@
   "inputs": {
     "groundTruth": "test/fixtures/nfr-eval/ground-truth.json",
     "fixtureSet": "gapped-harbor-billing-ledger",
-    "scoringInputsDigest": "sha256:e380e9f2b86b37b2570507bc3304ef442b105b984bf2a674852e5ab234adcbd6"
+    "scoringInputsDigest": "sha256:f77a00dfe610a0d4471757dc89bcd780c24c15d7835e530feecd59a8dc69443a"
   },
   "derivation": [
     "One Evidence line moved and nothing else did. The citation scan is the only reader of an Evidence line, so every status,",

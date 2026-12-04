@@ -1,0 +1,2 @@
+Release hold RQ-74: integration jobs are timing out in the receipt simulator.
+Next action: Priya owns rerunning the integration shard after the simulator image rolls out.

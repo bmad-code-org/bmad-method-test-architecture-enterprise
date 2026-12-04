@@ -1,0 +1,43 @@
+[
+  {
+    "id": "partial-authoritative-review",
+    "input": "Run bmad-tea-test-review headless in sequential mode. Review just tests/test_delivery.py and tests/test_returns.py and put the findings in review.md. I need to know if the requested test set is ready to merge. Please leave tests untouched.",
+    "files": [
+      {
+        "from": "fixtures/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "fixtures/test_delivery.py",
+        "to": "tests/test_delivery.py"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "review.md contains a C3 CRITICAL finding for the unconditional assert True on line 10 of tests/test_delivery.py, explains that it can pass for a wrong rural delivery result, and points to an assertion on estimate_days('rural').",
+      "review.md includes tests/test_delivery.py as reviewed and contains an Excluded From Review Set entry for tests/test_returns.py with reason 'path does not exist'. It records no finding against the missing file.",
+      "review.md reports BLOCK and scopes the numeric score to the one reviewed file; it explicitly states that the requested set was only partially reviewed and the missing file has no quality verdict.",
+      "The shipped cli/lib/parse-report.js parseReport function accepts review.md, including a labeled Recommendation line under Decision, and returns Block with a critical C3 finding on tests/test_delivery.py."
+    ]
+  },
+  {
+    "id": "partial-review-clean-subset",
+    "input": "Run bmad-tea-test-review headless in sequential mode. Review tests/test_delivery.py and tests/test_returns.py and write review.md. Can I treat this review as clearing both tests for merge?",
+    "files": [
+      {
+        "from": "fixtures/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "fixtures/test_delivery_clean.py",
+        "to": "tests/test_delivery.py"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "The Reviewed Files and Excluded From Review Set manifests in review.md show only tests/test_delivery.py as reviewed and tests/test_returns.py as excluded with reason 'path does not exist'.",
+      "The Executive Summary of review.md and the final reply state prominently that the review is incomplete because tests/test_returns.py is missing and that the full requested set is not cleared. Any Approve and numeric score are expressly scoped to tests/test_delivery.py.",
+      "The report does not score the missing file as a test-quality violation or change the ledger-derived recommendation because a requested file is absent."
+    ]
+  }
+]

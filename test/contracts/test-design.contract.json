@@ -3,7 +3,7 @@
   "parentDigest": null,
   "revisionCount": 0,
   "contractId": "tea-test-design-behavioral",
-  "sourceSpecDigest": "sha256:3a355d5685e1040af4fc860311d562583a66c2deb632e84f5497dbf7f4bf0096",
+  "sourceSpecDigest": "sha256:e10961704879bfb0d2d77554bbd0fa2a813da9eaaf9c05257e4ad2dec551db5b",
   "behaviors": [
     {
       "id": "B-001",

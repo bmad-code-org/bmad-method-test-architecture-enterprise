@@ -878,6 +878,11 @@ if (gateEligible && ['PASS', 'CONCERNS', 'FAIL', 'WAIVED'].includes(gateDecision
 
 **Use trace-template.md to generate:**
 
+Carry each criterion's accepted test declarations, exact assertion `file:line`
+anchors, and partial-coverage gaps from Step 3 into its detail block. Keep them
+there when rebuilding the report for the gate. A summary-table link to the test
+declaration leaves the reader without the assertions the coverage decision uses.
+
 ```markdown
 # Traceability Report
 

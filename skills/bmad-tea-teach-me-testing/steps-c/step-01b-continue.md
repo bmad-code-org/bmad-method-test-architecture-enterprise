@@ -58,7 +58,7 @@ To resume the TEA Academy workflow from a previous session by loading progress, 
 
 ### 1. Load Progress File
 
-Read {progressFile} completely and extract:
+Read {progressFile} completely. If it is unreadable or fails the saved-progress checks in `step-01-init.md`, report the problem and stop before writing or displaying a dashboard. From usable progress, extract:
 
 - user
 - role

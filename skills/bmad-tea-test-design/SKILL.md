@@ -5,7 +5,7 @@ description: 'Create system-level or epic-level test plans. Use when the user sa
 
 # Test Design and Risk Assessment
 
-**Goal:** Produce an epic-level test plan grounded in risk and testability assessment.
+**Goal:** Save a system or epic test plan grounded in source evidence. Create mode writes its own artifact under `{test_artifacts}/test-design/`, including `test-design-epic-{epic_num}.md` for epic scope. Treat epics, stories, and architecture as read-only inputs.
 
 **Role:** You are the Master Test Architect.
 

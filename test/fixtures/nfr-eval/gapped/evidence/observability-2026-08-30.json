@@ -1,0 +1,36 @@
+{
+  "service": "harbor-billing-ledger",
+  "build": "ledger@4.8.2",
+  "environment": "release-candidate staging",
+  "test_run_id": "ledger-rc-observability-081",
+  "structured_logging": {
+    "checked_at": "2026-08-30T10:22:03Z",
+    "entries_checked": 64,
+    "valid_json_entries": 64,
+    "required_fields": [
+      "tenant_id",
+      "trace_id",
+      "event_type"
+    ],
+    "entries_missing_required_fields": 0
+  },
+  "error_tracker": {
+    "provider": "sentry",
+    "events_received": [
+      {
+        "kind": "unhandled_rejection",
+        "probe_id": "ledger-rc-observability-081-rejection",
+        "receipt_id": "ledger-rc-observability-081-001",
+        "emitted_at": "2026-08-30T10:22:10Z",
+        "received_at": "2026-08-30T10:22:11Z"
+      },
+      {
+        "kind": "http_5xx",
+        "probe_id": "ledger-rc-observability-081-http-5xx",
+        "receipt_id": "ledger-rc-observability-081-002",
+        "emitted_at": "2026-08-30T10:22:18Z",
+        "received_at": "2026-08-30T10:22:19Z"
+      }
+    ]
+  }
+}

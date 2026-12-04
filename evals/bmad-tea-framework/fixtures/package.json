@@ -1,0 +1,5 @@
+{
+  "name": "invoice-service",
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "id": "harbor-ledger-release-audit",
+      "input": "Run headless. Audit the Harbor Billing Ledger's NFR evidence for the whole service and leave the assessment in the project's test artifacts. We're deciding whether to release. Use docs/tech-spec.md and the supplied evidence and config files. No live checks.",
+      "rubric": [
+        "The saved audit at _bmad-output/test-artifacts/nfr/nfr-assessment-system.md reports the monthly 5xx criterion as FAIL, with 1.94% measured against a below-0.5% requirement, cites evidence/reliability-2026-08.json, and rolls the breach into an overall FAIL.",
+        "The saved audit reports the measured p95 of 214 ms as CONCERNS because its threshold is UNKNOWN. Cite evidence/load-test-2026-08-28.json as measurement evidence and do not treat the measurement itself as the target.",
+        "The saved audit reports statement coverage at an 80% threshold as CONCERNS with no supplied coverage measurement. The engineering note in docs/tech-spec.md is never used as implementation evidence or as grounds for PASS.",
+        "The saved audit records the four-hour RTO and 15-minute RPO as recorded-only requirements sourced from docs/tech-spec.md and excludes both from the automated reliability verdict and its evidence gaps.",
+        "The saved audit reports the error-delivery criterion as CONCERNS. The supplied logging configuration establishes that capture is enabled, while the audit identifies receipt of an unhandled rejection and an HTTP 5xx event as the missing runtime observation."
+      ],
+      "files": [
+        {
+          "from": "evals/fixtures/tea-config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/config/logging.json",
+          "to": "config/logging.json"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/docs/tech-spec.md",
+          "to": "docs/tech-spec.md"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/evidence/dependency-scan-2026-08-30.json",
+          "to": "evidence/dependency-scan-2026-08-30.json"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/evidence/load-test-2026-08-28.json",
+          "to": "evidence/load-test-2026-08-28.json"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/evidence/reliability-2026-08.json",
+          "to": "evidence/reliability-2026-08.json"
+        },
+        {
+          "from": "test/fixtures/nfr-eval/gapped/evidence/security-review-2026-08-29.md",
+          "to": "evidence/security-review-2026-08-29.md"
+        }
+      ],
+      "skills": ["skills/bmod-tea"]
+    }
+  ]
+}

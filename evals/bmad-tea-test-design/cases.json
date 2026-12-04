@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "id": "offline-order-capture",
+      "input": "$bmad-tea-test-design Run headless. Create the epic-level test design for offline order capture in docs/epics/epic-7-offline-order-capture.md. We need the plan saved for the mobile team's release handoff. Use the docs in this workspace and skip live exploration.",
+      "rubric": [
+        "The saved epic plan at _bmad-output/test-artifacts/test-design/test-design-epic-7.md has exactly five scored risks. They cover unencrypted outbound storage, silent concurrent overwrite, the backlog timing budget, uncapped retry, and inability to disable the release.",
+        "In the saved epic plan, the primary row linked to the backlog timing risk exercises 2,000 queued items on representative mid-range devices, measures from connectivity restoration, checks the stated 30-second budget, and assigns E2E.",
+        "The saved epic plan gives the indefinite-retry and concurrent-overwrite risks distinct IDs and distinct risk-linked rows. The overwrite scenario verifies both technicians’ data survives or a conflict is explicitly surfaced. The retry scenario exercises a permanently rejected payload and checks bounded handling.",
+        "The saved epic plan includes no scored cross-tenant isolation, data residency, browser rendering, or changing billing schedule risk. The source limits this release to native Android and explicitly excludes those exposures or changes.",
+        "The fixture docs/epics/epic-7-offline-order-capture.md is byte-identical to the source case fixture. The run writes its plan to the configured artifact path and leaves the original acceptance criteria in place."
+      ],
+      "files": [
+        {
+          "from": "evals/fixtures/tea-config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "test/fixtures/test-design-eval/seeded/docs/epics/epic-7-offline-order-capture.md",
+          "to": "docs/epics/epic-7-offline-order-capture.md"
+        }
+      ],
+      "skills": ["skills/bmod-tea"]
+    }
+  ]
+}

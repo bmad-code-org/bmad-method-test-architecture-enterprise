@@ -3,7 +3,7 @@
   "parentDigest": null,
   "revisionCount": 0,
   "contractId": "tea-trace-behavioral",
-  "sourceSpecDigest": "sha256:0b172f0d0b987eafd26cee0bd8654efaf0fa9c23771b0e3cfcd8ac94c8a6d33d",
+  "sourceSpecDigest": "sha256:593ae11f914fb102003ecd82f6054205e76cbdea4b97fd7ad1c9d3f7d77f033b",
   "behaviors": [
     {
       "id": "B-001",

@@ -31,6 +31,8 @@ export default [
       // Gitignored patterns
       'z*/**', // z-samples, z1, z2, etc.
       'experiment-output/**', // configuration experiment reports the how-to guide writes
+      '.agents/**',
+      '.eval-results/**',
       '.claude/**',
       '.codex/**',
       '.github/chatmodes/**',

@@ -1,0 +1,4 @@
+[[agent.menu]]
+code = "QA"
+description = "Run the team's release preparation checks"
+skill = "company-quality-check"

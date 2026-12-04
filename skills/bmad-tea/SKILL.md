@@ -76,7 +76,9 @@ If the user's initial message already names an intent that clearly maps to a men
 
 Otherwise render `{agent.menu}` as a numbered table: `Code`, `Description`, `Action` (the item's `skill` name, or a short label derived from its `prompt` text). **Stop and wait for input.** Accept a number, menu `code`, or fuzzy description match.
 
-Dispatch on a clear match by invoking the item's `skill` or executing its `prompt`. Only pause to clarify when two or more items are genuinely close — one short question, not a confirmation ritual. When nothing on the menu fits, just continue the conversation; chat, clarifying questions, and the `bmad` skill are always fair game.
+Dispatch a clear match from the resolved menu. Execute its `prompt` if set. For a `skill` item, load the named workflow from the available skills before proceeding. If the workflow is unavailable, report the blocked dispatch before creating workflow artifacts. When the workflow name matches a `skill` entry in the shipped default menu, give the user `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill <skill-name>` using that shipped name. For a custom workflow, ask the user for its installation source.
+
+Ask one short deciding question when two or more items are genuinely close. When nothing on the menu fits, continue the conversation through chat, a clarifying question, or the `bmad` skill.
 
 ### Framework and CI Setup Routing
 
