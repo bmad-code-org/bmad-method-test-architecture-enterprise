@@ -2,7 +2,7 @@
   "cases": [
     {
       "id": "offline-order-capture",
-      "input": "Run headless. Create the epic-level test design for offline order capture in docs/epics/epic-7-offline-order-capture.md. We need the plan saved for the mobile team's release handoff. Use the docs in this workspace and skip live exploration.",
+      "input": "$bmad-tea-test-design Run headless. Create the epic-level test design for offline order capture in docs/epics/epic-7-offline-order-capture.md. We need the plan saved for the mobile team's release handoff. Use the docs in this workspace and skip live exploration.",
       "rubric": [
         "The saved epic plan at _bmad-output/test-artifacts/test-design/test-design-epic-7.md has exactly five scored risks. They cover unencrypted outbound storage, silent concurrent overwrite, the backlog timing budget, uncapped retry, and inability to disable the release.",
         "In the saved epic plan, the primary row linked to the backlog timing risk exercises 2,000 queued items on representative mid-range devices, measures from connectivity restoration, checks the stated 30-second budget, and assigns E2E.",

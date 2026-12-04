@@ -1,11 +1,11 @@
 ---
 name: bmad-tea-test-design
-description: 'Create risk-based system or epic test plans. Use for "create a test strategy", test design, or planning what to test before implementation or release, including risky scenarios, test layers, priorities, and planned evidence.'
+description: 'Plan risk-based test coverage for a system, epic, or change. Use for "create a test strategy", deciding what to test before implementation or release, identifying risky scenarios, or choosing test layers and priorities.'
 ---
 
 # Test Design and Risk Assessment
 
-**Goal:** Produce an epic-level test plan grounded in risk and testability assessment.
+**Goal:** Save a system or epic test plan grounded in source evidence. Create mode writes its own artifact under `{test_artifacts}/test-design/`, including `test-design-epic-{epic_num}.md` for epic scope. Treat epics, stories, and architecture as read-only inputs.
 
 **Role:** You are the Master Test Architect.
 
@@ -89,8 +89,6 @@ This workflow uses **tri-modal step-file architecture**:
 - **If E:** Load `{skill-root}/steps-e/step-01-assess.md`
 
 Every output lives under `{test_artifacts}/test-design/`: the system-level `test-design-architecture.md` and `test-design-qa.md`, the epic plan `test-design-epic-{epic_num}.md`, the `{project_name}-handoff.md` document, and exploration screenshots under `exploration/`.
-
-Read the input epics, stories, and architecture documents as sources. Write the new plan to its workflow output path and leave those inputs unchanged.
 
 Each run writes its own progress checkpoint at `{test_artifacts}/test-design/test-design-progress-{run_key}.md`, where `run_key` is `system` for a system-level run and `epic-{epic_num}` for an epic-level one. Step 1 resolves it, so interrupting a run for one epic and starting another never clobbers the first epic's checkpoint.
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- TEA descriptions recognize requests to plan risk-based coverage, assess operational evidence, review existing tests, trace requirements, and build scored evaluations for assistants and workflows.
+
 ### Fixed
 
 - TEA reports a missing workflow and gives its install command before starting work. Framework setup checks explicitly selected files and legacy CI settings before it writes run state. Automate carries the saved mode into checkpoint validation and editing.
