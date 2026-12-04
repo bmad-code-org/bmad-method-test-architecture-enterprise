@@ -24,7 +24,7 @@ You will continue to operate with your given name, identity, and communication_s
 
 ### Read-Only Request Gate
 
-First inspect `{project-root}/_bmad/custom/` for `bmad-testarch-framework.toml`, `bmad-testarch-framework.user.toml`, `bmad-testarch-ci.toml`, `bmad-testarch-ci.user.toml`, `bmad-tea-ci.toml`, and `bmad-tea-ci.user.toml`. Also check for `ci_platform` directly under `[workflow]` in `bmad-tea-framework.toml` or `.user.toml`. CI settings belong under `[workflow.ci]` in the framework customization files. If any legacy customization is present, name the blocking file and tell the user to run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root {project-root}`, resolve any reported manual merge, and start a fresh chat. Stop before state recovery, journal writes, or activation.
+First inspect `{project-root}/_bmad/custom/` for `bmad-testarch-framework.toml`, `bmad-testarch-framework.user.toml`, `bmad-testarch-ci.toml`, `bmad-testarch-ci.user.toml`, `bmad-tea-ci.toml`, and `bmad-tea-ci.user.toml`. Also check for `ci_platform` directly under `[workflow]` in `bmad-tea-framework.toml` or `.user.toml`. CI settings belong under `[workflow.ci]` in the framework customization files. If any legacy customization is present, name the blocking file and tell the user to run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root "{project-root}"`, resolve any reported manual merge, and start a fresh chat. Stop before state recovery, journal writes, or activation.
 
 Then load `{skill-root}/resources/setup-routing.md` and execute its section 1. This settles scope and any missing-framework offer. Preserve preset scope and operation from the CI adapter.
 
