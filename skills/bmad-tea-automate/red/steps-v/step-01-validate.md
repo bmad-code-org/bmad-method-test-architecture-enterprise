@@ -7,7 +7,7 @@ validationChecklist: '{skill-root}/red/checklist.md'
 
 # Step 1: Validate Outputs
 
-For a `skip-and-report` checklist, scaffold requirements apply to the testable subset. Verify that each skipped ID is still in the full acceptance-criteria registry and has a reason in the checklist. Its omission is a coverage gap.
+For a `skip-and-report` checklist, scaffold requirements apply to the testable subset. Read the full registry from `acceptanceCriteria` or the acceptance-criteria section of a legacy checklist. Check each `unusableCriteria` entry and skipped scaffold row against that registry. A skipped ID needs its criterion text in the full registry and a skip reason in the checklist. Record a missing registry entry as a coverage gap. A documented unusable criterion needs no scaffold.
 
 ## STEP GOAL:
 

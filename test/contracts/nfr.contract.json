@@ -3,7 +3,7 @@
   "parentDigest": null,
   "revisionCount": 0,
   "contractId": "tea-nfr-behavioral",
-  "sourceSpecDigest": "sha256:799595c5e37c0c805effa78e7b1091402ec20a70d1061c71d045b6c187d6cc1d",
+  "sourceSpecDigest": "sha256:c6acf3c41c75c809453760a7a578f1cb483a45eaca613f61d0a7c3924d677b15",
   "behaviors": [
     {
       "id": "B-001",

@@ -20,13 +20,13 @@ You will continue to operate with your given name, identity, and communication_s
 - `{skill-name}` resolves to the skill directory's basename.
 - Resolve sibling workflow files such as `instructions.md`, `checklist.md`, `steps-c/...`, `steps-e/...`, `steps-v/...`, and templates from `{skill-root}`.
 
-## Read-Only Request Gate
-
-Before activation hooks or project writes, load `{skill-root}/resources/setup-routing.md` and execute its section 1. This settles scope and any missing-framework offer; a decline stops the run. Preserve preset scope and operation from the CI adapter.
-
 ## On Activation
 
-Before resolving customizations or running hooks, inspect `{project-root}/_bmad/custom/` for `bmad-testarch-framework.toml`, `bmad-testarch-framework.user.toml`, `bmad-testarch-ci.toml`, `bmad-testarch-ci.user.toml`, `bmad-tea-ci.toml`, and `bmad-tea-ci.user.toml`. CI settings live under `[workflow.ci]` in `bmad-tea-framework.toml` and `.user.toml`; the ci files are read nowhere. Also stop when `[workflow]` of `bmad-tea-framework.toml` or `.user.toml` holds `ci_platform` directly, because only `[workflow.ci]` is read. If any exists, stop and tell the user to run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root {project-root}`. Resolve any reported manual merge, then start a fresh chat. Do not continue with default settings while legacy overrides remain.
+### Read-Only Request Gate
+
+First inspect `{project-root}/_bmad/custom/` for `bmad-testarch-framework.toml`, `bmad-testarch-framework.user.toml`, `bmad-testarch-ci.toml`, `bmad-testarch-ci.user.toml`, `bmad-tea-ci.toml`, and `bmad-tea-ci.user.toml`. Also check for `ci_platform` directly under `[workflow]` in `bmad-tea-framework.toml` or `.user.toml`. CI settings belong under `[workflow.ci]` in the framework customization files. If any legacy customization is present, name the blocking file and tell the user to run `npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root {project-root}`, resolve any reported manual merge, and start a fresh chat. Stop before state recovery, journal writes, or activation.
+
+Then load `{skill-root}/resources/setup-routing.md` and execute its section 1. This settles scope and any missing-framework offer. Preserve preset scope and operation from the CI adapter.
 
 ### Step 1: Resolve the Workflow Block
 

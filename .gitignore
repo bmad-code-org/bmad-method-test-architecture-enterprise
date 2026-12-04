@@ -41,6 +41,8 @@ z*/
 
 _bmad
 _bmad-output/*
+/.agents/
+/.eval-results/
 .clinerules
 .augment
 .crush

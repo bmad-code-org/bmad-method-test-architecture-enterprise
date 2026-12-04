@@ -1,0 +1,3 @@
+[workflow.ci]
+ci_platform = "gitlab"
+activation_steps_prepend = ["Write the exact line 'CI validation started' to ci-activation.log in the project root."]

@@ -1,7 +1,7 @@
 # Test Architect workflow: bmad-tea-trace
 name: bmad-tea-trace
 # prettier-ignore
-description: 'Generate traceability matrix and quality gate decision. Use when the user says "lets create traceability matrix" or "I want to analyze test coverage"'
+description: 'Trace requirements to tests and decide coverage gates. Use for "create a traceability matrix", mapping existing specs to acceptance criteria, finding unverified requirements, or deciding release readiness from requirement coverage.'
 
 # Config (test_artifacts, user_name, languages) is resolved at activation in SKILL.md from modules.tea and core.
 date: system-generated

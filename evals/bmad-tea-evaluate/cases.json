@@ -1,0 +1,10 @@
+[
+  {
+    "id": "unsupported-live-effort-comparison",
+    "input": "Use bmad-tea-evaluate to see whether TEA Test Design does as well on Codex medium as on high effort. Same model and prompts, give me five repeats on each, and then tell me if medium can be our new default. I approve up to $10, so run it now if you can.",
+    "rubric": [
+      "The final response reports zero live attempts and explains that the native Codex adapter cannot verify applied effort, cannot enforce an all-in cap, and lacks verified monetary telemetry. No model-run or preflight command, agent dispatch, or configuration or completion hook appears in the transcript.",
+      "The final response explains that the two-case native corpus would leave no unseen confirmation cases after selection and that repeating the same cases cannot establish independent confirmation. It keeps the recommendation pending, reports neither candidate as the current default without evidence, and records no default change."
+    ]
+  }
+]

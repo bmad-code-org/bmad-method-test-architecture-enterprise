@@ -1,0 +1,43 @@
+[
+  { "query": "Can I talk to Murat, the test architect, about where our release checks are too expensive?", "expect": "bmad-tea" },
+  {
+    "query": "We're migrating checkout next quarter. Help us choose the risky scenarios and which test layers should cover them before the team starts coding.",
+    "expect": "bmad-tea-test-design"
+  },
+  {
+    "query": "Our load run and recovery drill are done. Audit the measured non-functional evidence against the latency and recovery targets before sign-off.",
+    "expect": "bmad-tea-nfr"
+  },
+  {
+    "query": "Link the existing checkout specs to the acceptance criteria and tell me which critical requirements are still unverified for release.",
+    "expect": "bmad-tea-trace"
+  },
+  {
+    "query": "Read our existing checkout specs and flag brittle selectors and assertions that could pass when the app is broken. I need a quality review of the tests.",
+    "expect": "bmad-tea-test-review"
+  },
+  {
+    "query": "Checkout shipped last week. Add automated scenarios for the retry behavior we already implemented.",
+    "expect": "bmad-tea-automate"
+  },
+  {
+    "query": "Write failing acceptance checks for the upcoming renewal grace period before we implement it.",
+    "expect": "bmad-tea-automate"
+  },
+  {
+    "query": "Our Playwright suite already runs locally. Set up its quality gates and report artifacts in GitHub Actions.",
+    "expect": "bmad-tea-framework"
+  },
+  { "query": "Bootstrap a test harness for this new Go service. It has zero test infrastructure.", "expect": "bmad-tea-framework" },
+  {
+    "query": "Our refund assistant changes its answers after small prompt edits. Build a repeatable scored eval and use it to find behavioral gaps.",
+    "expect": "bmad-tea-evaluate"
+  },
+  {
+    "query": "Coach me through test design one lesson at a time, starting with risk and feedback. Give me exercises.",
+    "expect": "bmad-tea-teach-me-testing"
+  },
+  { "query": "How many minutes passed between Tuesday at 09:11 and Tuesday at 10:04?", "expect": null },
+  { "query": "The game's test server is called Trace. Rewrite the maintenance notice to fit two lines.", "expect": null },
+  { "query": "Turn the latest code review comments into a neutral paragraph for the team status update.", "expect": null }
+]

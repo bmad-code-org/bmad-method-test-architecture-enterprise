@@ -1,0 +1,6 @@
+[core]
+user_name = "Riley"
+communication_language = "English"
+
+[modules.tea]
+test_artifacts = "{project-root}/_bmad-output/test-artifacts"

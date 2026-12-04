@@ -1,6 +1,6 @@
 ---
 name: bmad-tea-trace
-description: 'Generate traceability matrix and quality gate decision. Use when the user says "lets create traceability matrix" or "I want to analyze test coverage"'
+description: 'Trace requirements to tests and decide coverage gates. Use for "create a traceability matrix", mapping existing specs to acceptance criteria, finding unverified requirements, or deciding release readiness from requirement coverage.'
 ---
 
 # Coverage Traceability & Quality Gate

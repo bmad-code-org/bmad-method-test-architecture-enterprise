@@ -1,0 +1,11 @@
+user: Riley
+role: dev
+experience_level: intermediate
+lastContinued: 2026-11-18
+sessions:
+  - id: session-01-quickstart
+    status: completed
+    score: 94
+  - id: session-02-concepts
+    status: in-progress
+    notes_artifact: [notes/core-concepts.md

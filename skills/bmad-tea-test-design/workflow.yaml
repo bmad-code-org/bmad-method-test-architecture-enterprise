@@ -1,7 +1,7 @@
 # Test Architect workflow: bmad-tea-test-design
 name: bmad-tea-test-design
 # prettier-ignore
-description: 'Create system-level or epic-level test plans. Use when the user says "lets design test plan" or "I want to create test strategy"'
+description: 'Create risk-based system or epic test plans. Use for "create a test strategy", test design, or planning what to test before implementation or release, including risky scenarios, test layers, priorities, and planned evidence.'
 
 # Config (test_artifacts, user_name, languages) is resolved at activation in SKILL.md from modules.tea and core.
 date: system-generated

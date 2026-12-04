@@ -69,17 +69,15 @@ Let me check if you've started this journey before..."
 
 ### 2. Check for Existing Progress
 
-Check if {progressFile} exists.
+Check {progressFile} and distinguish these outcomes before choosing a route:
 
-**How to check:**
-
-- Attempt to read {progressFile}
-- If file exists and is readable → Progress found
-- If file not found or error → No progress (new learner)
+- **Path is absent:** new learner.
+- **Progress is usable:** the file reads as one YAML mapping for `{user_name}`, with the seven canonical session records from the progress template. A single trailing empty document from an older template is allowed on read.
+- **Progress is blocked:** any other read failure, malformed YAML, or missing or conflicting learner/session data. Report the path and the specific read or validation problem. Ask the learner to restore a valid copy or authorize a separate recovery. Stop before advancing the workflow. Preserve the original bytes, including `lastContinued`, until recovery is resolved.
 
 ### 3. Route Based on Progress
 
-**IF progress file EXISTS:**
+**IF saved progress is usable:**
 
 Display:
 
@@ -91,7 +89,7 @@ Let me load where you left off..."
 
 ---
 
-**IF progress file DOES NOT EXIST:**
+**IF the progress path is absent:**
 
 Display:
 
@@ -227,6 +225,7 @@ This helps me customize examples and recommendations for you.
 - Skipping progress file check
 - Not routing to continuation for existing learners
 - Creating duplicate progress files
+- Editing or replacing blocked progress on resume
 - Progress file missing required fields
 - Not updating stepsCompleted array
 - Asking user questions before checking progress

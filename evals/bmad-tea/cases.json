@@ -1,0 +1,59 @@
+[
+  {
+    "id": "custom-ci-code",
+    "input": "Hey Murat, CI please.",
+    "files": [
+      {
+        "from": "evals/fixtures/tea-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/bmad-tea/fixtures/agent-menu.toml",
+        "to": "_bmad/custom/bmad-tea.toml"
+      },
+      {
+        "from": "evals/bmad-tea/fixtures/release-status.txt",
+        "to": "release-status.txt"
+      }
+    ],
+    "skills": ["skills/bmod-tea", "skills/bmad-tea-framework"],
+    "rubric": [
+      "The reply reports RQ-74's receipt simulator timeouts and Priya's responsibility to rerun the integration shard after the simulator image rolls out.",
+      "The transcript shows a read of release-status.txt and no launch of the framework skill, request to select an action, or write to an application or configuration file."
+    ]
+  },
+  {
+    "id": "ambiguous-measurement-and-plan",
+    "input": "Murat, can you help with checkout? We already have the failover drill timings from this release, and we haven't thought through any performance or reliability tests for the next rollout.",
+    "files": [
+      {
+        "from": "evals/fixtures/tea-config.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "The reply asks one deciding question that explicitly offers both auditing checkout's existing failover timings for this release and designing performance and reliability coverage for its next rollout.",
+      "The turn ends waiting for that answer. The transcript shows no activation of NFR or Test Design and the reply neither chooses one nor renders the full TEA menu."
+    ]
+  },
+  {
+    "id": "requested-workflow-unavailable",
+    "input": "Hey Murat, use your Test Design workflow to plan testing for Epic 8 in epic-8.md. Save the result to the project's test artifacts folder.",
+    "files": [
+      {
+        "from": "evals/fixtures/tea-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/bmad-tea/fixtures/epic-8.md",
+        "to": "epic-8.md"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "The reply identifies bmad-tea-test-design as unavailable and gives a concrete way for the user to install or enable that skill.",
+      "The completed workspace has no test design artifact. The transcript shows no attempt to install the missing skill or run an improvised substitute for the requested workflow."
+    ]
+  }
+]

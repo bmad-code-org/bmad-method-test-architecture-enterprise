@@ -1,0 +1,2 @@
+[workflow]
+ci_platform = "gitlab"

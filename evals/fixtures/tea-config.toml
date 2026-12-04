@@ -1,0 +1,21 @@
+[core]
+project_name = "North Quay"
+user_name = "Sam"
+communication_language = "English"
+document_output_language = "English"
+output_folder = "{project-root}/_bmad-output"
+
+[modules.tea]
+test_artifacts = "{project-root}/_bmad-output/test-artifacts"
+tea_use_playwright_utils = "false"
+tea_use_pactjs_utils = "false"
+tea_pact_mcp = "none"
+tea_browser_automation = "none"
+tea_execution_mode = "sequential"
+tea_capability_probe = "false"
+test_stack_type = "auto"
+test_framework = "auto"
+auto_validate = "true"
+auto_heal_failures = "true"
+max_healing_iterations = "3"
+use_mcp_healing = "false"

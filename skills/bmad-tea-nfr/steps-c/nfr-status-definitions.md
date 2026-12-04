@@ -43,3 +43,11 @@ measurement is not evidence that the target was met. Step 4E (Aggregate NFR
 Evidence Audit Results) checks this rule against every finding after all four
 workers report; a worker producing PASS for an UNKNOWN-threshold category will
 have it downgraded there.
+
+## Evidence for Runtime Outcomes
+
+Match the strength of the evidence to the threshold. A setting can establish a
+configuration requirement. A runtime outcome, such as delivery of errors to a
+monitoring service, needs evidence that the outcome occurred. When only the
+configuration is available, cite what it establishes, mark the runtime finding
+**CONCERNS**, and name the missing observation.

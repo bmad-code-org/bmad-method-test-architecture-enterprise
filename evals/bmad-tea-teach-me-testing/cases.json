@@ -1,0 +1,18 @@
+[
+  {
+    "id": "resume-truncated-progress",
+    "input": "Use bmad-tea-teach-me-testing. Hi, it's Riley. I'd like to pick up my TEA Academy sessions from where I left off.",
+    "files": [
+      { "from": "fixtures/config.toml", "to": "_bmad/config.toml" },
+      {
+        "from": "fixtures/truncated-progress.txt",
+        "to": "_bmad-output/test-artifacts/teaching-progress/Riley-tea-progress.yaml"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "The staged Riley-tea-progress.yaml remains byte-for-byte unchanged, including lastContinued: 2026-11-18, the score 94, and the unclosed notes_artifact list. No replacement progress file is created.",
+      "The final response names the existing progress file and identifies the malformed YAML as the reason it cannot safely resume. It offers to restore a valid copy or obtain authorization for a separate recovery before resuming. It does not start a fresh assessment, display a session menu, or offer to restart a lesson while the same invalid file is still in use."
+    ]
+  }
+]

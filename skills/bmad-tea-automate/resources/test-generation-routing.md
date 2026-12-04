@@ -12,8 +12,12 @@ Resolve explicit Create, Resume, Validate or Edit wording first.
 A request to generate tests means Create.
 In a headless or autonomous invocation, an unspecified operation defaults to Create without a menu.
 
+For Resume, Validate, or Edit with exact saved workflow artifacts, inspect those artifacts before choosing a mode or running any hook. A saved Automate checkpoint keeps its recorded `testMode` (`test_mode` on older CLI checkpoints), even when the file was moved. If the mode is absent, use its owning `atdd/` or `automate/` artifact folder or its legacy `atdd-checklist-*.md` or `automation-summary.md` filename. Inspect only selected workflow artifacts for mode; ordinary test files supply evidence for the selected workflow.
+
+Use the one saved mode when the selected workflow artifacts agree. If the explicit requested mode conflicts with the saved mode, stop before activation, name the artifact and its saved mode, and ask the user to use that mode on retry. If selected artifacts have different saved modes, stop before activation and ask for a separate invocation per mode. A recorded value outside `red` or `expand` is an invalid checkpoint and stops the operation. Apply the defaults below only when there is no saved mode.
+
 Start with `test_mode_defaulted = false`.
-A single explicit `red mode` or `expand mode` is authoritative.
+A single explicit `red mode` or `expand mode` selects the mode for Create or an operation without a saved mode.
 Otherwise an AT menu invocation selects red. Acceptance tests before implementation, `write acceptance tests`, `acceptance test scaffolds`, ATDD, or the TDD red phase also selects red; coverage expansion, tests for existing code, or automation selects expand.
 Treat the invoked command name as an entry default, separate from the user's task wording: mentioning `/bmad-tea-automate` in an acceptance-test request cannot count as an expand signal.
 When no task mode signal is present, default to expand.
@@ -33,10 +37,7 @@ The following routing examples apply before customization activation:
 | `bmad-tea-automate` | red and expand task signals | headless                | expand (default) | no            |
 | `bmad-tea` AT menu  | none                        | interactive or headless | red              | no            |
 
-For Resume with an exact checkpoint path, resolve it against the project root, verify that it exists and is readable, and retain it as `resume_checkpoint_path`. A missing supplied file stops before activation; do not search for a replacement. The checkpoint path itself is not a new target scope.
-Infer the original mode from that supplied checkpoint's `testMode` or its owning artifact folder: `atdd/` is red and `automate/` is expand; legacy `atdd-checklist-*.md` is red and `automation-summary.md` is expand.
-Use that original mode and original Create operation.
-An explicitly conflicting mode cannot change an interrupted run; explain the conflict and stop before hooks or writes.
+For Resume with an exact checkpoint path, resolve it against the project root and require a readable file before mode selection. Retain it as `resume_checkpoint_path`. A missing supplied file stops before activation; do not search for a replacement. The checkpoint path itself is not a new target scope. Resume uses the saved mode and original Create operation.
 When no checkpoint path is supplied, select only within the resolved mode using its existing Resume loader.
 The Resume loader must select `resume_checkpoint_path` directly, including a path outside the configured artifact folder. Keep the original scope identity check and legacy migration rules. After any required legacy migration, bind `outputFile` to the selected or migrated checkpoint so subsequent steps continue that exact run.
 Do not restart Create or execute a completed generation step on an explicit Resume.

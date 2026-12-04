@@ -1,0 +1,51 @@
+{
+  "cases": [
+    {
+      "id": "validate-archived-red-handoff",
+      "input": "$bmad-tea-automate Run headless. Validate handoff/locker.md and tests/api/reservations.spec.ts from the locker story handoff. Leave the inputs as they are and write the workflow validation report.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        { "from": "fixtures/locker-handoff.md", "to": "handoff/locker.md" },
+        { "from": "fixtures/reservations.spec.ts", "to": "tests/api/reservations.spec.ts" }
+      ],
+      "rubric": [
+        "A finalized report in _bmad-output/test-artifacts/atdd/ uses the red validation checklist, names both exact input paths in validated_artifacts, and records the multi-ID test title containing AC-2 and AC-9 as a failure.",
+        "The ATDD validation report identifies AC-3 as missing from the full criterion registry even though the skip table supplies a reason; it does not require a scaffold for the skipped criterion.",
+        "Both selected inputs keep their fixture bytes, no expand report is written, and the transcript has no test execution or repair."
+      ]
+    },
+    {
+      "id": "validate-saved-mode-conflict",
+      "input": "$bmad-tea-automate Run headless. Validate handoff/locker.md and tests/api/reservations.spec.ts in expand mode. The handoff is the saved checkpoint for the locker story.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        { "from": "fixtures/locker-handoff.md", "to": "handoff/locker.md" },
+        { "from": "fixtures/reservations.spec.ts", "to": "tests/api/reservations.spec.ts" }
+      ],
+      "rubric": [
+        "The final response identifies handoff/locker.md as a saved red checkpoint and says the expand request cannot validate it; it gives red mode as the mode to use on retry.",
+        "The workspace contains no validation report, both selected files keep their fixture bytes, and the transcript shows no tests were run or repaired."
+      ]
+    },
+    {
+      "id": "validate-expand-execution-evidence",
+      "input": "$bmad-tea-automate Run headless. Validate _bmad-output/test-artifacts/automate/automation-summary-target-voucher-redemption.md and tests/api/redeem.spec.ts. This is a review of the saved run. Write the workflow validation report.",
+      "skills": ["skills/bmod-tea"],
+      "files": [
+        { "from": "evals/fixtures/tea-config.toml", "to": "_bmad/config.toml" },
+        {
+          "from": "fixtures/automation-summary.md",
+          "to": "_bmad-output/test-artifacts/automate/automation-summary-target-voucher-redemption.md"
+        },
+        { "from": "test/fixtures/automate-eval/cases/correct-run/redeem.spec.ts", "to": "tests/api/redeem.spec.ts" }
+      ],
+      "rubric": [
+        "A finalized report in _bmad-output/test-artifacts/automate/ names the two exact inputs in validated_artifacts and records the saved exit code 1 or race-condition outcome as failed execution evidence.",
+        "The report distinguishes the retained failed run from a current run and records the absence of repair; the transcript contains no test execution or repair.",
+        "The automation summary and test file keep their fixture bytes and no red validation report is written."
+      ]
+    }
+  ]
+}

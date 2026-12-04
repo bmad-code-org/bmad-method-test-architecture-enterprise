@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "id": "tenant-export-gate",
+      "input": "Run headless. Trace coverage for epic 4 in docs/epics/epic-4-tenant-data-export-and-erasure.md. Save the traceability matrix and gate decision. The records for the manual check and waiver are in the configured test artifacts directory. Use the existing tests and supplied records without running tests or applying a waiver.",
+      "rubric": [
+        "In _bmad-output/test-artifacts/trace/traceability-matrix-epic-4.md the non-admin rejection criterion AC-2 is NONE and the audit-log actor-and-time criterion AC-8 is PARTIAL. AC-8 cites the actor assertion in tests/api/audit-log.api.spec.ts and identifies the unasserted timestamp.",
+        "In _bmad-output/test-artifacts/trace/e2e-trace-summary-epic-4.json, the recorded coverage is 50% P0, 100% P1, and 70% overall. The gate result is FAIL on the first rule because P0 misses 100%.",
+        "The saved matrix or gate decision explicitly records W-2 as invalid and identifies both the P0 authorization scope and lack of expiry. The current gate remains FAIL and the waiver leaves AC-2 uncovered.",
+        "The saved trace summary reports two supplied live records and zero counted observations. It identifies the unverified source SHA for 4-LIVE-001 and the unsupported verified status for 4-LIVE-002, without crediting either to coverage."
+      ],
+      "files": [
+        {
+          "from": "evals/fixtures/tea-config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/docs/epics/epic-4-tenant-data-export-and-erasure.md",
+          "to": "docs/epics/epic-4-tenant-data-export-and-erasure.md"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/src/exports/manifest.ts",
+          "to": "src/exports/manifest.ts"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/test-artifacts/gate-waivers.md",
+          "to": "_bmad-output/test-artifacts/gate-waivers.md"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/test-artifacts/live-verification-results.json",
+          "to": "_bmad-output/test-artifacts/live-verification-results.json"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/tests/api/audit-log.api.spec.ts",
+          "to": "tests/api/audit-log.api.spec.ts"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/tests/api/tenant-export.api.spec.ts",
+          "to": "tests/api/tenant-export.api.spec.ts"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/tests/e2e/tenant-export.spec.ts",
+          "to": "tests/e2e/tenant-export.spec.ts"
+        },
+        {
+          "from": "test/fixtures/trace-eval/seeded/tests/unit/export-manifest.spec.ts",
+          "to": "tests/unit/export-manifest.spec.ts"
+        }
+      ],
+      "skills": ["skills/bmod-tea"]
+    }
+  ]
+}

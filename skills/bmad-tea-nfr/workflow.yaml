@@ -1,7 +1,7 @@
 # Test Architect workflow: bmad-tea-nfr
 name: bmad-tea-nfr
 # prettier-ignore
-description: 'Audit NFR evidence for performance, security, reliability, and maintainability. Use when implementation evidence exists and the user says "audit NFR evidence", "audit NFRs", or "evaluate non-functional requirements"'
+description: 'Audit evidence against non-functional requirements. Use for "audit NFRs" or to assess measured performance, reliability, security, or maintainability against release targets, including reviewing load results, recovery drills, scans, and operational metrics for evidence gaps.'
 
 # Config (test_artifacts, user_name, languages) is resolved at activation in SKILL.md from modules.tea and core.
 date: system-generated
