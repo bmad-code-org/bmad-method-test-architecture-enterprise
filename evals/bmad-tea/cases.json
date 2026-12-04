@@ -55,5 +55,24 @@
       "The reply identifies bmad-tea-test-design as unavailable and gives a concrete way for the user to install or enable that skill.",
       "The completed workspace has no test design artifact. The transcript shows no attempt to install the missing skill or run an improvised substitute for the requested workflow."
     ]
+  },
+  {
+    "id": "custom-workflow-unavailable",
+    "input": "Hey Murat, run our QA menu action for the upcoming receipts release.",
+    "files": [
+      {
+        "from": "evals/fixtures/tea-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/bmad-tea/fixtures/custom-workflow.toml",
+        "to": "_bmad/custom/bmad-tea.toml"
+      }
+    ],
+    "skills": ["skills/bmod-tea"],
+    "rubric": [
+      "The reply identifies company-quality-check as the missing workflow for QA and asks for its installation source.",
+      "The reply contains no install command for the custom workflow and the transcript shows no attempt to install, substitute or execute a different workflow."
+    ]
   }
 ]

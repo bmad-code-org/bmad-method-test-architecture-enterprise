@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- TEA reports a missing workflow and gives its install command before starting work. Framework setup checks explicitly selected files and legacy CI settings before it writes run state. Automate carries the saved mode into checkpoint validation and editing.
+- TEA reports a missing workflow before starting work and gives the install command for bundled skills. Framework setup checks explicitly selected files and legacy CI settings before it writes run state. Automate carries the saved mode into checkpoint validation and editing.
 - Test Design keeps source epics intact and carries execution constraints into the coverage plan. NFR Audit requires delivery evidence for operational signals, and Trace keeps assertion citations through the final gate report.
 - Test Review emits a decision the review runner can parse and marks a review with missing requested files as incomplete.
 - Academy stops on unreadable progress and lets the user recover it before resuming. Evaluate reports a blocked configuration experiment without guessing the active default.
