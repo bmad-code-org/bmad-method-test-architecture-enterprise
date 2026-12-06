@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Route GitHub issues, pull requests, and published releases through the shared `bmad-code-org/.github` Discord bridge workflow.
+
 ## [4.10.3] - 2026-12-04
 
 ### Changed
