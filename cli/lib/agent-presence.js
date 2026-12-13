@@ -22,6 +22,7 @@ const { spawnSync } = require('node:child_process');
 
 const { AGENT_ADAPTERS } = require('./agent-adapters');
 const { buildMinimalEnv, executableFound } = require('./run-agent');
+const { windowsLaunch } = require('./windows-command');
 
 const STATUS_TIMEOUT_MS = 15_000;
 
@@ -86,11 +87,19 @@ function assertAgentReady({ agent, agentCommand, envPass = [], cwd = process.cwd
   }
   const spawnOptions = { env, cwd, encoding: 'utf8', timeout: STATUS_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] };
   const [group, subcommand] = setup.statusArgv;
-  const help = spawnSync(command, [group, '--help'], spawnOptions);
+  let launch;
+  try {
+    // On Windows an npm-installed agent is a `.cmd` shim, which `spawnSync` cannot start; the program it wraps starts instead.
+    launch = windowsLaunch(command, [], { searchPath: env.PATH, cwd });
+  } catch (error) {
+    throw unavailable(error.message);
+  }
+  const run = (args) => spawnSync(launch.command, [...launch.args, ...args], spawnOptions);
+  const help = run([group, '--help']);
   if (help.error || help.status !== 0 || !new RegExp(`^\\s+${subcommand}\\b`, 'm').test(String(help.stdout))) {
     return;
   }
-  const status = spawnSync(command, setup.statusArgv, spawnOptions);
+  const status = run(setup.statusArgv);
   if (status.error || status.signal || status.status === null || status.status === 0) {
     return;
   }

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Start agent CLIs installed with npm on Windows (#550). `npm install --global` gives each CLI a `.cmd` shim, which Node cannot spawn without a shell, so `codex` and an npm-installed `claude` were reported as "agent executable not found" or as a guardian that "ended 1 without reporting". TEA now starts the program an npm shim wraps (`node <script>` or the bin's `.exe`) directly, with no argument passing through `cmd.exe`. Any other `.cmd` or `.bat` agent command is refused before the run with a message that names the file (exit 2), and the guardian reports a refused spawn as a spawn error. The Windows CI job runs the new `test:windows-command` suite.
 - Run BMAD core's strict skill validator in the `bmad-core-compat` CI job through `uv run --project bmad-core --frozen` so upstream validator Python dependencies (such as `tree-sitter-bash`) resolve cleanly.
 
 ## [4.10.3] - 2026-12-04

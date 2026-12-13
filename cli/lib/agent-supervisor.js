@@ -267,7 +267,17 @@ function guard([command, ...args]) {
   const launch = () => {
     trace('guardian-launch-check', `abandoned=${abandoned} stopping=${stopping} finished=${finished}`);
     if (abandoned || stopping || finished) return;
-    agent = spawn(command, args, { stdio: 'inherit' });
+    try {
+      agent = spawn(command, args, { stdio: 'inherit' });
+    } catch (error) {
+      // Windows refuses a `.bat` or `.cmd` command synchronously (EINVAL) instead of emitting 'error'; it is the same spawn
+      // error, so it is reported the same way rather than ending the guardian without a report.
+      finished = true;
+      write(3, JSON.stringify({ spawnError: { code: error.code ?? null, message: error.message } }));
+      trace('guardian-report-written', `spawn threw ${error.message}`);
+      if (job !== null) job.stdin.end();
+      process.exit(0);
+    }
     trace('guardian-agent-spawned', `pid=${agent.pid}`);
     if (agent.pid !== undefined) {
       trace('guardian-agent-pid-write-start', `pid=${agent.pid}`);
