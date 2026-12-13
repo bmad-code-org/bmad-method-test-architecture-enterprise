@@ -21,17 +21,26 @@ const SPAWNABLE = ['.com', '.exe'];
 const BATCH = new Set(['.bat', '.cmd']);
 /** The first two lines of every shim `cmd-shim` writes. */
 const SHIM_HEADER = /^@ECHO off\r?\nGOTO start\r?\n/;
-/** The last line of a `cmd-shim` shim for a bin whose shebang names `node` with no arguments. */
-const NODE_SHIM_LAST_LINE = /^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & "%_prog%" {2}"%dp0%\\([^"%]+)" %\*$/;
+/**
+ * The last line of a `cmd-shim` shim for a bin whose shebang names `node` with no arguments. cmd-shim 9 trims `.JS` from
+ * PATHEXT on this line (`set PATHEXT=... &`); earlier versions do it in the shim's ELSE branch.
+ */
+const NODE_SHIM_LAST_LINE =
+  /^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & (?:set PATHEXT=%PATHEXT:;\.JS;=;% & )?"%_prog%" {2}"%dp0%\\([^"%]+)" %\*$/;
 /** The interpreter choice in such a shim: the `node.exe` beside it, else `node`. */
 const NODE_PROGRAM = /^\s*SET "_prog=node"\s*$/m;
+/**
+ * A `SET` the shim makes beyond the ones every shim makes: a shebang's variable assignment (`#!/usr/bin/env A=b node`).
+ * Starting the program directly would drop it, so such a shim is refused.
+ */
+const EXTRA_SET = /^\s*@?SET\s+(?!dp0=%~dp0\s*$|"_prog=|PATHEXT=%PATHEXT:;\.JS;=;%\s*$)/im;
 /** The last line of a `cmd-shim` shim for a bin with no shebang, which the shim runs itself. */
 const NATIVE_SHIM_LAST_LINE = /^"%dp0%\\([^"%]+\.exe)" +%\*$/i;
 
 /** An error for a command that resolves to a batch file this module cannot start without `cmd.exe`. */
 function unsupportedShim(command, file, reason) {
   const error = new Error(
-    `agent command "${command}" resolves to ${file}, a batch file ${reason}; Windows cannot start a batch file without cmd.exe, which TEA does not pass agent arguments through. Install the agent's native executable, or name the program the batch file runs with --agent-cmd`,
+    `command "${command}" resolves to ${file}, a batch file ${reason}; Windows cannot start a batch file without cmd.exe, which TEA does not pass arguments through. Install the program's native executable, or start the program the batch file runs directly: for an agent, --agent custom --agent-cmd node --agent-arg <script> (--agent-cmd alone keeps the built-in agent's own arguments)`,
   );
   error.code = 'AGENT_NOT_FOUND';
   return error;
@@ -60,10 +69,26 @@ function searchDirectories(command, searchPath, cwd) {
 }
 
 /**
+ * The `node.exe` an npm node shim in `directory` runs: the one beside the shim, else the first on the child's `PATH`, as the
+ * shim's `node` resolves, else the Node running TEA. The working directory is not searched, unlike cmd.exe, so a checkout
+ * under review cannot plant the interpreter an agent runs under.
+ */
+function shimNode(directory, searchPath, execPath) {
+  const besideShim = path.join(directory, 'node.exe');
+  if (isFile(besideShim)) return besideShim;
+  for (const entry of String(searchPath ?? '').split(path.delimiter)) {
+    if (entry === '' || !path.isAbsolute(entry)) continue;
+    const candidate = path.join(entry, 'node.exe');
+    if (isFile(candidate)) return candidate;
+  }
+  return execPath;
+}
+
+/**
  * The program a `cmd-shim` shim at `file` runs, as `{ command, args }` with the shim's own argument list still to follow,
  * or an error saying why the file is not such a shim.
  */
-function shimTarget(command, file, execPath) {
+function shimTarget(command, file, { searchPath, execPath }) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -74,13 +99,12 @@ function shimTarget(command, file, execPath) {
   const last = lines.at(-1) ?? '';
   const directory = path.dirname(file);
   if (!SHIM_HEADER.test(text)) return unsupportedShim(command, file, 'that npm did not generate');
+  if (EXTRA_SET.test(text)) return unsupportedShim(command, file, 'that sets environment variables for the program it runs');
   const node = NODE_SHIM_LAST_LINE.exec(last);
   if (node !== null && NODE_PROGRAM.test(text)) {
     const script = path.resolve(directory, node[1]);
     if (!isFile(script)) return unsupportedShim(command, file, `whose script ${script} does not exist`);
-    // The shim prefers the node.exe beside it; otherwise it runs `node` from PATH, and the Node running TEA stands in.
-    const besideShim = path.join(directory, 'node.exe');
-    return { command: isFile(besideShim) ? besideShim : execPath, args: [script] };
+    return { command: shimNode(directory, searchPath, execPath), args: [script] };
   }
   const native = NATIVE_SHIM_LAST_LINE.exec(last);
   if (native !== null) {
@@ -125,7 +149,7 @@ function windowsLaunch(
     for (const suffix of suffixes) {
       const file = path.join(directory, `${base}${suffix}`);
       if (!isFile(file)) continue;
-      const target = shimTarget(command, file, execPath);
+      const target = shimTarget(command, file, { searchPath, execPath });
       if (target instanceof Error) throw target;
       return { command: target.command, args: [...target.args, ...args] };
     }

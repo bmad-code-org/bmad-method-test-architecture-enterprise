@@ -63,6 +63,28 @@ const NATIVE_SHIM = (relative) =>
     '',
   ].join('\r\n');
 
+/** What cmd-shim 9 (npm 12) writes for a `node` shebang: PATHEXT is trimmed on the last line, not in the ELSE branch. */
+const NODE_SHIM_V9 = (relative) =>
+  [
+    '@ECHO off',
+    'GOTO start',
+    ':find_dp0',
+    'SET dp0=%~dp0',
+    'EXIT /b',
+    ':start',
+    'SETLOCAL',
+    'CALL :find_dp0',
+    '',
+    String.raw`IF EXIST "%dp0%\node.exe" (`,
+    String.raw`  SET "_prog=%dp0%\node.exe"`,
+    ') ELSE (',
+    '  SET "_prog=node"',
+    ')',
+    '',
+    `endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & "%_prog%"  "%dp0%\\${relative}" %*`,
+    '',
+  ].join('\r\n');
+
 /** A fresh directory with `bin/` (the shims) and `pkg/` (what they run), removed after the test. */
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tea-windows-command-'));
@@ -168,4 +190,59 @@ test('the guardian reports a batch file spawn refuses as a spawn error, not a si
   });
   const report = JSON.parse(result.output[3]);
   assert.equal(report.spawnError?.code, 'EINVAL', JSON.stringify(report));
+});
+
+test('a cmd-shim 9 node shim, which trims PATHEXT on its last line, resolves like the older format', windowsOnly, (t) => {
+  const { bin, script } = fixture(t);
+  fs.writeFileSync(path.join(bin, 'agent.cmd'), NODE_SHIM_V9(String.raw`..\pkg\cli.js`));
+  assert.deepEqual(windowsLaunch('agent', ['exec'], { searchPath: bin, cwd: os.tmpdir(), execPath: 'node.exe' }), {
+    command: 'node.exe',
+    args: [script, 'exec'],
+  });
+});
+
+test('a node shim with no node.exe beside it runs the first node.exe on PATH, never one in the working directory', windowsOnly, (t) => {
+  const { root, bin } = fixture(t);
+  const onPath = path.join(root, 'node-on-path');
+  const checkout = path.join(root, 'checkout');
+  fs.mkdirSync(onPath);
+  fs.mkdirSync(checkout);
+  fs.writeFileSync(path.join(onPath, 'node.exe'), '');
+  fs.writeFileSync(path.join(checkout, 'node.exe'), '');
+  fs.writeFileSync(path.join(bin, 'agent.cmd'), NODE_SHIM_V9(String.raw`..\pkg\cli.js`));
+  const searchPath = [bin, onPath].join(path.delimiter);
+  assert.equal(windowsLaunch('agent', [], { searchPath, cwd: checkout, execPath: 'tea-node.exe' }).command, path.join(onPath, 'node.exe'));
+  assert.equal(windowsLaunch('agent', [], { searchPath: bin, cwd: checkout, execPath: 'tea-node.exe' }).command, 'tea-node.exe');
+});
+
+test('a shim that sets variables for its program is refused, since starting the program directly would drop them', windowsOnly, (t) => {
+  const { bin } = fixture(t);
+  fs.writeFileSync(
+    path.join(bin, 'agent.cmd'),
+    NODE_SHIM_V9(String.raw`..\pkg\cli.js`).replace(
+      'CALL :find_dp0\r\n',
+      'CALL :find_dp0\r\n@SET NODE_OPTIONS=--max-old-space-size=4096\r\n',
+    ),
+  );
+  assert.throws(
+    () => windowsLaunch('agent', [], { searchPath: bin, cwd: os.tmpdir() }),
+    (error) => error.code === 'AGENT_NOT_FOUND' && /sets environment variables/.test(error.message),
+  );
+});
+
+test("a framework probe that is a refused batch file is recorded as that probe's fault, as a failed spawn was", windowsOnly, async (t) => {
+  const { root } = fixture(t);
+  const { observeFrameworks } = require('../cli/lib/evaluate/command-evaluator');
+  fs.mkdirSync(path.join(root, 'evaluator'));
+  fs.writeFileSync(path.join(root, 'evaluator', 'probe.cmd'), '@echo off\r\necho {}\r\n');
+  const scratch = [];
+  const entries = await observeFrameworks({
+    folder: root,
+    evaluator: { timeoutMs: 60_000 },
+    frameworks: [{ package: 'demo', probe: { command: 'evaluator/probe.cmd', args: [] } }],
+    scratch,
+  });
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].observed, null);
+  assert.match(entries[0].fault, /^the version probe of demo \(evaluator\/probe\.cmd\) could not start: .*that npm did not generate/);
 });
