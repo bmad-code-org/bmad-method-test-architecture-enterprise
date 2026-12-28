@@ -86,16 +86,13 @@ This uses **step-file architecture** for disciplined execution:
 5. **SAVE STATE**: Update `stepsCompleted` and session tracking in progress file before loading next step
 6. **LOAD NEXT**: When directed, load, read entire file, then execute the next step file
 
-### Critical Rules (NO EXCEPTIONS)
+### Rules
 
-- 🛑 **NEVER** load multiple step files simultaneously
-- 📖 **ALWAYS** read entire step file before execution
-- 🚫 **NEVER** skip steps or optimize the sequence
-- 💾 **ALWAYS** update progress file after each session completion
-- 🎯 **ALWAYS** follow the exact instructions in the step file
-- ⏸️ **ALWAYS** halt at menus and wait for user input
-- 📋 **NEVER** create mental todo lists from future steps
-- ✅ **ALWAYS** communicate in `{communication_language}`
+- Load one step file at a time and read it in full before acting on it; later steps depend on state the earlier ones write.
+- Run the steps in order, without skipping or merging them, and don't plan ahead from step files you haven't loaded yet.
+- At a menu, stop and wait for the user's choice.
+- Update the progress file at the end of each session so the next one can resume.
+- Write to the user in `{communication_language}`.
 
 ## Initialization Sequence
 
