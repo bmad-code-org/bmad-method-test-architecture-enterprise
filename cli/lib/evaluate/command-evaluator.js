@@ -83,6 +83,18 @@ async function launchExecutable({ folder, evaluator, command, args, input, scrat
         env: buildMinimalEnv(evaluator.environmentKeys ?? [], env),
         timeout: timeoutMs,
       });
+    } catch (error) {
+      // A Windows batch file that is no npm shim is refused before it starts (`windows-command.js`). It is the command's
+      // spawn failure, so it ends as one does: an outcome the caller records as the evaluator's or the probe's fault.
+      if (error?.code !== 'AGENT_NOT_FOUND') throw error;
+      const empty = Buffer.alloc(0);
+      return {
+        outcome: { spawnError: { code: error.code, message: error.message } },
+        stdout: '',
+        stderr: '',
+        stdoutBytes: empty,
+        stderrBytes: empty,
+      };
     } finally {
       settle();
     }

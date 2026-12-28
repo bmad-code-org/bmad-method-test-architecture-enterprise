@@ -114,6 +114,10 @@ jobs:
         timeout-minutes: 3
         run: node test/test-evaluate-mutation.js --windows-auxiliary-only
 
+      - name: Prove npm .cmd agent shims start without cmd.exe
+        timeout-minutes: 3
+        run: npm run test:windows-command
+
   prettier:
     runs-on: ubuntu-latest
     steps:

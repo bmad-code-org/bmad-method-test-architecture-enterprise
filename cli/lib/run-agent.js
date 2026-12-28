@@ -45,6 +45,7 @@ const {
   agentCaptureTelemetry,
 } = require('./agent-adapters');
 const { launchPrefix } = require('./isolation-primitives');
+const { windowsLaunch } = require('./windows-command');
 const { neutralizeWorkflowCommands } = require('./safe-log');
 
 const STDERR_TAIL_LINES = 20;
@@ -188,9 +189,11 @@ function agentInvocation(
   const { prefix, settle } = launchPrefix(spawnPrefix);
   try {
     const isolated = prefix.length > 0;
-    const command = isolated ? prefix[0] : resolvedCommand;
-    const args = isolated ? [...prefix.slice(1), resolvedCommand, ...agentArgv] : agentArgv;
     const env = buildMinimalEnv(envPass, sourceEnv, adapter.envNames);
+    // On Windows an npm-installed agent is a `.cmd` shim, which `spawn` cannot start; the program it wraps starts instead.
+    const direct = isolated ? null : windowsLaunch(resolvedCommand, agentArgv, { searchPath: env.PATH, cwd });
+    const command = isolated ? prefix[0] : direct.command;
+    const args = isolated ? [...prefix.slice(1), resolvedCommand, ...agentArgv] : direct.args;
     // Under a wrapper the spawn that fails is the wrapper's own exec of the agent, which reports as the wrapper's exit.
     // A missing agent is therefore named before anything starts, as an unwrapped spawn's ENOENT is.
     if (isolated && !executableFound(resolvedCommand, env.PATH, cwd)) {
@@ -404,8 +407,14 @@ function runInvocation(invocation) {
  *   each stream as text and as the bytes the command wrote
  */
 function runSupervised({ command, args = [], input, cwd, env, timeout }) {
+  let direct;
+  try {
+    direct = windowsLaunch(command, args, { searchPath: env?.PATH, cwd });
+  } catch (error) {
+    return Promise.reject(error);
+  }
   return superviseAsync({
-    supervisorArgs: [SUPERVISOR, String(process.pid), String(timeout), command, ...args],
+    supervisorArgs: [SUPERVISOR, String(process.pid), String(timeout), direct.command, ...direct.args],
     input,
     cwd,
     env,

@@ -147,6 +147,7 @@
   "test:install-actionlint": 3.5,
   "test:install-linux-sandbox": 6.9,
   "test:isolation-primitives": 0.5,
+  "test:windows-command": 0.5,
   "test:knowledge": 0.1,
   "test:layering-boundary-lineage": 7.9,
   "test:licences": 0.4,
