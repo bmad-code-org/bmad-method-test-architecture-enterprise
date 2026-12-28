@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Route GitHub issues, pull requests, and published releases through the shared `bmad-code-org/.github` Discord bridge workflow.
 
+### Changed
+
+- Replace the `Critical Rules (NO EXCEPTIONS)` block in `bmad-tea-teach-me-testing/SKILL.md` with plain rules (#552).
+
 ### Fixed
 
 - Start agent CLIs installed with npm on Windows (#550). `npm install --global` gives each CLI a `.cmd` shim, which Node cannot spawn without a shell, so `codex` and an npm-installed `claude` were reported as "agent executable not found" or as a guardian that "ended 1 without reporting". TEA now starts the program an npm shim wraps (`node <script>` or the bin's `.exe`) directly, with no argument passing through `cmd.exe`. Any other `.cmd` or `.bat` agent command is refused before the run with a message that names the file (exit 2), and the guardian reports a refused spawn as a spawn error. The Windows CI job runs the new `test:windows-command` suite.
