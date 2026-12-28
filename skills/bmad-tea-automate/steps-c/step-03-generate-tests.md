@@ -65,18 +65,24 @@ const parseBooleanFlag = (value, defaultValue = true) => {
   return Boolean(value);
 };
 
+// Build one context per target suite from Step 1. Both fields honor the flag and any decline.
+const suite = /* Step 1 decision for this module and runner */;
+const enabled = parseBooleanFlag(config.tea_use_playwright_utils, true) && !suite.declined;
+const useNpmUtils = enabled && suite.runner === 'playwright' && suite.npmPlaywrightUtilsInstalled;
+
 const subagentContext = {
   features: /* from Step 2 coverage plan */,
   knowledge_fragments_loaded: /* list of fragments */,
   config: {
     test_framework: config.test_framework,
-    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
+    use_playwright_utils: useNpmUtils,
+    api_utils_fragment: enabled ? suite.apiUtilsFragment : null,  // null, playwright-utils-python.md or playwright-utils-java.md
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pact_mcp: config.tea_pact_mcp,  // "mcp" | "none"
     pact_mcp_reachable: /* from Step 1: the probe result, not the mode. `mcp` alone does not mean the tools are there */,
     pact_fallback_source: /* from Step 1: 'broker' | 'provider-source' | 'openapi' | 'none' */,
     browser_automation: config.tea_browser_automation,  // "auto" | "cli" | "mcp" | "none"
-    playwright_utils_mandate: parseBooleanFlag(config.tea_use_playwright_utils, true),  // when true, workers MUST follow playwright-utils-mandate.md
+    playwright_utils_mandate: useNpmUtils,
     detected_stack: '{detected_stack}',  // "frontend" | "backend" | "fullstack"
     execution_mode: config.tea_execution_mode || 'auto',  // "auto" | "subagent" | "agent-team" | "sequential"
     capability_probe: parseBooleanFlag(config.tea_capability_probe, true),  // supports booleans and "false"/"true" strings
@@ -197,6 +203,11 @@ When `resolvedMode` is `agent-team` or `subagent`, let the runtime decide concur
 
 ### Playwright Utils Generation Contract
 
+Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
+Keep UI workers separate and give them only UI criteria.
+For API-only work, skip browser generation and mark E2E as out of scope.
+Apply the following substitution table only to JS/TS Playwright Test.
+
 When `use_playwright_utils` is `true`, every JavaScript/TypeScript worker dispatched below (3A API, 3B E2E, and 3B-backend when the service is Node/TypeScript on the Playwright runner) generates in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
 
 The non-negotiable substitutions:
@@ -213,7 +224,7 @@ The non-negotiable substitutions:
 
 This contract does not apply to Maestro flows (3B-mobile), Cypress suites, or backend suites in pytest, JUnit, Go test, xUnit, or RSpec.
 
-When `use_playwright_utils` is `false`, workers follow `fixture-architecture.md` and `network-first.md` for both principle and mechanism.
+For JS/TS Playwright Test with `use_playwright_utils` set to `false`, workers follow `fixture-architecture.md` and `network-first.md` for both principle and mechanism.
 
 ---
 

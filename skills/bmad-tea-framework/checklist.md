@@ -192,7 +192,12 @@ Before starting the workflow:
 - [ ] Tests follow Given-When-Then structure
 - [ ] No hard-coded waits or sleeps
 
-### Playwright Utils Scaffold (when `tea_use_playwright_utils` enabled)
+### Python and Java HTTP API tests
+
+- [ ] Verify the suite's dependency, compatibility and consent before setup.
+- [ ] Run the sample with pytest or JUnit and check that it works without a browser.
+
+### JS/TS Playwright Utils Scaffold (when enabled and installed)
 
 Per `playwright-utils-mandate.md`. Skip for Maestro, Cypress, and non-Playwright backend stacks.
 

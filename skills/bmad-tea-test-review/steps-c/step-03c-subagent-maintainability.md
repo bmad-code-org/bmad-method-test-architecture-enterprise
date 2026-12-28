@@ -51,6 +51,11 @@ pinned severity, and its gate.
 | L7  | Inconsistent assertion style         |      LOW | Convention: `assertionStyle`  |
 | L9  | Spec bypasses merged fixtures        |      LOW | Convention: `playwrightUtils` |
 
+For pytest and Java JUnit API files consult `api_utils_by_module`.
+Use the selected fragment's self-check to suggest a concrete change as an unscored observation.
+Leave install suggestions to the coordinator.
+Apply M9 and L9 only to JS/TS Playwright Test files, even when the repo has both runners.
+
 **M9, M10 and L9 sit behind a run-level precondition**, not a per-file gate. See
 `criteria-registry.md` § RUN-LEVEL PRECONDITIONS. `playwrightUtilsActive` (the flag
 plus the install) enables M9 and L9; `pactjsUtilsActive` enables M10. Both halves

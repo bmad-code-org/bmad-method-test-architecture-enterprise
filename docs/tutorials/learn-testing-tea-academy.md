@@ -78,4 +78,4 @@ The remaining sessions cover testing concepts, architecture, test design, ATDD, 
 
 - [How to Learn Testing with TEA Academy](/docs/how-to/workflows/teach-me-testing.md) for the full session list, learning paths by experience, role customization, and troubleshooting
 - [Getting Started with Test Architect](/docs/tutorials/tea-lite-quickstart.md) to generate and run real tests in 30 minutes
-- [Knowledge Base](/docs/reference/knowledge-base.md) for the 59 fragments
+- [Knowledge Base](/docs/reference/knowledge-base.md) for the 61 fragments

@@ -50,7 +50,7 @@ Dana Whitfield has demonstrated proficiency in:
 - ✅ **Test Design:** Risk assessment (Probability × Impact), coverage planning, test levels framework
 - ✅ **Test Development:** ATDD red-green TDD approach, test automation, API testing patterns
 - ✅ **Quality Assurance:** Test review (rubric 5.0 scoring), traceability, release gates, quality metrics
-- ✅ **Advanced Techniques:** 47 of 59 knowledge fragments explored, with deep dives on flaky test diagnosis and contract testing, plus Playwright Utils integration
+- ✅ **Advanced Techniques:** 47 of 61 knowledge fragments explored, with deep dives on flaky test diagnosis and contract testing, plus Playwright Utils integration
 
 ---
 

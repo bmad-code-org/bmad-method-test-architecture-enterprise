@@ -23,7 +23,7 @@ test-quality,Test Quality Definition of Done,"Execution limits, isolation rules,
 ```
 
 `tier` is one of `core`, `extended`, or `specialized`.
-The 59 fragments split 24 / 19 / 16 across those tiers.
+The 61 fragments split 24 / 19 / 18 across those tiers.
 
 There is one copy of the knowledge base, in the `bmod-tea` skill, and `fragment_file` is relative to its `knowledge/` folder.
 The agent and every skill find it as a sibling skill folder: step frontmatter declares `knowledgeIndex: '{tea-knowledge}/tea-index.csv'`, where `{tea-knowledge}` is `{skill-root}/../bmod-tea/knowledge`.
@@ -168,7 +168,7 @@ Edit the markdown, update the examples, test against the affected skills, and ch
 
 ## Related
 
-- [Knowledge Base Index](/docs/reference/knowledge-base.md): all 59 fragments, categorized
+- [Knowledge Base Index](/docs/reference/knowledge-base.md): all 61 fragments, categorized
 - [Testing as Engineering](/docs/explanation/testing-as-engineering.md): the context engineering argument
 - [Test Quality Standards](/docs/explanation/test-quality-standards.md): what `test-quality.md` encodes
 - [Network-First Patterns](/docs/explanation/network-first-patterns.md): what `network-first.md` encodes

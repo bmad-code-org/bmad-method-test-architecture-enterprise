@@ -26,7 +26,7 @@ The skill saves your progress so you can pause and resume.
 4. **Test Design (60 min)**: Risk assessment and coverage planning skill
 5. **ATDD & Automate (60 min)**: TDD red-green approach, test generation
 6. **Quality & Trace (45 min)**: Test review (rubric 5.0 criteria and severity scoring), coverage traceability
-7. **Advanced Patterns (ongoing)**: Explore 59 knowledge fragments on-demand
+7. **Advanced Patterns (ongoing)**: Explore 61 knowledge fragments on-demand
 
 ### What You'll Gain
 
@@ -118,7 +118,7 @@ Skip fundamentals, focus on:
 
 - Session 3: TEA architecture patterns
 - Session 4: Test Design skill
-- Session 7: Advanced patterns (59 knowledge fragments)
+- Session 7: Advanced patterns (61 knowledge fragments)
 
 **Time commitment:** 3-4 hours (highly targeted)
 
@@ -206,14 +206,14 @@ Skip fundamentals, focus on:
 
 **Topics:**
 
-- Menu-driven exploration of 59 knowledge fragments
+- Menu-driven exploration of 61 knowledge fragments
 - 5 categories: Testing Patterns, Playwright Utils, Configuration & Governance, Quality Frameworks, Auth & Security
 - Deep-dive into specific patterns as needed
 - GitHub links for browsing source
 
 **Resources:**
 
-- Knowledge fragments: all 59
+- Knowledge fragments: all 61
 - GitHub: [Knowledge Base Repository](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/tree/main/skills/bmod-tea/knowledge)
 
 ## Completion Summary

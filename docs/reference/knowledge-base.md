@@ -1,11 +1,11 @@
 ---
 title: 'TEA Knowledge Base Index'
-description: Complete index of TEA's 59 knowledge fragments for context engineering
+description: Complete index of TEA's 61 knowledge fragments for context engineering
 ---
 
 # TEA Knowledge Base Index
 
-TEA's knowledge base has 59 fragments of testing patterns and standards.
+TEA's knowledge base has 61 fragments of testing patterns and standards.
 Skill steps use `tea-index.csv` to find the fragments their loading rules select.
 See [Knowledge Base System](/docs/explanation/knowledge-base-system.md) for how this is wired.
 
@@ -213,28 +213,33 @@ CLI and MCP integration for AI-driven browser automation during test generation.
 
 ### Playwright-Utils Integration
 
-Patterns for `@seontechnologies/playwright-utils`.
+Choose the fragment for the test runner.
+The JS/TS package supports API and browser tests.
+The Python and Java packages cover HTTP API tests.
 
-| Fragment                                                                                                                                                                    | Tier     | Description                                                                                                                                                                                                                    | Key Topics                                |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| [overview](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/overview.md)                                       | core     | Installation, design principles, fixture-based utility patterns for API and UI                                                                                                                                                 | Overview, architecture, principles        |
-| [playwright-utils-mandate](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-mandate.md)       | core     | The binding rule when `tea_use_playwright_utils` is true: substitution table, REQUIRED vs RECOMMENDED levels, banned patterns, pre-emit self-check, deviation protocol                                                         | Standards, generation, review, governance |
-| [library-integration-mandate](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/library-integration-mandate.md) | core     | The general contract every library mandate instantiates: two gates (flag plus install), enforcement levels, deviation protocol, scope discipline, the flag-to-mandate registry, and the ten places a new library must be wired | Standards, governance, extensibility      |
-| [api-request](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/api-request.md)                                 | core     | Typed HTTP client, schema validation, retry logic, operation-based overload                                                                                                                                                    | API calls, HTTP, OpenAPI, codegen         |
-| [recurse](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/recurse.md)                                         | extended | Async polling for API responses, background jobs, eventual consistency                                                                                                                                                         | Polling, eventual consistency             |
-| [log](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/log.md)                                                 | extended | Report logging and structured output for API and UI tests                                                                                                                                                                      | Logging, debugging, reporting             |
-| [file-utils](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/file-utils.md)                                   | extended | CSV/XLSX/PDF/ZIP validation for API exports and UI downloads                                                                                                                                                                   | File validation, exports                  |
+| Fragment                                                                                                                                                                    | Tier        | Description                                                                                                                                                                                                                    | Key Topics                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| [overview](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/overview.md)                                       | core        | Installation, design principles, fixture-based utility patterns for API and UI                                                                                                                                                 | Overview, architecture, principles        |
+| [playwright-utils-python](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-python.md)         | specialized | Python HTTP API tests with pytest, typed responses, polling and webhooks                                                                                                                                                       | API, pytest, CI burn-in                   |
+| [playwright-utils-java](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-java.md)             | specialized | Java HTTP API tests with JUnit, typed responses, polling and webhooks                                                                                                                                                          | API, JUnit, CI burn-in                    |
+| [playwright-utils-mandate](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-mandate.md)       | core        | The binding rule when `tea_use_playwright_utils` is true: substitution table, REQUIRED vs RECOMMENDED levels, banned patterns, pre-emit self-check, deviation protocol                                                         | Standards, generation, review, governance |
+| [library-integration-mandate](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/library-integration-mandate.md) | core        | The general contract every library mandate instantiates: two gates (flag plus install), enforcement levels, deviation protocol, scope discipline, the flag-to-mandate registry, and the ten places a new library must be wired | Standards, governance, extensibility      |
+| [api-request](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/api-request.md)                                 | core        | Typed HTTP client, schema validation, retry logic, operation-based overload                                                                                                                                                    | API calls, HTTP, OpenAPI, codegen         |
+| [recurse](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/recurse.md)                                         | extended    | Async polling for API responses, background jobs, eventual consistency                                                                                                                                                         | Polling, eventual consistency             |
+| [log](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/log.md)                                                 | extended    | Report logging and structured output for API and UI tests                                                                                                                                                                      | Logging, debugging, reporting             |
+| [file-utils](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/file-utils.md)                                   | extended    | CSV/XLSX/PDF/ZIP validation for API exports and UI downloads                                                                                                                                                                   | File validation, exports                  |
 
 The package's remaining fragments are indexed under the category that matches what they do: `auth-session` (Data & Setup); `network-recorder`, `intercept-network-call`, and `network-error-monitor` (Network & Reliability); `burn-in` (Test Execution & CI); `fixtures-composition` (Architecture & Fixtures, since `mergeTests` applies to all fixtures); and the seven `webhook-*` fragments (Webhook Testing).
 
 **Used in:** `framework`, `test-design`, `automate` red mode, `automate` expand mode, `test-review`, `framework` CI phase (all gated on `tea_use_playwright_utils: true`)
 
-`playwright-utils-mandate` loads first on every one of them.
+For pytest and Java JUnit, the matching language fragment supplies the examples and review checks.
+For JS/TS Playwright Test, `playwright-utils-mandate` loads before the utility examples.
 It decides how the other fragments are applied: generation follows its substitution table by default, and `test-review` reads its REQUIRED list as the firing predicate for registry rows `M9` and `L9`.
 `pactjs-utils-mandate` plays the same role for Pact suites and row `M10`.
 Both instantiate `library-integration-mandate`, which holds the contract they share and the checklist for wiring in the next library.
 
-**Official Docs:** <https://seontechnologies.github.io/playwright-utils/>
+**Official Docs** · [TypeScript](https://seontechnologies.github.io/playwright-utils/) · [Python](https://muratkeremozcan.github.io/playwright-utils-python/) · [Java](https://muratkeremozcan.github.io/playwright-utils-java/)
 
 ---
 
@@ -242,7 +247,7 @@ Both instantiate `library-integration-mandate`, which holds the contract they sh
 
 **Location:** `skills/bmod-tea/knowledge/tea-index.csv`
 
-The 59 fragment files live beside the manifest in `skills/bmod-tea/knowledge/`.
+The 61 fragment files live beside the manifest in `skills/bmod-tea/knowledge/`.
 
 **Structure:**
 
@@ -266,7 +271,7 @@ risk-governance,Risk Governance,"Scoring matrix, category ownership, gate decisi
 Step-file frontmatter declares `knowledgeIndex: '{tea-knowledge}/tea-index.csv'`.
 `{tea-knowledge}` resolves to the `knowledge/` folder of the installed `bmod-tea` skill.
 
-The index contains 59 fragments: 24 core, 19 extended, and 16 specialized.
+The index contains 61 fragments: 24 core, 19 extended, and 18 specialized.
 Skill steps select their fragments using explicit loading rules, including stack, runner, installed packages, and configuration.
 The framework and test-review steps define closed sets: a tier label alone cannot add a fragment.
 

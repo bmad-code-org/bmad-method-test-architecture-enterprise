@@ -14,7 +14,14 @@ Each TEA module setting is `modules.tea.<key>` in `_bmad/config.toml`. `bmad set
 
 ## Playwright Utils (`tea_use_playwright_utils = "true"`)
 
-`npm install -D @seontechnologies/playwright-utils`, with `@playwright/test` 1.54.1 or later; `ajv` 8+ or `zod` 3+ for schema validation. `bmad-tea-framework` installs it. Once installed, TEA generates against these utilities by default and flags a hand-rolled equivalent that has no stated reason. Docs: <https://seontechnologies.github.io/playwright-utils/>
+TEA checks the suite's dependencies before it generates tests.
+When the package is missing, TEA explains how typed requests, bounded waits and burn-in help your team, and how you and an agent can inspect saved failure traces.
+Framework setup asks before installing it.
+Set `tea_use_playwright_utils = "false"` to skip this integration.
+
+- [Python](https://muratkeremozcan.github.io/playwright-utils-python/) requires Python 3.11+ for synchronous pytest API tests. Run `uv add --dev 'playwright-utils-python[pytest]'` or `python -m pip install 'playwright-utils-python[pytest]'`.
+- [Java](https://muratkeremozcan.github.io/playwright-utils-java/) uses JDK 21+ and JUnit 6 for API tests. Add `io.github.muratkeremozcan:playwright-utils:0.1.0` in Maven test scope or Gradle `testImplementation`.
+- For JS/TS Playwright Test, run `npm install -D @seontechnologies/playwright-utils`, with `@playwright/test` 1.54.1 or later; `ajv` 8+ or `zod` 3+ for schema validation. `bmad-tea-framework` installs it. Once installed, TEA generates against these utilities by default and flags a hand-rolled equivalent that has no stated reason. Docs: <https://seontechnologies.github.io/playwright-utils/>
 
 ## Pact.js Utils (`tea_use_pactjs_utils = "true"`)
 

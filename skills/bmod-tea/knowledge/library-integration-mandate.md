@@ -17,6 +17,46 @@ A mandate binds only when **both** hold:
 
 A flag with no install is an intention, not a capability. Generation must not scaffold imports against a package the project does not have, and review must not deduct per file for not using one. In that state: say so once, recommend the `framework` workflow, and generate the vanilla path.
 
+## Choosing Playwright Utils
+
+Resolve `tea_use_playwright_utils` per test suite, including in mixed repositories.
+A false flag or a recorded decline ends the check for that suite.
+Skip unrelated work such as unit tests, in-process clients, Cypress, Maestro and Pact.
+Use the runner and the dependencies of the module that owns the tests.
+A lockfile entry alone, a comment or the Playwright driver by itself cannot establish that a suite uses the library.
+
+| Suite                                          | Check for a direct dependency                                                                                        | Install suggestion                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| JS/TS Playwright Test, API or UI               | `@seontechnologies/playwright-utils` in `package.json`                                                               | `npm install -D @seontechnologies/playwright-utils`                                                           |
+| Python 3.11+ synchronous pytest HTTP tests     | `playwright-utils-python` in `pyproject.toml` dependencies, extras or test groups, or the suite's requirements files | `uv add --dev 'playwright-utils-python[pytest]'` or `python -m pip install 'playwright-utils-python[pytest]'` |
+| Java API tests on JDK 21+ with JUnit Jupiter 6 | `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle test dependencies                                    | Maven test scope or Gradle `testImplementation("io.github.muratkeremozcan:playwright-utils:0.1.0")`           |
+
+Follow active includes and aliases such as Gradle version catalogs.
+If compatibility or dependency evidence is unclear, state what needs checking and keep the existing client.
+Preserve the project's runner and toolchain.
+Use the matching registry fragment for an installed package.
+
+### When the package is missing
+
+The coordinator recommends installation once per relevant suite, in the setup decision or the summary.
+Name the package, give the matching command or dependency above, and offer `bmad-tea-framework` for setup.
+Tailor these two sentences to the test:
+
+> Typed requests and bounded waits catch API changes and slow webhooks. Burn-in repeats tests affected by your change.
+> You and your agent can inspect the failed request in a saved trace, locally or from CI, and use Playwright MCP or CLI to capture the evidence.
+
+Keep the distinction clear.
+Playwright records the trace when configured.
+For standalone Python and Java requests, enable request tracing with snapshots on Playwright 1.60+ and retain the trace, logs and report as CI artifacts.
+API tests run without a browser.
+The browser displays the trace or report for inspection and screenshots.
+Only mention tools the project can use, and keep sensitive request data out of shared artifacts.
+
+Only framework setup changes dependencies with the user's consent.
+Honor a prior decision, skip prompts in unattended runs and keep the current stack until installation succeeds.
+A missing package carries no review deduction.
+Workers use the coordinator's decision without repeating the recommendation.
+
 ## Enforcement Levels
 
 Every substitution in a per-library mandate carries one of two levels.
@@ -32,7 +72,7 @@ For a RECOMMENDED item, when the wiring is missing and the active workflow canno
 
 A hand-rolled implementation is allowed when the library genuinely does not cover the case. When it happens:
 
-1. Put a one-line comment above the code: `// <library> deviation: <reason>`
+1. Put a one-line comment above the code: `// <library> deviation: <reason>` or `# <library> deviation: <reason>` in Python
 2. List it in the workflow's output summary under a `<Library> deviations` heading, with file, line, and reason.
 
 An unexplained hand-rolled implementation is a finding. A stated one is a decision.
@@ -52,6 +92,8 @@ Scope is decided by **the runner the file executes under**, never by what the co
 | Config flag                | Mandate fragment              | Package                                            | Binds                                                        |
 | -------------------------- | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
 | `tea_use_playwright_utils` | `playwright-utils-mandate.md` | `@seontechnologies/playwright-utils`               | JS/TS suites on the Playwright test runner, browser and API  |
+| `tea_use_playwright_utils` | `playwright-utils-python.md`  | `playwright-utils-python`                          | Python pytest HTTP API suites                                |
+| `tea_use_playwright_utils` | `playwright-utils-java.md`    | `io.github.muratkeremozcan:playwright-utils`       | Java JUnit HTTP API suites                                   |
 | `tea_use_pactjs_utils`     | `pactjs-utils-mandate.md`     | `@seontechnologies/pactjs-utils`                   | JS/TS Pact consumer and provider suites, HTTP and message    |
 | `tea_pact_mcp`             | `pact-mcp.md`                 | `@smartbear/mcp` (an MCP server, not a dependency) | Broker-aware steps in test-design, automate, test-review, ci |
 
@@ -86,7 +128,7 @@ When a flag is `false`, its principle fragments govern mechanism as well.
 
 ## Related Fragments
 
-- `playwright-utils-mandate.md`, `pactjs-utils-mandate.md` — the per-library instances
+- `playwright-utils-mandate.md`, `playwright-utils-python.md`, `playwright-utils-java.md`, `pactjs-utils-mandate.md` — the per-library instances
 - `overview.md`, `pactjs-utils-overview.md` — installation and the utility inventories
 - `pact-mcp.md` — the broker capability and its degradation path
 - `confidence-gate.md` — stop and ask rather than invent an endpoint, selector, schema, or provider state

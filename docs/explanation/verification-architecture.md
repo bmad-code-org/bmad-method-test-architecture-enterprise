@@ -86,22 +86,22 @@ It lists a format with no applicable criteria as unscorable and excludes it from
 
 [Execution Targets](/docs/reference/execution-targets.md) lists support and gaps per stack:
 
-| Tier           | What it means                                                                                                                                      | Targets                                                                                                                      |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Full**       | Skill branching, scaffolding, knowledge fragments, and review criteria                                                                             | Web browser (Playwright, Cypress), mobile native (Maestro), HTTP and service tests, contract testing (Pact), component tests |
-| **Generation** | Detection, scaffolding, and test generation, with no dedicated knowledge fragments or backend review criteria; generic applicable rows still score | pytest, JUnit 5 / TestNG, Go test, xUnit / NUnit / MSTest, RSpec / Minitest                                                  |
-| **Evidence**   | TEA plans, requires, and audits the evidence; execution is your tooling                                                                            | Performance (k6, JMeter, Gatling), security scanning (ZAP, Burp, Snyk)                                                       |
-| **Core only**  | Risk, design, NFR, and traceability apply; execution is unassisted                                                                                 | Desktop, embedded, data pipelines, mainframe                                                                                 |
+| Tier           | What it means                                                                                                                                                                 | Targets                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Full**       | Skill branching, scaffolding, knowledge fragments, and review criteria                                                                                                        | Web browser (Playwright, Cypress), mobile native (Maestro), HTTP and service tests, contract testing (Pact), component tests |
+| **Generation** | Detection, scaffolding, and test generation, with Playwright Utils HTTP API fragments for pytest and JUnit 6; no backend review criteria, generic applicable rows still score | pytest, JUnit 5/6 / TestNG, Go test, xUnit / NUnit / MSTest, RSpec / Minitest                                                |
+| **Evidence**   | TEA plans, requires, and audits the evidence; execution is your tooling                                                                                                       | Performance (k6, JMeter, Gatling), security scanning (ZAP, Burp, Snyk)                                                       |
+| **Core only**  | Risk, design, NFR, and traceability apply; execution is unassisted                                                                                                            | Desktop, embedded, data pipelines, mainframe                                                                                 |
 
 ### The self-audit
 
-Most of TEA's 59 knowledge fragments name Playwright or Cypress.
+Most of TEA's 61 knowledge fragments name Playwright or Cypress.
 Three cover mobile.
-None covers a backend test framework, and the knowledge index has no row tagged for pytest, JUnit, Go test, xUnit, or RSpec.
+Two cover Playwright Utils for pytest and Java JUnit HTTP API tests; none covers Go test, xUnit, RSpec, or general backend unit frameworks.
 
-Web and mobile generation use curated knowledge fragments.
-Backend scaffolding uses the conventions in skill steps and the project's existing code.
-Dedicated backend knowledge fragments and review criteria remain a gap.
+Web, mobile, and Playwright Utils API generation use curated knowledge fragments.
+Other backend scaffolding uses the conventions in skill steps and the project's existing code.
+General backend knowledge fragments and backend review criteria remain a gap.
 
 ## What this means for your project
 

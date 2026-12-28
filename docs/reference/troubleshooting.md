@@ -179,8 +179,8 @@ tea_capability_probe = "true"
 **Cause**: The `bmod-tea` skill is missing or not beside the other TEA skills, or `tea-index.csv` or fragment files are missing.
 
 ```bash
-wc -l < .claude/skills/bmod-tea/knowledge/tea-index.csv      # 60 (header + 59 fragments)
-ls .claude/skills/bmod-tea/knowledge/*.md | wc -l             # 59
+wc -l < .claude/skills/bmod-tea/knowledge/tea-index.csv      # 62 (header + 61 fragments)
+ls .claude/skills/bmod-tea/knowledge/*.md | wc -l             # 61
 head -1 .claude/skills/bmod-tea/knowledge/tea-index.csv
 # id,name,description,tags,tier,fragment_file
 

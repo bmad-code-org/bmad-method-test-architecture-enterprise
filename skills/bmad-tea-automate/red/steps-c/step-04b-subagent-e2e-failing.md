@@ -11,6 +11,8 @@ outputFile: '/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json'
 
 This is an **isolated subagent** running in parallel with API red-phase test generation.
 
+If the plan contains only API tests, return a successful empty E2E list with the original criterion registry and stop.
+
 **What you have from parent workflow:**
 
 - Story acceptance criterion registry from Step 1, including preserved supplied ids and deterministic ids for unnamed criteria

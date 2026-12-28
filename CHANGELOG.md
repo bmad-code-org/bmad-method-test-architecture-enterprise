@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Teach TEA to use Playwright Utils for pytest and Java JUnit API tests. When a supported suite lacks its package, TEA recommends it once and explains how developers and agents can investigate failures.
+
 ## [4.10.4] - 2026-12-28
 
 ### Added

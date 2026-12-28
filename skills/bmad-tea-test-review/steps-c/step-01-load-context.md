@@ -98,12 +98,25 @@ Read the TEA config and check `tea_use_playwright_utils`, `tea_use_pactjs_utils`
 
 Without these, a flow is reviewed against browser predicates that cannot match it, which is how a flow used to score 100 by matching nothing.
 
+**Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
+
+- For JS/TS Playwright Test or a synchronous pytest or Java JUnit HTTP API suite, load `library-integration-mandate.md` and apply **Choosing Playwright Utils**.
+  Record the runner and its own direct dependency per module.
+  For a missing compatible package, recommend its install once with the benefits for developers and agents, then continue with the current client.
+  Skip unit and in-process tests.
+- For pytest with `playwright-utils-python` in the project's Python dependencies, load `playwright-utils-python.md`.
+- For Java JUnit with `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle dependencies, load `playwright-utils-java.md`.
+
+Pass the chosen fragment per module to maintainability review.
+For pytest and Java JUnit report adoption guidance as an unscored observation.
+M9 and L9 apply only to JS/TS Playwright Test.
+
 **If Playwright Utils is enabled, installed, and the reviewed files run on the Playwright runner:**
 
 - `playwright-utils-mandate.md`: required to score rows M9 and L9
 - `overview.md`, `api-request.md`, `network-recorder.md`, `auth-session.md`, `intercept-network-call.md`, `recurse.md`, `log.md`, `file-utils.md`, `burn-in.md`, `network-error-monitor.md`, `fixtures-composition.md`
 
-**If Playwright Utils is disabled and the reviewed files run on the Playwright runner:**
+**If Playwright Utils is disabled or missing and the reviewed files run on the Playwright runner:**
 
 - `fixture-architecture.md`
 - `network-first.md`

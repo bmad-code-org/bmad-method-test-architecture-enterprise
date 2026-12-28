@@ -191,7 +191,7 @@ Use TypeScript if `use_typescript: true`.
 Create the idiomatic test config for the detected framework:
 
 - **pytest**: `pyproject.toml` `[tool.pytest.ini_options]` or `pytest.ini` with markers, test paths, coverage settings
-- **JUnit**: `build.gradle`/`pom.xml` test configuration with JUnit 5 dependencies, Surefire/Failsafe plugins
+- **JUnit**: `build.gradle`/`pom.xml` test configuration with the selected JUnit dependencies, Surefire/Failsafe plugins
 - **Go test**: no config file needed (Go convention); optionally create `Makefile` test targets
 - **xUnit**: `.csproj` test project with xUnit and coverlet dependencies
 - **RSpec**: `.rspec` config file with `spec_helper.rb` and `rails_helper.rb` (if Rails)
@@ -256,7 +256,17 @@ Contract testing is relevant only when repository facts show existing Pact artif
 
 **If `{detected_stack}` is `frontend`, `fullstack`, or `backend`:**
 
-- **If Playwright Utils enabled AND the project can install an npm package** (a `package.json` exists, or this scaffold is creating one for a JS/TS project). The flag defaults to `true` regardless of stack; a Python, Go, Java, Ruby, or other non-Node backend has no `package.json` to install into, so the flag is inert there and the disabled branch below applies instead, whatever the flag says:
+- **For JS/TS Playwright Test, synchronous pytest HTTP tests or Java JUnit HTTP tests with Playwright Utils enabled**, load `library-integration-mandate.md` and follow **Choosing Playwright Utils** before any package change.
+  In combined setup, resolve this once in the coordinator and share the decision with CI.
+  Give the matching install command and explain the developer and agent benefits before asking.
+  Honor prior decisions. In unattended runs without consent, record the recommendation and keep the current setup.
+- **For synchronous pytest or Java JUnit HTTP API tests**, check the suite's own dependencies.
+  After an approved install, verify the dependency and sample with the project's runner.
+  - For pytest with `playwright-utils-python` enabled and installed, load `playwright-utils-python.md` and scaffold a typed API test using its fixture.
+  - For Java JUnit with `io.github.muratkeremozcan:playwright-utils` enabled and installed, load `playwright-utils-java.md` and scaffold an API test using its extension.
+  - Skip browser downloads, Node fixtures and UI samples for these suites.
+    Keep the existing client when disabled, declined, incompatible or unavailable.
+- **For JS/TS Playwright Test with the flag enabled** and an existing or planned `package.json`:
   - `playwright-utils-mandate.md` (load first — it is the binding rule for everything this workflow scaffolds)
   - `overview.md`, `fixtures-composition.md`, `auth-session.md`, `api-request.md`, `recurse.md`, `log.md`, `burn-in.md`, `network-error-monitor.md`, `data-factories.md`
   - If `{detected_stack}` is `frontend` or `fullstack`, also load `intercept-network-call.md`
@@ -272,7 +282,7 @@ Contract testing is relevant only when repository facts show existing Pact artif
 
   - The install is not optional decoration once accepted: the framework this workflow produces is the playwright-utils framework, and every downstream workflow generates against it. **If the user declines, record it and fall through to the disabled branch for the whole scaffold.** Do not scaffold imports against a package the project does not have.
 
-- **If disabled:**
+- **If disabled, unavailable or declined for this suite:**
   - Always: `fixture-architecture.md`, `data-factories.md`, `test-quality.md`
   - Also `network-first.md` and `playwright-config.md`, but only when the project runs a browser through Playwright. Both describe a `playwright.config.*` and a request interceptor. A Python, Go, Java, or Ruby service has neither, and scaffolding against them writes sample files that project cannot run, which is the same failure the mandate branch above guards against.
 
@@ -311,7 +321,7 @@ Implement:
 - Auto-cleanup hooks
 - Faker-based data factories with overrides
 
-**If Playwright Utils enabled, the fixture index is `{test_dir}/support/merged-fixtures.ts` and it is the only entry point tests import `test` from:**
+**For JS/TS Playwright Test with the npm package enabled and installed, the fixture index is `{test_dir}/support/merged-fixtures.ts` and it is the only entry point tests import `test` from:**
 
 ```typescript
 import { mergeTests } from '@playwright/test';
@@ -351,7 +361,7 @@ Create example tests in `{test_dir}/e2e/` demonstrating:
 - Factory usage
 - Network interception pattern (if applicable)
 
-**If Playwright Utils enabled**, the samples are the reference every later workflow copies from, so they must be exemplary rather than merely runnable. Each sample:
+**For JS/TS Playwright Test with the npm package enabled and installed**, the samples are the reference every later workflow copies from, so they must be exemplary rather than merely runnable. Each sample:
 
 - Imports `test` from `../support/merged-fixtures`, never from `@playwright/test`
 - Declares `interceptNetworkCall({ url })` before `page.goto`, and awaits it after, so the network-first principle is visible in the shape of the code
@@ -365,7 +375,7 @@ Ship at least one API sample and, for `frontend`/`fullstack`, one UI sample. A s
 Create example tests in the idiomatic location for the detected language:
 
 - **Python**: `tests/test_example.py` with pytest fixtures, parametrize, and factory usage
-- **Java**: `src/test/java/.../ExampleTest.java` with JUnit 5 annotations, `@BeforeEach` setup
+- **Java**: `src/test/java/.../ExampleTest.java` with the selected JUnit annotations, `@BeforeEach` setup
 - **Go**: `example_test.go` alongside source with table-driven tests and `testify` assertions
 - **C#/.NET**: `tests/ExampleTests.cs` with xUnit `[Fact]`/`[Theory]` and fixture injection
 - **Ruby**: `spec/example_spec.rb` with RSpec `describe`/`context`/`it` and factory_bot

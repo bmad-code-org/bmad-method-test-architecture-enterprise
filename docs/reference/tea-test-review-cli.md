@@ -287,7 +287,9 @@ The prompt overrides the skill's `resolve_config.py` activation call and subsequ
 Skill customization also uses the pinned base versions of `_bmad/custom/bmad-tea-test-review.toml` and its `.user.toml` layer, merged with trusted skill defaults. The prompt replaces `resolve_customization.py` and checkout customization reads.
 Persistent-fact `file:` paths and globs are expanded from that base tree in lexical order and supplied as fact contents. Missing matches, paths outside the project, and symlinked policy paths fail closed.
 The snapshot includes the `test_artifacts` and `test_framework` module defaults when configuration omits them.
-Dependency-presence checks continue to read the reviewed checkout's `package.json`.
+The CLI checks npm dependencies in the reviewed checkout's `package.json`.
+For pytest or Java JUnit HTTP tests with Playwright Utils enabled, the reviewer may read the owning module's Python, Maven or Gradle declarations to select the matching guidance.
+Python and Java adoption advice carries no score deduction.
 
 `step-03-quality-evaluation.md` reads the orchestration pair, probes the runtime, dispatches its four quality workers in parallel when it can launch them, and resolves to `sequential` when it cannot. Both keys are stated in the prompt because `auto` with the probe off resolves to `sequential` on every run, which would leave the parallel path unreachable. The report's `**Execution Mode**:` line records which one it resolved to.
 

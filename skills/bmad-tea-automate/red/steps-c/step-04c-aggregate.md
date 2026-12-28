@@ -73,6 +73,11 @@ const e2eTestsOutput = JSON.parse(fs.readFileSync(e2eTestsPath, 'utf8'));
 
 ### 2. Verify TDD Red Phase Compliance
 
+For pytest or Java JUnit, apply the same criterion and assertion checks below using the pytest skip reason or JUnit display name as the title.
+Verify a leaf-level `@pytest.mark.skip` or `@Disabled` with a reason and a real assertion.
+The literal `test.skip(` guards below apply only to JS/TS.
+Use the project's runner for disposable activation and report unavailable evidence when the CLI cannot verify that runner.
+
 **CRITICAL TDD Validation:**
 
 Load the testable `criterionRegistry` from Step 1 or reconstruct it from the saved full registry and unusable IDs. For every leaf `test.skip()` title from both worker outputs, extract all tokens matching `\bAC-\d+\b`. Require exactly one token, then require that token to be a member of the registry. Reject titles with zero ids, multiple ids, repeated copies of one id, or an undeclared id. Count mapped leaf titles per criterion across both worker outputs. Require exactly one red-phase leaf for every testable criterion. An id present only on a containing `test.describe()` does not count. Record secondary branches and journeys in the implementation checklist for green-phase automation.
@@ -182,6 +187,11 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 
 **Create fixtures needed by ATDD tests:**
 (Similar to automate workflow, but may be simpler for ATDD since feature not implemented)
+
+For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
+Verify native imports and collect deviations from the API worker.
+Skip both TypeScript fixture templates for those files.
+Apply the following fixture rules only to JS/TS Playwright Test.
 
 **If `use_playwright_utils` is `true` (the default), the merged-fixtures file is not optional.** Per `playwright-utils-mandate.md`. Both workers generated specs importing `test` from `../support/merged-fixtures`. If that file does not exist, every scaffold fails to resolve at green time. Create it here.
 

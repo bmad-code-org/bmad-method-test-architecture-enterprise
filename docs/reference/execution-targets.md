@@ -39,18 +39,18 @@ Execution support begins with the Generation tier.
 ## Generation support
 
 TEA detects the stack, scaffolds the framework, and generates tests.
-It has no curated knowledge fragments for these frameworks, so generated tests follow the conventions named in the skill step plus whatever conventions exist in your repository.
+Pytest and Java JUnit 6 HTTP API suites have dedicated Playwright Utils fragments; other backend runners follow the conventions named in the skill step plus whatever conventions exist in your repository.
 Review scoring is partial: most registry criteria are written against JavaScript and browser constructs.
 
-| Language      | Frameworks                     | Scaffolds                                                                                                                          | Coverage of the six |
-| ------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Python        | pytest (default), unittest     | Layout, `pyproject.toml`, `.python-version`, `pytest --cov`, CI commands                                                           | 5 of 6              |
-| Java / Kotlin | JUnit 5 (default), TestNG      | Layout, `pom.xml`, `.java-version`, `mvn test` / `gradle test`, CI commands and caching                                            | 5 of 6              |
-| Go            | `go test` (with testify)       | Layout, `go test -race ./...`, module caching                                                                                      | 5 of 6              |
-| C# / .NET     | xUnit (default), NUnit, MSTest | Layout, `.csproj`, `global.json`, `dotnet test`, NuGet restore                                                                     | 5 of 6              |
-| Ruby          | RSpec (default), Minitest      | Layout, `.rspec`, `.ruby-version`, `bundle exec rspec`, bundle caching                                                             | 5 of 6              |
-| Rust          | `cargo test`                   | Directory layout only. Offered at framework selection but not carried into config generation, scripts, or CI. Treat as incomplete. | 2 of 6              |
-| Node backend  | Jest, Vitest                   | Layout, config, commands, CI                                                                                                       | 5 of 6              |
+| Language      | Frameworks                                                | Scaffolds                                                                                                                          | Coverage of the six |
+| ------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Python        | pytest (default), unittest                                | Layout, `pyproject.toml`, `.python-version`, `pytest --cov`, CI commands                                                           | 5 of 6              |
+| Java / Kotlin | JUnit 5 (default), JUnit 6 (Playwright Utils API), TestNG | Layout, `pom.xml`, `build.gradle`, `.java-version`, `mvn test` / `gradle test`, CI commands and caching                            | 5 of 6              |
+| Go            | `go test` (with testify)                                  | Layout, `go test -race ./...`, module caching                                                                                      | 5 of 6              |
+| C# / .NET     | xUnit (default), NUnit, MSTest                            | Layout, `.csproj`, `global.json`, `dotnet test`, NuGet restore                                                                     | 5 of 6              |
+| Ruby          | RSpec (default), Minitest                                 | Layout, `.rspec`, `.ruby-version`, `bundle exec rspec`, bundle caching                                                             | 5 of 6              |
+| Rust          | `cargo test`                                              | Directory layout only. Offered at framework selection but not carried into config generation, scripts, or CI. Treat as incomplete. | 2 of 6              |
+| Node backend  | Jest, Vitest                                              | Layout, config, commands, CI                                                                                                       | 5 of 6              |
 
 Burn-in is enabled by default for frontend and fullstack stacks and skipped by default for backend-only stacks, on the assumption that backend suites are deterministic.
 Override it if your backend suite touches shared state.
@@ -109,8 +109,8 @@ Review the generated install and test commands before merging, especially for a 
 
 ## Known gaps
 
-- **Backend framework patterns:** pytest, JUnit, Go test, xUnit, and RSpec use conventions in the skill steps and your repository.
-  The knowledge base has no dedicated fragment for those runners.
+- **Backend framework patterns:** pytest and Java JUnit 6 HTTP API suites have Playwright Utils fragments; unit and integration patterns, Go test, xUnit, and RSpec use conventions in the skill steps and your repository.
+  The knowledge base has no dedicated fragment for Go test, xUnit, or RSpec.
 - **Review criteria:** the 35-row registry includes four mobile-specific rows (`C7`, `H9`, `M8`, `L8`), two Playwright Utils rows (`M9`, `L9`), and one Pact.js Utils row (`M10`).
   The utility rows require the relevant flag and installed package.
   Some other rules apply across languages; others depend on browser, Testing Library, Vitest, or Pact constructs.

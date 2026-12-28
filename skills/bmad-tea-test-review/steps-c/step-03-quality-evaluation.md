@@ -94,6 +94,7 @@ const subagentContext = {
     // Rows M9, M10 and L9 need BOTH: the flag says the project intends the utilities,
     // the install says it can actually use them. Flag alone never deducts.
     use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
+    api_utils_by_module: /* from Step 1: selected Python or Java fragment per HTTP API suite */,
     playwright_utils_installed: /* from Step 1: @seontechnologies/playwright-utils in package.json */,
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pactjs_utils_installed: /* from Step 1: @seontechnologies/pactjs-utils in package.json */,

@@ -158,6 +158,11 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 
 **Create or update fixture files based on needs.**
 
+For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
+Verify native imports and collect deviations from the API worker.
+Skip both TypeScript fixture templates for those files.
+Apply the following fixture rules only to JS/TS Playwright Test.
+
 **If `use_playwright_utils` is `true` (the default), generate section 4-PU and skip 4-V. Otherwise generate 4-V.**
 
 ---

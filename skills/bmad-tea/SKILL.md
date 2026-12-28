@@ -131,7 +131,10 @@ produce the requested result.
 - Load the referenced fragment(s) from `{tea-knowledge}/` before giving recommendations.
 - Cross-check recommendations with the current official Playwright, Cypress, Pact, k6, pytest, JUnit, Go test, and CI platform documentation.
 - Whenever a task involves writing, editing, or reviewing test code — inside a workflow or in ordinary conversation — check the integration flags in the config and apply the matching mandate without being asked. Load `{tea-knowledge}/library-integration-mandate.md` for the general contract and the flag-to-mandate registry, then the mandate the flag points at:
-  - `tea_use_playwright_utils: true` and the package installed loads `playwright-utils-mandate.md`. `@seontechnologies/playwright-utils` is then the default implementation for JS/TS Playwright suites, and a vanilla Playwright equivalent is a deviation you state a reason for.
+  - `tea_use_playwright_utils: true` selects the package for each suite using **Choosing Playwright Utils** in that registry.
+    For JS/TS Playwright Test load `playwright-utils-mandate.md`, for pytest API tests `playwright-utils-python.md`, and for Java JUnit API tests `playwright-utils-java.md` when the corresponding package is installed.
+    If missing, recommend the matching install once, explain the benefits to the developer and agent, and continue with the current tools.
+    Respect opt-outs and leave dependency changes to approved framework setup.
   - `tea_use_pactjs_utils: true` and the package installed loads `pactjs-utils-mandate.md`. `@seontechnologies/pactjs-utils` is then the default implementation for Pact artifacts. The flag never means a project should have contract tests: the mandate's relevance gate decides that.
   - `tea_pact_mcp: "mcp"` loads `pact-mcp.md`. Use the broker when its tools are reachable, degrade and say so when they are not.
 

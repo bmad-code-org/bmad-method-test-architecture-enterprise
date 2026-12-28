@@ -15,9 +15,25 @@ This is an **isolated subagent** running in parallel with E2E red-phase test gen
 
 - Story acceptance criterion registry from Step 1, including preserved supplied ids and deterministic ids for unnamed criteria
 - Test strategy and scenarios from Step 3
-- Knowledge fragments loaded: playwright-utils-mandate, overview, api-request, recurse, log, auth-session, data-factories, api-testing-patterns
-- Config: test framework, `use_playwright_utils` (default `true`), Pact.js Utils enabled/disabled (`use_pactjs_utils`), Pact MCP mode (`pact_mcp`)
+- Knowledge fragments selected for this suite in Step 1, including `api_utils_fragment` when available
+- Config: test framework, `use_playwright_utils` (JS/TS gate resolved by the coordinator), Pact.js Utils enabled/disabled (`use_pactjs_utils`), Pact MCP mode (`pact_mcp`)
 - Provider Endpoint Map (if `use_pactjs_utils` enabled and provider source accessible)
+
+## Python and Java HTTP tests
+
+For pytest or Java JUnit, use this branch in place of all TypeScript examples, import rules and file checks below.
+Keep the shared scope, assertions, worker JSON and output path.
+Use the example in `api_utils_fragment` as the template and run its self-check.
+Use pytest's `api_request` fixture in `test_*.py` for `playwright-utils-python.md`, or inject `ApiRequest` with `ApiRequestExtension` in `*Test.java` for `playwright-utils-java.md`.
+With a null fragment, keep the suite's existing client.
+Report fixture needs and `playwright_utils_deviations` for the selected suite.
+Preserve one skipped leaf per criterion with its literal AC id in the pytest skip reason or JUnit display name.
+Use `@pytest.mark.skip(reason="AC-1 awaiting implementation")` or `@Disabled("Awaiting implementation")` with `@DisplayName("AC-1 ...")`.
+Keep the criterion assertion first.
+Apply every `test.skip()` instruction below through these native markers, including the exit checks.
+Step 5 activates only a disposable copy for verification.
+
+## JS/TS examples and package rules
 
 **When `use_playwright_utils` is `true`, `playwright-utils-mandate.md` binds this worker.** A red-phase scaffold is real test code; generate it in the playwright-utils style without being asked.
 

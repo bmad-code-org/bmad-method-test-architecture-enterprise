@@ -67,14 +67,20 @@ const parseBooleanFlag = (value, defaultValue = true) => {
   return Boolean(value);
 };
 
+// Build one context per target suite from Step 1. Both fields honor the flag and any decline.
+const suite = /* Step 1 decision for this module and runner */;
+const enabled = parseBooleanFlag(config.tea_use_playwright_utils, true) && !suite.declined;
+const useNpmUtils = enabled && suite.runner === 'playwright' && suite.npmPlaywrightUtilsInstalled;
+
 const subagentContext = {
   story_acceptance_criteria: /* Step 1's testable criterionRegistry */,
   test_strategy: /* from Step 3 */,
   knowledge_fragments_loaded: /* list of fragments */,
   config: {
     test_framework: config.test_framework,
-    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
-    playwright_utils_mandate: parseBooleanFlag(config.tea_use_playwright_utils, true),  // when true, workers MUST follow playwright-utils-mandate.md
+    use_playwright_utils: useNpmUtils,
+    api_utils_fragment: enabled ? suite.apiUtilsFragment : null,  // null, playwright-utils-python.md or playwright-utils-java.md
+    playwright_utils_mandate: useNpmUtils,
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pact_mcp: config.tea_pact_mcp,  // "mcp" | "none"
     pact_mcp_reachable: /* from Step 1: the probe result, not the mode. `mcp` alone does not mean the tools are there */,
@@ -170,6 +176,12 @@ If probing is disabled, honor the requested mode strictly. If that mode cannot b
 ---
 
 ### Playwright Utils Generation Contract
+
+Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
+Keep UI workers separate and give them only UI criteria.
+For API-only work the E2E worker returns an empty list with the same run identity and criterion registry.
+For Python and Java, read each `test.skip()` requirement below as a leaf-level pytest skip or JUnit disablement with a reason.
+Apply the following substitution table only to JS/TS Playwright Test.
 
 When `use_playwright_utils` is `true`, both workers below generate in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
 

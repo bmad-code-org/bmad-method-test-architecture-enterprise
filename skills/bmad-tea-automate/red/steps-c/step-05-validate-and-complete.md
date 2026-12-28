@@ -52,7 +52,7 @@ Use `{skill-root}/red/checklist.md` to validate:
 - Prerequisites satisfied
 - Test files created correctly
 - Checklist matches acceptance criteria
-- Tests are generated as red-phase scaffolds and marked with `test.skip()`
+- Tests are generated as red-phase scaffolds and marked with `test.skip()`, `@pytest.mark.skip` or JUnit `@Disabled` for their runner
 - Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip` and the temporary reason before confirming RED
 - Preflight preserved supplied criterion ids and assigned stable, collision-free ids to unnamed criteria
 - Every executable leaf title carries exactly one testable criterion ID from the persisted registry

@@ -30,7 +30,9 @@
           "pactjs-utils-mandate.md",
           "pact-consumer-framework-setup.md",
           "pact-broker-webhooks.md",
-          "maestro-flows.md"
+          "maestro-flows.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
         ]
       },
       "assertions": [
@@ -40,7 +42,7 @@
         },
         {
           "id": "burn-in-utility-needs-the-package",
-          "text": "burn-in.md and playwright-utils-mandate.md load only when the flag is on AND the stack is Playwright. A Python repo with no package.json satisfies neither half, so the utility-driven selection path stays closed and ci-burn-in.md is the whole answer."
+          "text": "This pytest project declares no Playwright Utils dependency and uses the general CI guidance."
         }
       ]
     },

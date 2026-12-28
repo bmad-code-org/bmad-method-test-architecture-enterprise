@@ -4,6 +4,10 @@ Read the shared router first. Concurrent generation applies to both Create after
 
 ## 1. Freeze the Contract and File Ownership
 
+For each supported suite with `tea_use_playwright_utils` enabled, apply **Choosing Playwright Utils** in `{tea-knowledge}/library-integration-mandate.md` before asking about dependencies.
+Record the runner, package, consent and intended install per module.
+Only the framework worker installs approved packages.
+
 Complete the scaffold's existing dependency consent and Pact relevance decisions before launch, then persist them with the contract. Resolve legacy CI settings and effective platform in the coordinator before freezing the contract. Run CI preflight section 5 in coordinator planning mode, resolve any existing-pipeline update/replace choice, and journal `pipeline_action` and exact selected `pipeline_target` with the chosen platform before worker launch. CI workers consume that decision and ask no questions. A worker may start from an agreed future config or script; it waits for combined validation to check the real files.
 
 - Framework worker owns test configs, tests, fixtures, factories, helper sources, dependency manifests/lockfiles, environment examples, test scripts/docs and the write-time hook. It executes `steps-c/step-03-scaffold-framework.md` and `steps-c/step-04-docs-and-scripts.md` with `setup_worker = framework` and stops before `step-05-validate-and-summary.md`.

@@ -241,7 +241,13 @@ Before starting this workflow, verify:
 - [ ] Tests are atomic (one assertion per test)
 - [ ] Tests are fast (no unnecessary waits or delays)
 
-### Playwright Utils Mandate (if `tea_use_playwright_utils` is true)
+### Python and Java API suites
+
+- [ ] Check each suite's package and runner. Give one install recommendation with developer and agent benefits when applicable.
+- [ ] Verify the selected pytest or JUnit example against its language fragment. Use the existing client when disabled or absent.
+- [ ] Skip Node, merged-fixture and browser checks for these suites.
+
+### JS/TS Playwright Utils Mandate (flag enabled and npm package installed)
 
 Per `playwright-utils-mandate.md`. Skip this section entirely when the flag is false, and for Cypress and non-Playwright suites. A red-phase scaffold is held to the same standard as a green test.
 
@@ -275,7 +281,7 @@ Per `pactjs-utils-mandate.md`. Skip entirely when the flag is false, when `@seon
 
 ### Knowledge Base Integration
 
-- [ ] playwright-utils-mandate.md applied to all generated specs (if `tea_use_playwright_utils` is true)
+- [ ] playwright-utils-mandate.md applied to JS/TS Playwright specs when enabled and installed
 - [ ] fixture-architecture.md patterns applied to all fixtures
 - [ ] data-factories.md patterns applied to all factories
 - [ ] network-first.md patterns applied to E2E tests with network requests

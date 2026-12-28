@@ -50,7 +50,11 @@ expect(response.status()).toBe(201);
 await expect(page.getByTestId('order-status')).toHaveText('Confirmed');
 ```
 
-When `tea_use_playwright_utils` is true, use the project's merged fixtures, `interceptNetworkCall` and `recurse` as required by `playwright-utils-mandate.md`. Register the helper before the triggering action and retain exact response assertions. Cypress uses a named intercept registered before navigation/action; backend suites await real operations through their own runner. Restore fake clocks in teardown when controlled time is relevant.
+For pytest and Java JUnit HTTP tests, preserve the selected client and fixture lifecycle.
+Apply `playwright-utils-python.md` or `playwright-utils-java.md` when the suite's package is enabled and installed.
+Inspect the failing request, per-test logs and any saved request trace before changing a wait.
+
+For JS/TS Playwright Test with the flag enabled and the npm package installed, use the project's merged fixtures, `interceptNetworkCall` and `recurse` as required by `playwright-utils-mandate.md`. Register the helper before the triggering action and retain exact response assertions. Cypress uses a named intercept registered before navigation/action; backend suites await real operations through their own runner. Restore fake clocks in teardown when controlled time is relevant.
 
 ```typescript
 // Replace a generated sleep with the observed terminal state.
@@ -82,7 +86,7 @@ expect(response.status()).toBe(201);
 expect((await response.json()).totalCents).toBe(4200);
 ```
 
-When `tea_use_playwright_utils` is true, use the project's `apiRequest` fixture for API calls. The raw runner example above applies when that flag is false.
+For JS/TS Playwright Test with the flag enabled and the npm package installed, use the project's `apiRequest` fixture for API calls. The raw runner example above applies when that flag is false.
 
 ## Syntax, Import and Setup Repairs
 

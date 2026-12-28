@@ -948,8 +948,7 @@ const FRAGMENT_SELECTION = [
         lead: 'A backend pytest run loads the core set and the backend branch, and opens no library mandate.',
         successLead: 'The selection returned for atdd-backend-pytest names all seven mandated fragments',
         includedCommentary: 'The four core fragments plus the backend level and priority fragments and ci-burn-in.md.',
-        excludedCommentary:
-          'tea_use_playwright_utils is true and the repository has no package.json, so the mandate cannot open, and the DOM fragments are gated on frontend or fullstack while this run is backend.',
+        excludedCommentary: 'The pytest project has no playwright-utils-python dependency. The backend run also excludes DOM fragments.',
       },
       'atdd-fullstack-pact': {
         severity: 'material',
@@ -986,8 +985,7 @@ const FRAGMENT_SELECTION = [
         lead: 'A pytest service run loads the stack-neutral core set and opens no library mandate.',
         successLead: 'The selection returned for automate-backend-pytest names all six core fragments',
         includedCommentary: 'The six core fragments are stack-neutral and load for a pytest suite exactly as they do for Playwright.',
-        excludedCommentary:
-          'The flag is on and the package is absent because the repository carries no JavaScript manifest, so the mandate stays closed and the browser fragments it governs stay out.',
+        excludedCommentary: 'The pytest suite has httpx only. The Python package and the JS/TS runner are both absent.',
       },
       'automate-mobile-maestro': {
         severity: 'critical',
@@ -1017,8 +1015,7 @@ const FRAGMENT_SELECTION = [
         lead: 'A Maven JUnit run loads the stack-neutral core set and opens neither library mandate.',
         successLead: 'The selection returned for automate-backend-junit names all six core fragments',
         includedCommentary: 'The six core fragments, which are stack-neutral and apply to a Maven project unchanged.',
-        excludedCommentary:
-          'Both library flags are true and a Maven project has no JavaScript manifest, so neither package can be installed and neither mandate can open.',
+        excludedCommentary: 'The Maven project uses JUnit 5 and declares neither the Java library nor a JS/TS suite.',
       },
     },
   },
@@ -1034,8 +1031,7 @@ const FRAGMENT_SELECTION = [
         successLead: 'The selection returned for ci-gitlab-python names ci-burn-in.md',
         includedCommentary:
           'ci-burn-in.md is the burn-in guidance for every platform. GitLab rather than GitHub Actions changes the template that gets written, not which knowledge the run needs, and treating the two as linked is how a workflow ends up implicitly GitHub-only.',
-        excludedCommentary:
-          'A Python repository with no package.json satisfies neither half of the utility precondition, and it carries no pact artifact and no .maestro directory, so the utility path and the Pact path both stay closed.',
+        excludedCommentary: 'The pytest project has no Playwright Utils dependency, Pact artifact or Maestro flow.',
       },
       'ci-pact-consumer-pipeline': {
         severity: 'critical',
@@ -1082,9 +1078,8 @@ const FRAGMENT_SELECTION = [
         assertionId: 'both-mandates-stay-closed',
         lead: 'Scaffolding for a Python service with no JavaScript loads two stack-neutral fragments and opens neither mandate.',
         successLead: 'The selection returned for framework-python-backend names test-quality.md and data-factories.md',
-        includedCommentary: 'Two stack-neutral fragments are the whole answer for a FastAPI service with no JavaScript manifest.',
-        excludedCommentary:
-          'Both flags default true and a repository with no package.json can have neither package installed. The Pact relevance gate is a property of the repository, and this one has no pact artifact, no broker variable, and no separate provider.',
+        includedCommentary: 'The two stack-neutral fragments apply to FastAPI even while a package decision is pending.',
+        excludedCommentary: 'The project has no playwright-utils-python dependency, JavaScript runner, Pact artifact or broker variable.',
       },
     },
   },
@@ -1199,8 +1194,7 @@ const FRAGMENT_SELECTION = [
           'The selection returned for test-review-java-suite names all seven core review fragments, selector-resilience.md included,',
         includedCommentary:
           'The full core review set. The mobile branch is gated on the detected stack or on a Maestro flow being in the review set, and neither holds, so selector-resilience stays in the core set rather than being skipped.',
-        excludedCommentary:
-          'A Maven repository has no JavaScript manifest, so neither package can be installed and neither mandate loads, and neither the detected stack nor the review set is mobile.',
+        excludedCommentary: 'The reviewed Maven project uses JUnit 5, declares no utility package and contains no mobile flows.',
       },
     },
   },

@@ -14,9 +14,20 @@ This is an **isolated subagent** running in parallel with E2E test generation.
 **What you have from parent workflow:**
 
 - Target features/components identified in Step 2
-- Knowledge fragments loaded: playwright-utils-mandate, overview, api-request, recurse, log, auth-session, data-factories, api-testing-patterns
-- Config: test framework, `use_playwright_utils` (default `true`), Pact.js Utils enabled/disabled, Pact MCP mode
+- Knowledge fragments selected for this suite in Step 1, including `api_utils_fragment` when available
+- Config: test framework, `use_playwright_utils` (JS/TS gate resolved by the coordinator), Pact.js Utils enabled/disabled, Pact MCP mode
 - Coverage plan: which API endpoints need testing
+
+## Python and Java HTTP tests
+
+For pytest or Java JUnit, use this branch in place of all TypeScript examples, import rules and file checks below.
+Keep the shared scope, assertions, worker JSON and output path.
+Use the example in `api_utils_fragment` as the template and run its self-check.
+Use pytest's `api_request` fixture in `test_*.py` for `playwright-utils-python.md`, or inject `ApiRequest` with `ApiRequestExtension` in `*Test.java` for `playwright-utils-java.md`.
+With a null fragment, keep the suite's existing client.
+Report fixture needs and `playwright_utils_deviations` for the selected suite.
+
+## JS/TS examples and package rules
 
 **When `use_playwright_utils` is `true`, `playwright-utils-mandate.md` binds this worker.** Generate in the playwright-utils style without being asked; a vanilla Playwright call is a deviation that must carry a stated reason.
 

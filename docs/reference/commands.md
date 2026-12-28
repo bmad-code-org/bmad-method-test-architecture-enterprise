@@ -343,7 +343,7 @@ Learn testing through seven sessions with quizzes and saved progress.
 4. Test Design (60 min): Risk assessment, coverage planning
 5. ATDD & Automate (60 min): Red acceptance scaffolds, green-phase coverage expansion
 6. Quality & Trace (45 min): Test review, traceability, metrics
-7. Advanced Patterns (ongoing): 59 knowledge fragments exploration
+7. Advanced Patterns (ongoing): 61 knowledge fragments exploration
 
 **Features:**
 

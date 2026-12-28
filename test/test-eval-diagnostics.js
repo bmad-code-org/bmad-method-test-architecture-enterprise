@@ -1665,6 +1665,33 @@ async function main() {
       `${fixture} deterministically exposes ${expectedProblem}`,
     );
   }
+  // Read the shipped instructions. A rule pointing only at the npm fragment cannot serve either API runner.
+  for (const [workflow, step] of [
+    ['framework', 'step-03-scaffold-framework'],
+    ['framework/ci', 'step-03-configure-quality-gates'],
+    ['test-design', 'step-02-load-context'],
+    ['automate', 'step-01-preflight-and-context'],
+    ['automate/red', 'step-01-preflight-and-context'],
+    ['test-review', 'step-01-load-context'],
+  ]) {
+    const context = fs.readFileSync(path.join(PROJECT_ROOT, 'skills', `bmad-tea-${workflow}`, 'steps-c', `${step}.md`), 'utf8');
+    for (const [stack, dependency, reference] of [
+      ['pytest', 'playwright-utils-python', 'playwright-utils-python.md'],
+      ['junit', 'io.github.muratkeremozcan:playwright-utils', 'playwright-utils-java.md'],
+    ]) {
+      const accepts = (runner, fact, enabled) =>
+        fragment.mustLoadApplicabilityProblems(
+          workflow,
+          { stack: runner, repoFacts: [fact], config: { tea_use_playwright_utils: enabled } },
+          context,
+          reference,
+        ).length === 0;
+      check(accepts(stack, dependency, true), `${workflow} can load ${reference} for its API suite`);
+      check(!accepts(stack, dependency, false), `${workflow} respects an opt-out for ${stack}`);
+      check(!accepts(stack, '@seontechnologies/playwright-utils', true), `${workflow} cannot use an npm install for ${stack}`);
+      check(!accepts('unittest', dependency, true), `${workflow} checks which runner executes the file before loading ${reference}`);
+    }
+  }
   const applicablePlaywrightCase = {
     repoFacts: ['package.json depends on @playwright/test and @seontechnologies/playwright-utils', 'tests contain browser specs'],
     config: { test_stack_type: 'frontend', tea_use_playwright_utils: true },

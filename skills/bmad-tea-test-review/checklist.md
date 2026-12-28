@@ -140,6 +140,9 @@ Coverage criteria are intentionally excluded from this checklist.
 - [ ] Status assigned (PASS/WARN/FAIL)
 - [ ] Violations recorded with recommended fixes
 
+For pytest and Java JUnit, use the matching installed API package's fragment for unscored adoption observations.
+Give at most one install recommendation per eligible suite.
+
 #### Playwright Utils Adoption (if `tea_use_playwright_utils` is true and the package is installed)
 
 Rows M9 and L9. Gate closes and the row is left out of the report when the flag is false, when `@seontechnologies/playwright-utils` is not a project dependency, or when the file is not a JS/TS Playwright spec.

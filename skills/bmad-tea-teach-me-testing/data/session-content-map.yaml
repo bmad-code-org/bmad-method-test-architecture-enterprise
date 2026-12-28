@@ -171,6 +171,8 @@ sessions:
         playwright_utils:
           - overview.md
           - library-integration-mandate.md
+          - playwright-utils-python.md
+          - playwright-utils-java.md
           - playwright-utils-mandate.md
           - api-request.md
           - network-recorder.md
@@ -220,4 +222,4 @@ sessions:
     key_concepts:
       - "Menu-driven fragment exploration"
       - "Just-in-time deep-dive learning"
-      - "59 knowledge fragments organized by category"
+      - "61 knowledge fragments organized by category"
