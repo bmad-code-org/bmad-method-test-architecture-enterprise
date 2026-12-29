@@ -259,7 +259,13 @@ Before starting this workflow, verify:
 - [ ] Interception declared before `page.goto()` to prevent race conditions — via `interceptNetworkCall` when `tea_use_playwright_utils` is true, via `page.route()` when it is false
 - [ ] Network-first pattern verified in all E2E tests that make API calls
 
-### Playwright Utils Mandate (if `tea_use_playwright_utils` is true)
+### Python and Java API suites
+
+- [ ] Check each suite's package and runner. Give one install recommendation with developer and agent benefits when applicable.
+- [ ] Verify the selected pytest or JUnit example against its language fragment. Use the existing client when disabled or absent.
+- [ ] Skip Node, merged-fixture and browser checks for these suites.
+
+### JS/TS Playwright Utils Mandate (flag enabled and npm package installed)
 
 Per `playwright-utils-mandate.md`. Skip this section entirely when the flag is false, and for Maestro, Cypress, and non-Playwright backend suites.
 

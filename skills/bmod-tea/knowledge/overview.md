@@ -4,6 +4,8 @@
 
 Use production-ready, fixture-based utilities from `@seontechnologies/playwright-utils` for common Playwright testing patterns. Build test helpers as pure functions first, then wrap in framework-specific fixtures for composability and reuse. **Works equally well for pure API testing (no browser) and UI testing.**
 
+This overview covers the JS/TS package. For browserless HTTP API tests in Python pytest or Java JUnit 6, see `playwright-utils-python.md` or `playwright-utils-java.md` and **Choosing Playwright Utils** in `library-integration-mandate.md`.
+
 ## Rationale
 
 Writing Playwright utilities from scratch for every project leads to:

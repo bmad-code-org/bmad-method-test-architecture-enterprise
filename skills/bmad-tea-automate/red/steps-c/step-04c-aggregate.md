@@ -67,11 +67,37 @@ const e2eTestsOutput = JSON.parse(fs.readFileSync(e2eTestsPath, 'utf8'));
 - Check `apiTestsOutput.success === true`
 - Check `e2eTestsOutput.success === true`
 - If either failed, report error and stop (don't proceed)
+- Reject any leaf outside its worker’s assigned IDs. A role with no assigned criteria must report zero tests and an empty test list.
 - Require both workers' `criterion_registry` to match Step 1's testable `criterionRegistry` exactly, including order, ids, `idSource`, and text
+
+**Validate fixture ownership before writing files.** Use the saved `suiteContexts` from dispatch. Stop on an unknown suite, a duplicate file path or a fixture without a matching file in the same output.
+
+```javascript
+const suiteByFile = new Map();
+const fixturesBySuite = new Map();
+for (const output of [apiTestsOutput, e2eTestsOutput].filter(Boolean)) {
+  const files = output.tests ?? output.testsGenerated;
+  const needs = output.fixture_needs ?? output.coverageSummary.fixtureNeeds;
+  for (const { file, suite_id } of files) {
+    if (!suiteContexts.has(suite_id) || suiteByFile.has(file)) throw new Error(`Invalid suite assignment for ${file}`);
+    suiteByFile.set(file, suite_id);
+    if (!fixturesBySuite.has(suite_id)) fixturesBySuite.set(suite_id, new Set());
+  }
+  for (const { file, name } of needs) {
+    if (!name || !files.some((test) => test.file === file)) throw new Error(`Invalid fixture request for ${file}`);
+    fixturesBySuite.get(suiteByFile.get(file)).add(name);
+  }
+}
+```
 
 ---
 
 ### 2. Verify TDD Red Phase Compliance
+
+For pytest or Java JUnit, apply the same criterion and assertion checks below using the pytest function docstring or JUnit display name as the title.
+Verify a leaf-level `@pytest.mark.skip` or `@Disabled` with a reason and a real assertion.
+The literal `test.skip(` guards below apply only to JS/TS.
+Follow `resources/run-and-heal.md` for disposable activation. Use native results when the CLI is incompatible. Report unavailable evidence only when native verification cannot run or produce per-test results.
 
 **CRITICAL TDD Validation:**
 
@@ -89,25 +115,29 @@ if (ids.length !== 1 || !declaredIds.has(ids[0])) {
 }
 ```
 
-**Check API tests:**
+**Check JS/TS API tests:**
+
+Filter by the saved suite map. Check native files separately using their own markers above.
 
 ```javascript
-apiTestsOutput.tests.forEach((test) => {
-  // Verify test.skip() is present
-  if (!test.content.includes('test.skip(')) {
-    throw new Error(`ATDD ERROR: ${test.file} missing test.skip() - tests MUST be skipped in red phase!`);
-  }
+apiTestsOutput.tests
+  .filter((test) => /\.[cm]?[jt]sx?$/.test(test.file))
+  .forEach((test) => {
+    // Verify test.skip() is present
+    if (!test.content.includes('test.skip(')) {
+      throw new Error(`ATDD ERROR: ${test.file} missing test.skip() - tests MUST be skipped in red phase!`);
+    }
 
-  // Verify not placeholder assertions
-  if (test.content.includes('expect(true).toBe(true)')) {
-    throw new Error(`ATDD ERROR: ${test.file} has placeholder assertions - must assert EXPECTED behavior!`);
-  }
+    // Verify not placeholder assertions
+    if (test.content.includes('expect(true).toBe(true)')) {
+      throw new Error(`ATDD ERROR: ${test.file} has placeholder assertions - must assert EXPECTED behavior!`);
+    }
 
-  // Verify expected_to_fail flag
-  if (!test.expected_to_fail) {
-    throw new Error(`ATDD ERROR: ${test.file} not marked as expected_to_fail!`);
-  }
-});
+    // Verify expected_to_fail flag
+    if (!test.expected_to_fail) {
+      throw new Error(`ATDD ERROR: ${test.file} not marked as expected_to_fail!`);
+    }
+  });
 ```
 
 **Check E2E tests:**
@@ -133,7 +163,7 @@ e2eTestsOutput.tests.forEach((test) => {
 
 ```text
 ✅ TDD Red Phase Validation: PASS
-- All tests use test.skip()
+- All tests use their runner’s leaf skip marker
 - Every leaf test maps to exactly one testable acceptance criterion
 - Each testable criterion has exactly one red-phase leaf scaffold
 - Each primary scaffold reaches a direct, exact criterion-defining assertion first
@@ -167,14 +197,7 @@ e2eTestsOutput.tests.forEach((test) => {
 
 ### 4. Aggregate Fixture Needs
 
-**Collect all fixture needs from both subagents:**
-
-```javascript
-const allFixtureNeeds = [...apiTestsOutput.fixture_needs, ...e2eTestsOutput.fixture_needs];
-
-// Remove duplicates
-const uniqueFixtures = [...new Set(allFixtureNeeds)];
-```
+For each entry in `fixturesBySuite`, use `suiteContexts.get(suiteId)` to select the runner and settings. Generate each name once within that suite.
 
 ---
 
@@ -182,6 +205,12 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 
 **Create fixtures needed by ATDD tests:**
 (Similar to automate workflow, but may be simpler for ATDD since feature not implemented)
+
+Use each file’s `suiteByFile` entry to apply its suite’s settings independently.
+For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
+Verify native imports and collect deviations from the API worker.
+Skip both TypeScript fixture templates for those files.
+Apply the following fixture rules only to JS/TS Playwright Test.
 
 **If `use_playwright_utils` is `true` (the default), the merged-fixtures file is not optional.** Per `playwright-utils-mandate.md`. Both workers generated specs importing `test` from `../support/merged-fixtures`. If that file does not exist, every scaffold fails to resolve at green time. Create it here.
 
@@ -237,6 +266,12 @@ Note: More complete fixtures will be needed when moving to green phase.
 
 **Create ATDD checklist document:**
 
+Fill the activation steps per generated file using the project’s actual command and selector.
+For JS/TS remove `.skip` and the adjacent comment with its temporary reason, then use the configured runner.
+For pytest remove `@pytest.mark.skip` and the temporary comment, preserve the docstring and run `python -m pytest path/to/test_file.py::test_name`.
+For JUnit remove `@Disabled` and the temporary comment, retain `@DisplayName` and run `./gradlew test --tests Class.method` or `./mvnw -Dtest=Class#method test`.
+Omit paths for roles with zero files.
+
 ```markdown
 # ATDD Checklist: [Story Name]
 
@@ -255,8 +290,8 @@ Note: More complete fixtures will be needed when moving to green phase.
 
 During implementation of each task:
 
-1. Remove `.skip` and the adjacent comment with its temporary reason from the current scenario
-2. Run tests: `npm test`
+1. {activation instruction for this leaf and runner}
+2. Run `{scoped_test_command}`
 3. Verify the activated test fails first, then passes after implementation (green phase)
 4. If any activated tests still fail unexpectedly:
    - Either fix implementation (feature bug)
@@ -335,7 +370,7 @@ const summary = {
   e2e_tests: e2eTestsOutput.test_count,
   all_tests_skipped: true,
   expected_to_fail: true,
-  fixtures_created: uniqueFixtures.length,
+  fixtures_created: [...fixturesBySuite.values()].reduce((sum, names) => sum + names.size, 0),
   acceptance_criteria_covered: [
     ...apiTestsOutput.tests.flatMap((t) => t.acceptance_criteria_covered),
     ...e2eTestsOutput.tests.flatMap((t) => t.acceptance_criteria_covered),
@@ -364,7 +399,7 @@ Display to user:
 🔴 TDD Red Phase: Test Scaffolds Generated
 
 📊 Summary:
-- Total Tests: {total_tests} (all with test.skip())
+- Total Tests: {total_tests} (all marked for their runner)
   - API Tests: {api_tests} (RED)
   - E2E Tests: {e2e_tests} (RED)
 - Fixtures Created: {fixtures_created}
@@ -376,7 +411,7 @@ Display to user:
 🚀 Performance: {performance_gain}
 
 📂 Generated Files:
-- tests/api/[feature].spec.ts (with test.skip())
+- {generated API paths and native markers}
 - tests/e2e/[feature].spec.ts (with test.skip())
 - tests/fixtures/test-data.ts
 - {atddChecklistPath}
@@ -384,7 +419,7 @@ Display to user:
 📝 Next Steps:
 1. Link ATDD artifacts into the story file if available
 2. Implement the feature
-3. Remove `.skip` and the adjacent comment with its temporary reason from the tests for the current task
+3. Follow the runner-specific activation instructions for the current task
 4. Run activated tests → verify they FAIL before implementation, then PASS after implementation
 5. Commit passing tests
 
@@ -398,7 +433,7 @@ Display to user:
 Proceed to Step 5 when:
 
 - ✅ All test files written to disk (API + E2E)
-- ✅ All tests verified to have test.skip()
+- ✅ All leaves verified to have their native skip marker
 - ✅ All fixtures created
 - ✅ ATDD checklist generated
 - ✅ Summary statistics calculated and saved
@@ -435,7 +470,7 @@ Load next step: `{nextStepFile}`
 ### ✅ SUCCESS:
 
 - Both subagents succeeded
-- All tests have test.skip() (TDD red phase compliant)
+- All tests have their native skip marker (TDD red phase compliant)
 - All tests assert expected behavior (not placeholders)
 - All test files written to disk
 - ATDD checklist generated
@@ -444,9 +479,9 @@ Load next step: `{nextStepFile}`
 ### ❌ SYSTEM FAILURE:
 
 - One or both subagents failed
-- Tests missing test.skip() (would break CI)
+- Tests missing their native skip marker (would break CI)
 - Tests have placeholder assertions
 - Test files not written to disk
 - ATDD checklist missing
 
-**Master Rule:** TDD RED PHASE requires ALL tests to use test.skip() and assert expected behavior.
+**Master Rule:** TDD RED PHASE requires ALL tests to use their native skip marker and assert expected behavior.

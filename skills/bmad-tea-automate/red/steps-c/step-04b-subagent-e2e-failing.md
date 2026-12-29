@@ -13,12 +13,30 @@ This is an **isolated subagent** running in parallel with API red-phase test gen
 
 **What you have from parent workflow:**
 
+- `assigned_criteria` for this worker. Generate leaves only for these rows and echo the full ordered `story_acceptance_criteria` as `criterion_registry`.
 - Story acceptance criterion registry from Step 1, including preserved supplied ids and deterministic ids for unnamed criteria
 - Test strategy and user journey scenarios from Step 3
 - Knowledge fragments loaded: playwright-utils-mandate, overview, intercept-network-call, network-error-monitor, fixtures-composition, log, auth-session, fixture-architecture, network-first, selector-resilience
 - Config: test framework, `use_playwright_utils` (default `true`)
 
 **When `use_playwright_utils` is `true`, `playwright-utils-mandate.md` binds this worker.** A red-phase scaffold is real test code; generate it in the playwright-utils style without being asked. `network-first.md` and `fixture-architecture.md` still supply the principles; the mechanism is `interceptNetworkCall` and `mergeTests`.
+
+If all assigned lists are empty, write the normal output file at `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json` with this result and stop before generating fixtures or tests.
+
+```javascript
+const emptyResult = {
+  success: true,
+  subagent: 'atdd-e2e-tests',
+  criterion_registry: story_acceptance_criteria,
+  tests: [],
+  fixture_needs: [],
+  knowledge_fragments_used: [],
+  playwright_utils_deviations: [],
+  test_count: 0,
+  tdd_phase: 'RED',
+  summary: 'No assigned criteria',
+};
+```
 
 **Your task:** Generate E2E test scaffolds for the feature's expected UI behavior. They stay in `test.skip()` until the developer activates them for the current task (TDD RED PHASE).
 
@@ -43,7 +61,7 @@ This is an **isolated subagent** running in parallel with API red-phase test gen
 
 ### 1. Identify User Journeys from Acceptance Criteria
 
-From the story acceptance criteria (Step 1 output), identify:
+From `assigned_criteria`, identify:
 
 - Which UI flows will be created for this story
 - User interactions required
@@ -195,7 +213,7 @@ If the merged-fixtures file does not exist yet, generate the import against `../
 
 - ✅ Use `test.skip()` to mark tests as red-phase scaffolds
 - ✅ Every leaf `test.skip()` title MUST include exactly one declared acceptance criterion id from the Step 1 registry in the form `[P#] AC-<n> description`; an id on `test.describe()` does not map the leaf test
-- ✅ Generate exactly one red-phase leaf scaffold for every declared acceptance criterion. Record secondary journeys as green-phase checklist work; do not emit additional `test.skip()` leaves for the same criterion
+- ✅ Generate exactly one red-phase leaf scaffold for every declared acceptance criterion assigned to this worker. Record secondary journeys as green-phase checklist work; do not emit additional `test.skip()` leaves for the same criterion
 - ✅ The criterion-defining assertion MUST be the first potentially failing operation. Wrap the complete browser journey in one `expect((async () => { ... })()).resolves.toBeUndefined()` assertion so navigation, locator, interaction, network, and outcome failures retain criterion provenance without retrying stateful steps
 - ✅ For a state-transition criterion, choose the transition-bearing branch for the primary scaffold and assert the newly promised state directly
 - ✅ Write assertions for EXPECTED UI behavior (even though not implemented)
@@ -227,6 +245,10 @@ Identify fixtures needed for E2E tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixture_needs` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
+The example assumes this worker owns both IDs. Include only assigned IDs in `acceptance_criteria_covered` and count the leaves actually generated.
+
 Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -239,16 +261,12 @@ Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
   ],
   "tests": [
     {
+      "suite_id": "web",
       "file": "tests/e2e/user-registration.spec.ts",
       "content": "[full TypeScript test file content with test.skip()]",
       "description": "ATDD E2E test scaffolds for user registration journey (RED PHASE)",
       "expected_to_fail": true,
-      "acceptance_criteria_covered": [
-        "User can navigate to /register",
-        "User can fill registration form",
-        "System shows success message on registration",
-        "System shows error if email exists"
-      ],
+      "acceptance_criteria_covered": ["AC-1", "AC-2"],
       "priority_coverage": {
         "P0": 1,
         "P1": 1,
@@ -257,7 +275,7 @@ Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
       }
     }
   ],
-  "fixture_needs": ["registrationPageMock"],
+  "fixture_needs": [{ "file": "tests/e2e/user-registration.spec.ts", "name": "registrationPageMock" }],
   "knowledge_fragments_used": ["fixture-architecture", "network-first", "selector-resilience"],
   "test_count": 2,
   "tdd_phase": "RED",
@@ -284,7 +302,7 @@ Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
 
 Subagent completes when:
 
-- ✅ All user journeys from acceptance criteria have test files
+- ✅ All user journeys from assigned criteria have test files
 - ✅ All tests use `test.skip()` (documented red-phase scaffolds)
 - ✅ All tests assert EXPECTED UI behavior (not placeholder assertions)
 - ✅ Resilient selectors used (getByRole, getByText)

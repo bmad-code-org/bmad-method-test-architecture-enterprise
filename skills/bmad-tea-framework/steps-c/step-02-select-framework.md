@@ -61,7 +61,7 @@ Default to **Playwright** unless strong reasons suggest Cypress.
 Select the framework matching the project language:
 
 - **Python**: pytest (default), unittest
-- **Java/Kotlin**: JUnit 5 (default), TestNG
+- **Java/Kotlin**: JUnit 5 (default), TestNG. For a new Java HTTP suite on JDK 21+, offer JUnit 6 with Playwright Utils when enabled. Keep existing JUnit versions unless the user approves a change.
 - **Go**: Go test (built-in)
 - **C#/.NET**: xUnit (default), NUnit, MSTest
 - **Ruby**: RSpec (default), Minitest

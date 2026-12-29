@@ -192,6 +192,10 @@ const AMBIGUOUS_SELECTION_RULES = [
   },
 ];
 
+const API_UTILS_FRAGMENTS = new Map([
+  ['playwright-utils-python.md', { runner: 'pytest', dependency: 'playwright-utils-python' }],
+  ['playwright-utils-java.md', { runner: 'junit', dependency: 'io.github.muratkeremozcan:playwright-utils' }],
+]);
 const PLAYWRIGHT_UTILS_FRAGMENTS = new Set([
   'playwright-utils-mandate.md',
   'overview.md',
@@ -412,7 +416,9 @@ function hasPositiveLoadRule(selectionContext, fragment) {
  */
 function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragment) {
   const problems = [];
+  const apiUtils = API_UTILS_FRAGMENTS.get(fragment);
   const conditional =
+    apiUtils ||
     PLAYWRIGHT_UTILS_FRAGMENTS.has(fragment) ||
     PACTJS_UTILS_FRAGMENTS.has(fragment) ||
     MOBILE_FRAGMENTS.has(fragment) ||
@@ -425,6 +431,13 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
 
   const config = item.config ?? {};
   const stack = config.test_stack_type;
+  if (apiUtils) {
+    if (config.tea_use_playwright_utils !== true) problems.push(`${fragment} requires tea_use_playwright_utils=true`);
+    if (item.stack !== apiUtils.runner) {
+      problems.push(`${fragment} requires the ${apiUtils.runner} runner`);
+    }
+    if (!hasPositiveRepoFact(item, apiUtils.dependency)) problems.push(`${fragment} requires ${apiUtils.dependency}`);
+  }
   if (PLAYWRIGHT_UTILS_FRAGMENTS.has(fragment)) {
     if (config.tea_use_playwright_utils !== true) problems.push(`${fragment} requires tea_use_playwright_utils=true`);
     if (!hasPositiveRepoFact(item, '@seontechnologies/playwright-utils')) {
@@ -432,9 +445,6 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
     }
     const runnerApplies = suiteDir === 'bmad-tea-framework' || hasPositiveRepoFact(item, '@playwright/test');
     if (!runnerApplies) problems.push(`${fragment} requires the Playwright runner`);
-    if (!['frontend', 'fullstack'].includes(stack) && suiteDir === 'bmad-tea-atdd') {
-      problems.push(`${fragment} requires an ATDD frontend or fullstack run`);
-    }
   }
   if (PACTJS_UTILS_FRAGMENTS.has(fragment)) {
     if (config.tea_use_pactjs_utils !== true) problems.push(`${fragment} requires tea_use_pactjs_utils=true`);

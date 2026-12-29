@@ -281,6 +281,8 @@ unscored ideas. Keep useful ones as advisory observations. Drop empty strings an
 literal `n/a`; do not promote them into findings.
 
 ```javascript
+// Include Step 1's suite-specific advice once, before limiting the list.
+const installAdvice = [...(suiteRecommendations ?? new Map()).values()].map((recommendation) => ({ recommendation }));
 const allRecommendations = dimensions.flatMap((dim) =>
   results[dim].recommendations.map((rec) => ({
     dimension: dim,
@@ -292,7 +294,7 @@ const allRecommendations = dimensions.flatMap((dim) =>
 const scoredRecommendationTexts = new Set(
   dedupedViolations.flatMap((violation) => [violation.recommendation, violation.description]).filter(Boolean),
 );
-const advisoryObservations = allRecommendations
+const advisoryObservations = [...installAdvice, ...allRecommendations]
   .map(({ recommendation }) =>
     (typeof recommendation === 'string' ? recommendation : (recommendation?.recommendation ?? recommendation?.description ?? '')).trim(),
   )

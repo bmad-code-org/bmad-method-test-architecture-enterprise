@@ -12,7 +12,7 @@ nextStepFile: '{skill-root}/steps-c/step-03-session-menu.md'
 
 ## STEP GOAL:
 
-To provide menu-driven exploration of 59 TEA knowledge fragments organized by category, allowing deep-dive into specific advanced topics on-demand.
+To provide menu-driven exploration of 61 TEA knowledge fragments organized by category, allowing deep-dive into specific advanced topics on-demand.
 
 ## MANDATORY EXECUTION RULES (READ FIRST):
 
@@ -46,7 +46,7 @@ To provide menu-driven exploration of 59 TEA knowledge fragments organized by ca
 
 "🧪 **Session 7: Advanced Patterns** (Ongoing Exploration)
 
-**Objective:** Deep-dive into 59 TEA knowledge fragments
+**Objective:** Deep-dive into 61 TEA knowledge fragments
 
 **This session is different:**
 
@@ -79,9 +79,11 @@ Set session-07-advanced `status: 'in-progress'` (only first time).
 - selector-resilience.md - Robust selectors
 - timing-debugging.md - Race condition fixes
 
-#### 2. Playwright & Pact Utils (23 fragments)
+#### 2. Playwright & Pact Utils (25 fragments)
 
-- playwright-utils-mandate.md - Binding rule: utils are the default implementation
+- playwright-utils-python.md - Python HTTP tests with pytest fixtures and burn-in
+- playwright-utils-java.md - Java HTTP tests with JUnit extensions and burn-in
+- playwright-utils-mandate.md - JS/TS Playwright Test defaults
 - overview.md - Playwright Utils overview
 - api-request.md - Typed HTTP client
 - network-recorder.md - HAR record/playback

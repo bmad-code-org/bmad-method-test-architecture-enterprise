@@ -187,6 +187,8 @@ Identify fixtures needed for E2E tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixture_needs` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 Write JSON to temp file: `/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -195,6 +197,7 @@ Write JSON to temp file: `/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.js
   "subagent": "e2e-tests",
   "tests": [
     {
+      "suite_id": "web",
       "file": "tests/e2e/authentication.spec.ts",
       "content": "[full TypeScript test file content]",
       "description": "E2E tests for user authentication journey",
@@ -206,6 +209,7 @@ Write JSON to temp file: `/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.js
       }
     },
     {
+      "suite_id": "web",
       "file": "tests/e2e/checkout.spec.ts",
       "content": "[full TypeScript test file content]",
       "description": "E2E tests for checkout journey",
@@ -217,7 +221,11 @@ Write JSON to temp file: `/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.js
       }
     }
   ],
-  "fixture_needs": ["authenticatedUserFixture", "paymentMockFixture", "checkoutDataFixture"],
+  "fixture_needs": [
+    { "file": "tests/e2e/authentication.spec.ts", "name": "authenticatedUserFixture" },
+    { "file": "tests/e2e/checkout.spec.ts", "name": "paymentMockFixture" },
+    { "file": "tests/e2e/checkout.spec.ts", "name": "checkoutDataFixture" }
+  ],
   "knowledge_fragments_used": [
     "playwright-utils-mandate",
     "intercept-network-call",

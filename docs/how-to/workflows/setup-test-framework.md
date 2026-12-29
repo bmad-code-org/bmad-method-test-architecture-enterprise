@@ -121,10 +121,11 @@ tests/
 
 ### Playwright Utils Integration (on by default)
 
-This integration applies to JavaScript and TypeScript suites using the Playwright runner.
-TEA uses the selected framework's conventions for other stacks.
+With `tea_use_playwright_utils` enabled, TEA checks each suite and recommends its [matching package](/docs/how-to/customization/integrate-playwright-utils.md#choose-your-runner) when missing.
+For HTTP API tests it uses pytest fixtures in Python or JUnit extensions in Java.
+Both run without a browser.
 
-`tea_use_playwright_utils` defaults to `true`, so unless you turned it off in `bmad setup tea` this skill asks to install `@seontechnologies/playwright-utils` and then scaffolds against it:
+For JS/TS Playwright Test, the skill asks before adding the npm package.
 
 ```bash
 npm install -D @seontechnologies/playwright-utils

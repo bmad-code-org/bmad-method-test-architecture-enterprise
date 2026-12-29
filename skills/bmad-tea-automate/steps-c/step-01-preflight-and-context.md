@@ -139,6 +139,15 @@ Use `{knowledgeIndex}` and load only what is required.
 - `maestro-flows.md`
 - `mobile-ci-device-lab.md`
 
+**Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
+
+- For JS/TS Playwright Test or a synchronous pytest or Java JUnit HTTP API suite, load `library-integration-mandate.md` and apply **Choosing Playwright Utils**.
+  Record the runner, active direct dependency and decline per suite. Treat a decline as disabled for every loading rule below.
+  For a missing compatible package, recommend its install once with the benefits for developers and agents, then continue with the current client.
+  Skip unit and in-process tests.
+- For synchronous pytest HTTP on Python 3.11+ with `playwright-utils-python` in the project's Python dependencies, load `playwright-utils-python.md`.
+- For JUnit Jupiter 6 HTTP on JDK 21+ with `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle dependencies, load `playwright-utils-java.md`.
+
 **Playwright Utils (if enabled, `@seontechnologies/playwright-utils` is in `package.json`, and the test files run on the Playwright runner):**
 
 - `playwright-utils-mandate.md` (load first — it governs how the fragments below are applied)

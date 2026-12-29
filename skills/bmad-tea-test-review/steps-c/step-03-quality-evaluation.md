@@ -66,6 +66,10 @@ review different scopes write different files even when their timestamps match.
 
 **Prepare context for all subagents:**
 
+Use the Step 2 file list as `reviewFiles`. Resolve `suiteFor(file)` with the owning module and runner from Step 1.
+Retain the coordinator’s `suiteRecommendations` map through aggregation. Include the module path and runner in every suggestion.
+On Resume, rebuild missing decisions from the selected files and saved configuration before scoring.
+
 ```javascript
 const parseBooleanFlag = (value, defaultValue = true) => {
   if (typeof value === 'string') {
@@ -77,8 +81,16 @@ const parseBooleanFlag = (value, defaultValue = true) => {
   return Boolean(value);
 };
 
+// Resolve these fields per suite. Keep the single review set and report.
+const playwrightUtilsByFile = Object.fromEntries(reviewFiles.map((file) => {
+  const suite = suiteFor(file); // Step 1 decision for the owning module and runner
+  return [file, {
+    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true) && suite.runner === 'playwright' && !suite.declined,
+    playwright_utils_installed: suite.npmPlaywrightUtilsInstalled === true,
+  }];
+}));
 const subagentContext = {
-  test_files: /* from Step 2 */,
+  test_files: reviewFiles, // from Step 2
   knowledge_fragments_loaded: ['test-quality'],
   // The single rule registry. Every worker reads severities from it and chooses
   // none of its own, so two vendors that agree on a defect cannot disagree on
@@ -93,8 +105,8 @@ const subagentContext = {
     capability_probe: parseBooleanFlag(config.tea_capability_probe, true),  // supports booleans and "false"/"true" strings
     // Rows M9, M10 and L9 need BOTH: the flag says the project intends the utilities,
     // the install says it can actually use them. Flag alone never deducts.
-    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
-    playwright_utils_installed: /* from Step 1: @seontechnologies/playwright-utils in package.json */,
+    playwright_utils_by_file: playwrightUtilsByFile,
+    api_utils_by_module: /* from Step 1: selected Python or Java fragment per HTTP API suite */,
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pactjs_utils_installed: /* from Step 1: @seontechnologies/pactjs-utils in package.json */,
     pact_mcp: config.tea_pact_mcp || 'mcp',  // "mcp" | "none"; broker steps degrade when the tools are unreachable
@@ -208,7 +220,7 @@ resolve. Write all of the following into each worker's launch prompt literally:
    the per-key measurement. A worker handed no baseline reports `unknown` and passes
    every Convention row as `n/a`, which removes those deductions from the score with
    nothing in the report saying a measurement was lost.
-4. `playwright_utils_installed` and `pactjs_utils_installed`. A worker that cannot
+4. `playwright_utils_by_file` including `use_playwright_utils` and `playwright_utils_installed` for each file, and `pactjs_utils_installed`. A worker that cannot
    see them cannot resolve M9, M10 or L9's run-level precondition, and those rows
    vanish from the run the same silent way.
 5. The `run_key` and `timestamp` from section 1, already substituted into the

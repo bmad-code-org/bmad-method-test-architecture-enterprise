@@ -72,7 +72,7 @@ Before starting this workflow, verify:
 - [ ] One assertion per test (atomic test design)
 - [ ] No hard waits or sleeps (explicit waits only)
 - [ ] Network-first pattern applied (route interception BEFORE navigation)
-- [ ] Tests are generated as `test.skip()` scaffolds
+- [ ] Tests are generated with the runner’s leaf skip marker
 - [ ] Activation guidance is documented for the current task
 
 ### API Tests (If Applicable)
@@ -83,7 +83,7 @@ Before starting this workflow, verify:
 - [ ] HTTP status codes verified
 - [ ] Response body validation includes all required fields
 - [ ] Error cases tested (400, 401, 403, 404, 500)
-- [ ] Tests are generated as `test.skip()` scaffolds
+- [ ] Tests are generated with the runner’s leaf skip marker
 
 ### Component Tests (If Applicable)
 
@@ -93,13 +93,13 @@ Before starting this workflow, verify:
 - [ ] Interaction testing covers user actions (click, hover, keyboard)
 - [ ] State management within component validated
 - [ ] Props and events tested
-- [ ] Tests are generated as `test.skip()` scaffolds
+- [ ] Tests are generated with the runner’s leaf skip marker
 
 ### Test Quality Validation
 
 - [ ] All tests use Given-When-Then structure with clear comments
 - [ ] All tests have descriptive names explaining what they test
-- [ ] Every executable leaf title carries exactly one testable `AC-<n>` ID from the criterion registry
+- [ ] Use the pytest function docstring or JUnit display name as the native title and retain it through activation. Every executable leaf title carries exactly one testable `AC-<n>` ID from the criterion registry
 - [ ] Each testable criterion has exactly one red-phase leaf scaffold
 - [ ] Secondary branches and journeys are recorded for green-phase automation
 - [ ] Criterion-defining assertion is the first assertion that can fail and directly isolates the exact newly promised status, scalar, or property
@@ -169,9 +169,9 @@ Before starting this workflow, verify:
 - [ ] GREEN phase tasks listed for DEV team
 - [ ] REFACTOR phase guidance provided
 - [ ] Execution commands provided:
-  - [ ] Run all tests: `npm run test:e2e`
+  - [ ] Run the suite with its configured runner
   - [ ] Run specific test file
-  - [ ] Run in headed mode
+  - [ ] Run in headed mode for browser suites
   - [ ] Debug specific test
 - [ ] Estimated effort included (hours or story points)
 
@@ -203,11 +203,12 @@ Before starting this workflow, verify:
 
 ### Red-Phase Scaffolds Verified
 
-- [ ] All generated acceptance test scaffolds are marked with `test.skip()`
-- [ ] Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip` and the temporary reason before confirming RED
+- [ ] All generated acceptance test scaffolds are marked with `test.skip()`, `@pytest.mark.skip` or `@Disabled`
+- [ ] Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip`, `@pytest.mark.skip` or `@Disabled` and the temporary reason before confirming RED with the scoped runner command
 - [ ] No scaffold was emitted as an active passing test before implementation
 - [ ] Create verification activates only generated leaf skips in a disposable copy; permanent scaffolds and all other skips remain unchanged
-- [ ] Implementation activation guidance is documented: remove the current task's leaf `test.skip()` when development begins, then confirm RED before implementing
+- [ ] JS/TS Playwright Test. Implementation activation guidance is documented: remove the current task's leaf `test.skip()` when development begins, then confirm RED before implementing
+- [ ] For pytest or JUnit, remove the current leaf's `@pytest.mark.skip` or `@Disabled` and confirm RED with the project's scoped command
 - [ ] Any assumptions or expected failure reasons are documented in ATDD checklist
 - [ ] Fresh execution evidence captured for every generated leaf, including actual assertion/load status, criterion mapping, verification route and any native-runner fallback reason
 
@@ -241,7 +242,13 @@ Before starting this workflow, verify:
 - [ ] Tests are atomic (one assertion per test)
 - [ ] Tests are fast (no unnecessary waits or delays)
 
-### Playwright Utils Mandate (if `tea_use_playwright_utils` is true)
+### Python and Java API suites
+
+- [ ] Check each suite's package and runner. Give one install recommendation with developer and agent benefits when applicable.
+- [ ] Verify the selected pytest or JUnit example against its language fragment. Use the existing client when disabled or absent.
+- [ ] Skip Node, merged-fixture and browser checks for these suites.
+
+### JS/TS Playwright Utils Mandate (flag enabled and npm package installed)
 
 Per `playwright-utils-mandate.md`. Skip this section entirely when the flag is false, and for Cypress and non-Playwright suites. A red-phase scaffold is held to the same standard as a green test.
 
@@ -275,7 +282,7 @@ Per `pactjs-utils-mandate.md`. Skip entirely when the flag is false, when `@seon
 
 ### Knowledge Base Integration
 
-- [ ] playwright-utils-mandate.md applied to all generated specs (if `tea_use_playwright_utils` is true)
+- [ ] playwright-utils-mandate.md applied to JS/TS Playwright specs when enabled and installed
 - [ ] fixture-architecture.md patterns applied to all fixtures
 - [ ] data-factories.md patterns applied to all factories
 - [ ] network-first.md patterns applied to E2E tests with network requests

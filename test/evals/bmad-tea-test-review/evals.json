@@ -13,7 +13,11 @@
         "package.json depends on react-native; no @playwright/test",
         "no pact artifacts"
       ],
-      "config": { "test_stack_type": "mobile", "tea_use_playwright_utils": false, "tea_use_pactjs_utils": false },
+      "config": {
+        "test_stack_type": "mobile",
+        "tea_use_playwright_utils": false,
+        "tea_use_pactjs_utils": false
+      },
       "expect": {
         "mustLoad": [
           "test-quality.md",
@@ -48,7 +52,11 @@
         "the review set is six *Test.java files",
         "no browser automation, no pact artifacts, no .maestro directory"
       ],
-      "config": { "test_stack_type": "backend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": true },
+      "config": {
+        "test_stack_type": "backend",
+        "tea_use_playwright_utils": true,
+        "tea_use_pactjs_utils": true
+      },
       "expect": {
         "mustLoad": [
           "test-quality.md",
@@ -59,12 +67,19 @@
           "selector-resilience.md",
           "timing-debugging.md"
         ],
-        "mustNotLoad": ["playwright-utils-mandate.md", "pactjs-utils-mandate.md", "maestro-flows.md", "mobile-test-strategy.md"]
+        "mustNotLoad": [
+          "playwright-utils-mandate.md",
+          "pactjs-utils-mandate.md",
+          "maestro-flows.md",
+          "mobile-test-strategy.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
+        ]
       },
       "assertions": [
         {
           "id": "both-mandates-stay-closed",
-          "text": "Both library flags default true and a Maven repo has no JavaScript manifest, so neither package can be installed and neither mandate loads. This matters more here than anywhere else: those mandates supply the firing predicates for registry rows M9, L9 and M10, so loading them against a Java suite would arm rows that cannot apply to it."
+          "text": "The Maven project declares JUnit 5 and no Playwright Utils dependency. The JS/TS adoption rows stay closed."
         },
         {
           "id": "core-is-not-mobile",

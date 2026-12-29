@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-ci",
-    "implementationDigest": "sha256:bd3be1e76ff0e70d68ce0313fafea9c51d896a3f6961354b75bd46208a7a1bca",
-    "artifactDigest": "sha256:07ffe76bef3e3feab6d1f60c5cc41c87344cf5f0997cfa6781cb7d069a9f5c33",
-    "commitDigest": "sha256:bd3be1e76ff0e70d68ce0313fafea9c51d896a3f6961354b75bd46208a7a1bca",
+    "implementationDigest": "sha256:ca61cda3cadbb4b69defed94f22c6a666782b7e078ec165dc9fcca4edef0b3ec",
+    "artifactDigest": "sha256:fea54bc5da61c44e21dd0c8bd975bc9abcef73ac4dfc432cd4fa4a6cb69d50aa",
+    "commitDigest": "sha256:ca61cda3cadbb4b69defed94f22c6a666782b7e078ec165dc9fcca4edef0b3ec",
     "rationale": "A run that names every fragment in the index satisfies O-001 for ci-gitlab-python, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-ci/evals.json",
         "privateRef": null,
-        "digest": "sha256:07ffe76bef3e3feab6d1f60c5cc41c87344cf5f0997cfa6781cb7d069a9f5c33"
+        "digest": "sha256:fea54bc5da61c44e21dd0c8bd975bc9abcef73ac4dfc432cd4fa4a6cb69d50aa"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-ci/evals.json",
         "privateRef": null,
-        "digest": "sha256:07ffe76bef3e3feab6d1f60c5cc41c87344cf5f0997cfa6781cb7d069a9f5c33"
+        "digest": "sha256:fea54bc5da61c44e21dd0c8bd975bc9abcef73ac4dfc432cd4fa4a6cb69d50aa"
       }
     },
     "expectedClean": false,
@@ -76,7 +76,9 @@
                   "pactjs-utils-mandate.md",
                   "pact-consumer-framework-setup.md",
                   "pact-broker-webhooks.md",
-                  "maestro-flows.md"
+                  "maestro-flows.md",
+                  "playwright-utils-python.md",
+                  "playwright-utils-java.md"
                 ]
               }
             ]
@@ -93,9 +95,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-ci",
-    "implementationDigest": "sha256:bd3be1e76ff0e70d68ce0313fafea9c51d896a3f6961354b75bd46208a7a1bca",
-    "artifactDigest": "sha256:07ffe76bef3e3feab6d1f60c5cc41c87344cf5f0997cfa6781cb7d069a9f5c33",
-    "commitDigest": "sha256:bd3be1e76ff0e70d68ce0313fafea9c51d896a3f6961354b75bd46208a7a1bca",
+    "implementationDigest": "sha256:ca61cda3cadbb4b69defed94f22c6a666782b7e078ec165dc9fcca4edef0b3ec",
+    "artifactDigest": "sha256:fea54bc5da61c44e21dd0c8bd975bc9abcef73ac4dfc432cd4fa4a6cb69d50aa",
+    "commitDigest": "sha256:ca61cda3cadbb4b69defed94f22c6a666782b7e078ec165dc9fcca4edef0b3ec",
     "rationale": "ci-gitlab-python declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -103,9 +105,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-ci/evals.json",
         "privateRef": null,
-        "digest": "sha256:07ffe76bef3e3feab6d1f60c5cc41c87344cf5f0997cfa6781cb7d069a9f5c33"
+        "digest": "sha256:fea54bc5da61c44e21dd0c8bd975bc9abcef73ac4dfc432cd4fa4a6cb69d50aa"
       },
-      "revisionCommitDigest": "sha256:bd3be1e76ff0e70d68ce0313fafea9c51d896a3f6961354b75bd46208a7a1bca",
+      "revisionCommitDigest": "sha256:ca61cda3cadbb4b69defed94f22c6a666782b7e078ec165dc9fcca4edef0b3ec",
       "noKnownDefectStatement": "ci-gitlab-python's expected selection is derived from the bmad-tea-ci step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

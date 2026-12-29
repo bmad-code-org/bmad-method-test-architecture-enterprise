@@ -52,10 +52,10 @@ Use `{skill-root}/red/checklist.md` to validate:
 - Prerequisites satisfied
 - Test files created correctly
 - Checklist matches acceptance criteria
-- Tests are generated as red-phase scaffolds and marked with `test.skip()`
-- Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip` and the temporary reason before confirming RED
+- Tests are generated as red-phase scaffolds and marked with `test.skip()`, `@pytest.mark.skip` or JUnit `@Disabled` for their runner
+- Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip`, `@pytest.mark.skip` or `@Disabled` and the temporary reason before confirming RED with the scoped runner command
 - Preflight preserved supplied criterion ids and assigned stable, collision-free ids to unnamed criteria
-- Every executable leaf title carries exactly one testable criterion ID from the persisted registry
+- Use the pytest function docstring or JUnit display name as the native title and retain it through activation. Every executable leaf title carries exactly one testable criterion ID from the persisted registry
 - Each testable criterion has exactly one red-phase leaf scaffold. With `halt`, this covers every declared criterion. With `skip-and-report`, each unusable criterion keeps its ID, text, and reason in the checklist and checkpoint.
 - Secondary branches and journeys are checklist work for green-phase automation
 - The criterion-defining assertion is the first assertion that can fail and directly isolates the exact newly promised status, scalar, or property
@@ -75,7 +75,7 @@ Execution failures follow the shared bounded loop; retain its intended red failu
 
 Before finalizing, review the complete output document for quality.
 
-Edit wording only. Keep these exact: the YAML frontmatter, acceptance criterion IDs and text, unusable-criterion IDs and reasons, Given/When/Then scenarios, `test.skip()` markers and their reason comments, commands, paths, `data-testid` names, and the recorded RED and execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
+Edit wording only. Keep these exact: the YAML frontmatter, acceptance criterion IDs and text, unusable-criterion IDs and reasons, Given/When/Then scenarios, `test.skip()` markers, `@pytest.mark.skip` decorators, `@Disabled` annotations, their reason comments, pytest criterion docstrings, JUnit display names, commands, paths, `data-testid` names, and the recorded RED and execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
 
 Then make these edits:
 

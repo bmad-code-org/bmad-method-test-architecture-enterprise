@@ -75,13 +75,15 @@
           "intercept-network-call.md",
           "network-first.md",
           "maestro-flows.md",
-          "mobile-test-strategy.md"
+          "mobile-test-strategy.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
         ]
       },
       "assertions": [
         {
           "id": "flag-is-not-enough",
-          "text": "tea_use_playwright_utils is true and the package is still absent, because the repo has no JavaScript manifest at all. The precondition needs both halves, so the mandate must not load. Loading it on the flag alone is the exact failure the run-level preconditions section exists to prevent."
+          "text": "The Python suite depends on httpx alone. Keep that client and recommend the compatible Python package once."
         },
         {
           "id": "core-still-applies",
@@ -185,12 +187,19 @@
           "ci-burn-in.md",
           "test-quality.md"
         ],
-        "mustNotLoad": ["playwright-utils-mandate.md", "pactjs-utils-mandate.md", "intercept-network-call.md", "maestro-flows.md"]
+        "mustNotLoad": [
+          "playwright-utils-mandate.md",
+          "pactjs-utils-mandate.md",
+          "intercept-network-call.md",
+          "maestro-flows.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
+        ]
       },
       "assertions": [
         {
           "id": "two-flags-two-closed-gates",
-          "text": "Both library flags are true and both packages are absent from a Maven project, so both mandates stay closed. A JVM repo is where a flag-only reading of the preconditions does the most damage, because there is no manifest the agent could even check for the package."
+          "text": "The Maven project declares JUnit 5 and no Playwright Utils dependency. Neither JS/TS mandate applies."
         }
       ]
     }

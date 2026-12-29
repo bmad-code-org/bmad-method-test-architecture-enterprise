@@ -46,6 +46,7 @@ Validate against `checklist.md`:
 - Directory structure created
 - Config correctness
 - Fixtures/factories created
+- For each approved library, confirm the owning module declares it, the runner can load it and the sample uses it. Run the sample with the suite's native command and record the result. Block completion on a failed install or sample.
 - Docs and scripts present
 
 Fix any gaps before completion. Apply the test execution, hook integrity and pipeline consistency checks from `{skill-root}/resources/setup-phase-completion.md` before saving completed progress.

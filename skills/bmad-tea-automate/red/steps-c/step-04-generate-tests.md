@@ -70,11 +70,7 @@ const parseBooleanFlag = (value, defaultValue = true) => {
 const subagentContext = {
   story_acceptance_criteria: /* Step 1's testable criterionRegistry */,
   test_strategy: /* from Step 3 */,
-  knowledge_fragments_loaded: /* list of fragments */,
   config: {
-    test_framework: config.test_framework,
-    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
-    playwright_utils_mandate: parseBooleanFlag(config.tea_use_playwright_utils, true),  // when true, workers MUST follow playwright-utils-mandate.md
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pact_mcp: config.tea_pact_mcp,  // "mcp" | "none"
     pact_mcp_reachable: /* from Step 1: the probe result, not the mode. `mcp` alone does not mean the tools are there */,
@@ -87,6 +83,25 @@ const subagentContext = {
   run_key: runKey,
   timestamp: timestamp
 };
+
+function contextFor(suite) {
+  const enabled = parseBooleanFlag(config.tea_use_playwright_utils, true) && !suite.declined;
+  const useNpmUtils = enabled && suite.runner === 'playwright' && suite.npmPlaywrightUtilsInstalled === true;
+  return {
+    ...subagentContext,
+    suite_id: suite.id,
+    module: suite.module,
+    assigned_criteria: suite.assignedCriteria,
+    knowledge_fragments_loaded: suite.fragments,
+    config: {
+      ...subagentContext.config,
+      test_framework: suite.runner,
+      use_playwright_utils: useNpmUtils,
+      playwright_utils_mandate: useNpmUtils,
+      api_utils_fragment: enabled && ['pytest', 'junit'].includes(suite.runner) ? suite.apiUtilsFragment ?? null : null,
+    },
+  };
+}
 ```
 
 ---
@@ -171,7 +186,27 @@ If probing is disabled, honor the requested mode strictly. If that mode cannot b
 
 ### Playwright Utils Generation Contract
 
-When `use_playwright_utils` is `true`, both workers below generate in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
+After resolving the execution mode, build each worker's context from its own Step 1 suite decision.
+Use the module, runner, active dependencies, recorded decline and eligible fragments for that suite alone.
+Set `apiUtilsFragment` only for a compatible installed HTTP client.
+For multiple suites in one role, pass a list of scoped contexts to one worker.
+Process them separately and write a single combined result to that role's output path.
+Assign each suite a unique, stable `suite.id` before dispatch. Reuse that ID across roles for the same suite.
+Pass the coordinator's `suiteContexts` map (suite ID to scoped context) to aggregation. Preserve it with the run state for Resume.
+Each worker copies its `suite_id` onto every generated file record and identifies each fixture need by its originating file.
+
+Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
+Keep UI workers separate and give them only UI criteria.
+Partition Step 1's testable registry by Step 3's primary assertion for each criterion.
+Assign HTTP outcomes to API and browser journeys to E2E. For a criterion spanning both, choose the level that proves the promised outcome and record supporting checks for green.
+Set `suite.assignedCriteria` to the owned rows for that module and runner. Use an empty list when a role has no assignments.
+Pass the full ordered registry in `story_acceptance_criteria` for identity and only the owned rows in `assigned_criteria` for generation.
+Before dispatch verify that assigned IDs are disjoint and their union equals the testable IDs.
+Both roles write a result even when one owns zero criteria. For a role with no suite, pass the shared context with `assigned_criteria: []` and perform only the empty-result step.
+For Python and Java, read each `test.skip()` requirement below as a leaf-level pytest skip or JUnit disablement with a reason.
+Apply the following substitution table only to JS/TS Playwright Test.
+
+When a worker’s `use_playwright_utils` is `true`, that worker generates in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
 
 A red-phase scaffold is production test code that happens to be skipped. It is the file the developer un-skips and then lives with, so it must be born in the right style. Generating a vanilla scaffold "because it will be rewritten anyway" is the failure mode this contract exists to prevent.
 
@@ -199,7 +234,7 @@ This contract does not apply to Cypress suites, Maestro flows, or Pact/Vitest co
 
 - **Subagent File:** `./step-04a-subagent-api-failing.md`
 - **Output File:** `/tmp/tea-atdd-api-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(apiSuite)` with `assigned_criteria` for this worker
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -223,7 +258,7 @@ This contract does not apply to Cypress suites, Maestro flows, or Pact/Vitest co
 
 - **Subagent File:** `./step-04b-subagent-e2e-failing.md`
 - **Output File:** `/tmp/tea-atdd-e2e-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(e2eSuite)` with `assigned_criteria` for this worker
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -285,8 +320,8 @@ if (!apiOutputExists || !e2eOutputExists) {
 🔴 TDD RED PHASE: Test Scaffolds Generated
 
 ✅ Both subagents completed:
-- API Tests: Generated with test.skip()
-- E2E Tests: Generated with test.skip()
+- API Tests: {count and runner-specific marker, or out of scope}
+- E2E Tests: {count and runner-specific marker, or out of scope}
 
 📋 All tests assert EXPECTED behavior
 📋 Activated tests will FAIL until feature is implemented

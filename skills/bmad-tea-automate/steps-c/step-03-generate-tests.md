@@ -66,17 +66,12 @@ const parseBooleanFlag = (value, defaultValue = true) => {
 };
 
 const subagentContext = {
-  features: /* from Step 2 coverage plan */,
-  knowledge_fragments_loaded: /* list of fragments */,
   config: {
-    test_framework: config.test_framework,
-    use_playwright_utils: parseBooleanFlag(config.tea_use_playwright_utils, true),
     use_pactjs_utils: parseBooleanFlag(config.tea_use_pactjs_utils, true),
     pact_mcp: config.tea_pact_mcp,  // "mcp" | "none"
     pact_mcp_reachable: /* from Step 1: the probe result, not the mode. `mcp` alone does not mean the tools are there */,
     pact_fallback_source: /* from Step 1: 'broker' | 'provider-source' | 'openapi' | 'none' */,
     browser_automation: config.tea_browser_automation,  // "auto" | "cli" | "mcp" | "none"
-    playwright_utils_mandate: parseBooleanFlag(config.tea_use_playwright_utils, true),  // when true, workers MUST follow playwright-utils-mandate.md
     detected_stack: '{detected_stack}',  // "frontend" | "backend" | "fullstack"
     execution_mode: config.tea_execution_mode || 'auto',  // "auto" | "subagent" | "agent-team" | "sequential"
     capability_probe: parseBooleanFlag(config.tea_capability_probe, true),  // supports booleans and "false"/"true" strings
@@ -85,6 +80,25 @@ const subagentContext = {
   run_key: runKey,
   timestamp: timestamp
 };
+
+function contextFor(suite) {
+  const enabled = parseBooleanFlag(config.tea_use_playwright_utils, true) && !suite.declined;
+  const useNpmUtils = enabled && suite.runner === 'playwright' && suite.npmPlaywrightUtilsInstalled === true;
+  return {
+    ...subagentContext,
+    suite_id: suite.id,
+    module: suite.module,
+    features: suite.assignedCoverage,
+    knowledge_fragments_loaded: suite.fragments,
+    config: {
+      ...subagentContext.config,
+      test_framework: suite.runner,
+      use_playwright_utils: useNpmUtils,
+      playwright_utils_mandate: useNpmUtils,
+      api_utils_fragment: enabled && ['pytest', 'junit'].includes(suite.runner) ? suite.apiUtilsFragment ?? null : null,
+    },
+  };
+}
 ```
 
 ---
@@ -176,7 +190,18 @@ Report selected mode before dispatch:
 
 ### 3. Subagent Dispatch Matrix
 
-**Select subagents based on `{detected_stack}`:**
+Use Step 2's coverage plan to narrow this stack table before dispatch.
+Set `suite.assignedCoverage` to the Step 2 items owned by that module and runner.
+Set `apiOnly` when all requested tests are HTTP API tests. In that case launch only A, including in a fullstack checkout.
+Save the following decisions in the run context and pass them unchanged to Step 3C for reads, counts, cleanup and reporting.
+
+```javascript
+const runE2E = !apiOnly && ['frontend', 'fullstack'].includes(detected_stack);
+const runBackend = !apiOnly && ['backend', 'fullstack'].includes(detected_stack);
+const runMobile = !apiOnly && detected_stack === 'mobile';
+```
+
+**Default dispatch when the scope includes other test levels:**
 
 | `{detected_stack}` | Subagent A (API) | Subagent B (E2E) | Subagent B-backend | Subagent B-mobile |
 | ------------------ | ---------------- | ---------------- | ------------------ | ----------------- |
@@ -197,7 +222,21 @@ When `resolvedMode` is `agent-team` or `subagent`, let the runtime decide concur
 
 ### Playwright Utils Generation Contract
 
-When `use_playwright_utils` is `true`, every JavaScript/TypeScript worker dispatched below (3A API, 3B E2E, and 3B-backend when the service is Node/TypeScript on the Playwright runner) generates in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
+After resolving the execution mode, build each worker's context from its own Step 1 suite decision.
+Use the module, runner, active dependencies, recorded decline and eligible fragments for that suite alone.
+Set `apiUtilsFragment` only for a compatible installed HTTP client.
+For multiple suites in one role, pass a list of scoped contexts to one worker.
+Process them separately and write a single combined result to that role's output path.
+Assign each suite a unique, stable `suite.id` before dispatch. Reuse that ID across roles for the same suite.
+Pass the coordinator's `suiteContexts` map (suite ID to scoped context) to aggregation. Preserve it with the run state for Resume.
+Each worker copies its `suite_id` onto every generated file record and identifies each fixture need by its originating file.
+
+Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
+Keep UI workers separate and give them only UI criteria.
+For API-only work, skip browser generation and mark E2E as out of scope.
+Apply the following substitution table only to JS/TS Playwright Test.
+
+When a JavaScript/TypeScript worker’s `use_playwright_utils` is `true`, that worker generates in the playwright-utils style by default. `playwright-utils-mandate.md` is the binding rule; pass it in `knowledge_fragments_loaded` and restate it in each worker's dispatch context.
 
 The non-negotiable substitutions:
 
@@ -213,7 +252,7 @@ The non-negotiable substitutions:
 
 This contract does not apply to Maestro flows (3B-mobile), Cypress suites, or backend suites in pytest, JUnit, Go test, xUnit, or RSpec.
 
-When `use_playwright_utils` is `false`, workers follow `fixture-architecture.md` and `network-first.md` for both principle and mechanism.
+For JS/TS Playwright Test with `use_playwright_utils` set to `false`, workers follow `fixture-architecture.md` and `network-first.md` for both principle and mechanism.
 
 ---
 
@@ -237,7 +276,7 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 
 - **Subagent File:** `./step-03a-subagent-api.md`
 - **Output File:** `/tmp/tea-automate-api-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(apiSuite)` with only its assigned coverage
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -255,13 +294,13 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 
 ### 5. Dispatch Worker B: E2E Test Generation (frontend/fullstack only)
 
-**If {detected_stack} is `frontend` or `fullstack`:**
+**If `runE2E`:**
 
 **Dispatch worker:**
 
 - **Subagent File:** `./step-03b-subagent-e2e.md`
 - **Output File:** `/tmp/tea-automate-e2e-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(e2eSuite)` with only its assigned coverage
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -281,13 +320,13 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 
 ### 6. Dispatch Worker B-backend: Backend Test Generation (backend/fullstack only)
 
-**If {detected_stack} is `backend` or `fullstack`:**
+**If `runBackend`:**
 
 **Dispatch worker:**
 
 - **Subagent File:** `./step-03b-subagent-backend.md`
 - **Output File:** `/tmp/tea-automate-backend-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(backendSuite)` with only its assigned coverage
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -307,13 +346,13 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 
 ### 6b. Dispatch Worker B-mobile: Mobile Test Generation (mobile only)
 
-**If {detected_stack} is `mobile`:**
+**If `runMobile`:**
 
 **Dispatch worker:**
 
 - **Subagent File:** `./step-03b-subagent-mobile.md`
 - **Output File:** `/tmp/tea-automate-mobile-tests-${runKey}-${timestamp}.json`
-- **Context:** Pass `subagentContext`
+- **Context:** Pass `contextFor(mobileSuite)` with only its assigned coverage
 - **Execution:**
   - `agent-team` or `subagent`: launch non-blocking
   - `sequential`: run blocking and wait before next dispatch
@@ -338,15 +377,15 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 ```text
 ⏳ Waiting for subagents to complete...
   ├── Subagent A (API): Running... ⟳
-  ├── Subagent B (E2E): Running... ⟳       [if frontend/fullstack]
-  ├── Subagent B-backend: Running... ⟳     [if backend/fullstack]
+  ├── Subagent B (E2E): Running... ⟳       [if runE2E]
+  ├── Subagent B-backend: Running... ⟳     [if runBackend]
   └── Subagent B-mobile: Running... ⟳      [if mobile]
 
 [... time passes ...]
 
   ├── Subagent A (API): Complete ✅
-  ├── Subagent B (E2E): Complete ✅         [if frontend/fullstack]
-  └── Subagent B-backend: Complete ✅       [if backend/fullstack]
+  ├── Subagent B (E2E): Complete ✅         [if runE2E]
+  └── Subagent B-backend: Complete ✅       [if runBackend]
 
 ✅ All subagents completed successfully!
 ```
@@ -357,21 +396,21 @@ When `pact_mcp` is `"mcp"`, the subagent can use SmartBear MCP tools to fetch ex
 ✅ Sequential mode: each worker already completed during dispatch.
 ```
 
-**Verify outputs exist (based on `{detected_stack}`):**
+**Verify outputs exist (based on the dispatch plan):**
 
 ```javascript
 const apiOutputExists = fs.existsSync(`/tmp/tea-automate-api-tests-${runKey}-${timestamp}.json`);
 
-// Check based on detected_stack
-if (detected_stack === 'frontend' || detected_stack === 'fullstack') {
+// Check each dispatched role
+if (runE2E) {
   const e2eOutputExists = fs.existsSync(`/tmp/tea-automate-e2e-tests-${runKey}-${timestamp}.json`);
   if (!e2eOutputExists) throw new Error('E2E subagent output missing!');
 }
-if (detected_stack === 'backend' || detected_stack === 'fullstack') {
+if (runBackend) {
   const backendOutputExists = fs.existsSync(`/tmp/tea-automate-backend-tests-${runKey}-${timestamp}.json`);
   if (!backendOutputExists) throw new Error('Backend subagent output missing!');
 }
-if (detected_stack === 'mobile') {
+if (runMobile) {
   const mobileOutputExists = fs.existsSync(`/tmp/tea-automate-mobile-tests-${runKey}-${timestamp}.json`);
   if (!mobileOutputExists) throw new Error('Mobile subagent output missing!');
 }
@@ -388,7 +427,7 @@ The aggregate step expects both outputs to include `success`, but the payload sh
 - `step-03b-subagent-backend.md` output includes `success`, `subagent`, `subagentType`, `testsGenerated`, `coverageSummary` (with `fixtureNeeds`), `status`, `knowledge_fragments_used`, and `summary`.
 - `step-03b-subagent-mobile.md` output includes `success` (required boolean), follows the backend shape (`subagentType`, `testsGenerated`, `coverageSummary`), and adds a `level` field per generated file (`device-flow`, `subflow`, `unit`, `component`) plus `assumptions`. Subflows are counted separately from device flows, so never sum them into a test count.
 
-The aggregate step reads whichever output file(s) exist based on `{detected_stack}` and must use the matching schema per subagent type.
+The aggregate step reads only the dispatched roles’ outputs and must use the matching schema per subagent type.
 
 ---
 
@@ -401,8 +440,8 @@ The aggregate step reads whichever output file(s) exist based on `{detected_stac
 - Execution Mode: {resolvedMode}
 - Stack Type: {detected_stack}
 - API Test Generation: ~X minutes
-- E2E Test Generation: ~Y minutes       [if frontend/fullstack]
-- Backend Test Generation: ~Z minutes    [if backend/fullstack]
+- E2E Test Generation: ~Y minutes       [if runE2E]
+- Backend Test Generation: ~Z minutes    [if runBackend]
 - Mobile Test Generation: ~Z minutes      [if mobile]
 - Total Elapsed: ~mode-dependent
 - Parallel Gain: ~40-70% faster when mode is subagent/agent-team
@@ -417,7 +456,7 @@ Load next step: `{nextStepFile}`
 
 The aggregation step (3C) will:
 
-- Read all subagent outputs (based on `{detected_stack}`)
+- Read all subagent outputs (based on the dispatch plan)
 - Write all test files to disk
 - Generate shared fixtures and helpers
 - Calculate summary statistics
@@ -429,8 +468,8 @@ The aggregation step (3C) will:
 Proceed to Step 3C (Aggregation) when:
 
 - ✅ Subagent A (API tests) completed successfully
-- ✅ Subagent B (E2E tests) completed successfully [if frontend/fullstack]
-- ✅ Subagent B-backend (Backend tests) completed successfully [if backend/fullstack]
+- ✅ Subagent B (E2E tests) completed successfully [if runE2E]
+- ✅ Subagent B-backend (Backend tests) completed successfully [if runBackend]
 - ✅ Subagent B-mobile (Mobile tests) completed successfully [if mobile]
 - ✅ All expected output files exist and are valid JSON
 - ✅ Execution metrics displayed
@@ -447,7 +486,7 @@ Proceed to Step 3C (Aggregation) when:
 
 ### ✅ SUCCESS:
 
-- All required subagents launched successfully (based on `{detected_stack}`)
+- All required subagents launched successfully (based on the dispatch plan)
 - All required worker steps completed without errors
 - Output files generated and valid
 - Fallback behavior respected configuration and capability probe rules

@@ -13,7 +13,11 @@
         "tests/ contains browser specs using page.goto",
         "no pact artifacts, no .maestro directory"
       ],
-      "config": { "test_stack_type": "frontend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": false },
+      "config": {
+        "test_stack_type": "frontend",
+        "tea_use_playwright_utils": true,
+        "tea_use_pactjs_utils": false
+      },
       "expect": {
         "mustLoad": [
           "data-factories.md",
@@ -43,7 +47,11 @@
         "tests/ contains test_*.py",
         "no browser automation, no pact artifacts"
       ],
-      "config": { "test_stack_type": "backend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": false },
+      "config": {
+        "test_stack_type": "backend",
+        "tea_use_playwright_utils": true,
+        "tea_use_pactjs_utils": false
+      },
       "expect": {
         "mustLoad": [
           "data-factories.md",
@@ -54,12 +62,19 @@
           "test-priorities-matrix.md",
           "ci-burn-in.md"
         ],
-        "mustNotLoad": ["selector-resilience.md", "playwright-utils-mandate.md", "network-first.md", "maestro-flows.md"]
+        "mustNotLoad": [
+          "selector-resilience.md",
+          "playwright-utils-mandate.md",
+          "network-first.md",
+          "maestro-flows.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
+        ]
       },
       "assertions": [
         {
           "id": "backend-branch-excludes-dom-fragments",
-          "text": "selector-resilience and timing-debugging are gated on frontend or fullstack. A backend run loads neither, and the playwright-utils mandate needs the package as well as the flag, which a repo with no package.json cannot have."
+          "text": "The pytest suite has no playwright-utils-python dependency. The backend branch excludes DOM fragments."
         }
       ]
     },
@@ -73,7 +88,11 @@
         "@seontechnologies/pactjs-utils and @pact-foundation/pact are dependencies",
         "tests/contract/ exists but is empty"
       ],
-      "config": { "test_stack_type": "fullstack", "tea_use_playwright_utils": false, "tea_use_pactjs_utils": true },
+      "config": {
+        "test_stack_type": "fullstack",
+        "tea_use_playwright_utils": false,
+        "tea_use_pactjs_utils": true
+      },
       "expect": {
         "mustLoad": [
           "data-factories.md",

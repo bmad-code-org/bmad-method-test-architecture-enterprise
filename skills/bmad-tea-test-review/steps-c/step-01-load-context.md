@@ -98,12 +98,26 @@ Read the TEA config and check `tea_use_playwright_utils`, `tea_use_pactjs_utils`
 
 Without these, a flow is reviewed against browser predicates that cannot match it, which is how a flow used to score 100 by matching nothing.
 
-**If Playwright Utils is enabled, installed, and the reviewed files run on the Playwright runner:**
+**Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
+
+- For JS/TS Playwright Test or a synchronous pytest or Java JUnit HTTP API suite, load `library-integration-mandate.md` and apply **Choosing Playwright Utils**.
+  Record the runner, active direct dependency and decline per suite. Treat a decline as disabled for every loading rule below.
+  For a missing compatible package, recommend its install once with the benefits for developers and agents, then continue with the current client.
+  Skip unit and in-process tests.
+- For synchronous pytest HTTP on Python 3.11+ with `playwright-utils-python` in the project's Python dependencies, load `playwright-utils-python.md`.
+- For JUnit Jupiter 6 HTTP on JDK 21+ with `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle dependencies, load `playwright-utils-java.md`.
+
+Pass the chosen fragment per module to maintainability review.
+Save one install recommendation per missing eligible suite in `suiteRecommendations`, keyed by module and runner, for Step 3F. Use an empty map when none apply.
+For pytest and Java JUnit report adoption guidance as an unscored observation.
+M9 and L9 apply only to JS/TS Playwright Test.
+
+**If Playwright Utils is enabled, installed, the suite has no recorded decline and the reviewed files run on the JS/TS Playwright runner:**
 
 - `playwright-utils-mandate.md`: required to score rows M9 and L9
 - `overview.md`, `api-request.md`, `network-recorder.md`, `auth-session.md`, `intercept-network-call.md`, `recurse.md`, `log.md`, `file-utils.md`, `burn-in.md`, `network-error-monitor.md`, `fixtures-composition.md`
 
-**If Playwright Utils is disabled and the reviewed files run on the Playwright runner:**
+**If Playwright Utils is disabled, declined or missing and the reviewed files run on the Playwright runner:**
 
 - `fixture-architecture.md`
 - `network-first.md`

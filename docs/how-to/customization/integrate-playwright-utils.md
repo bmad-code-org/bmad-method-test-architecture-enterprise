@@ -5,7 +5,30 @@ description: Add fixtures and utilities to your TEA-generated tests
 
 # Integrate Playwright Utils with TEA
 
-Use `@seontechnologies/playwright-utils` with TEA for API requests, authentication, and network fixtures.
+TEA checks each test suite for Playwright Utils.
+With the default `tea_use_playwright_utils = "true"`, it uses the package already in that suite's dependencies.
+If the package is missing, TEA recommends it once and keeps your current client.
+Framework setup asks before installing it.
+Set the flag to `"false"` to opt out.
+
+## Choose your runner
+
+| Suite                                                                                  | Install                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JS/TS Playwright Test                                                                  | `npm install -D @seontechnologies/playwright-utils`                                                                                                                                                                                                                                                  |
+| [Python 3.11+ with pytest](https://muratkeremozcan.github.io/playwright-utils-python/) | Use the dependency group the suite installs. For `uv sync --only-group test`, run `uv add --group test 'playwright-utils-python[pytest]'`. For pip, add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path |
+| [Java 21 with JUnit 6](https://muratkeremozcan.github.io/playwright-utils-java/)       | Add `io.github.muratkeremozcan:playwright-utils:0.1.0` in Maven test scope or Gradle `testImplementation`.                                                                                                                                                                                           |
+
+Python and Java send HTTP requests directly, without launching a browser.
+Use the pytest `api_request` fixture or JUnit's `ApiRequestExtension` for typed requests, reuse login state and poll for a specific response or webhook.
+Burn-in repeats tests affected by a change and fails if any repetition fails.
+
+For a failed API test, you and your agent can inspect the same request and response locally or from CI.
+Enable request tracing with snapshots in Playwright 1.60+ and save the trace alongside the logs and test report.
+The browser displays the trace or report.
+An agent can inspect it and capture screenshots with Playwright MCP or CLI.
+
+The examples below use JS/TS Playwright Test.
 
 ## What is Playwright Utils?
 
@@ -44,7 +67,7 @@ A utility library that provides:
 - Test framework setup complete (Playwright)
 - Node.js v18 or later
 
-This integration applies to JavaScript and TypeScript suites using the Playwright runner.
+Use the package manager for the module that owns the Playwright tests.
 
 ## Installation
 

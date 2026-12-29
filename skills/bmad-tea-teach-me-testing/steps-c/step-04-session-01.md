@@ -95,7 +95,7 @@ TEA is a comprehensive test architecture framework that provides:
 
 - **8 Workflows:** Teach Me Testing, Test Design, Framework and CI Setup, Automation (red and expand modes), Test Review, NFR Evidence Audit, Trace, Evaluate. The agent's `AT` and `CI` menu codes remain available for Automate red mode and Framework CI scope.
 - **Framework and CI setup:** One `bmad-tea-framework` skill handles framework only, CI only, or both. Ask that skill for CI setup, or use the agent's `CI` menu code. TEA infers the scope from your prompt and asks "Do you want CI too?" once when unclear in an interactive session. An unattended request with unclear scope sets up the framework only. Create, Resume, Validate, and Edit choose the operation.
-- **59 Knowledge Fragments:** Distilled expertise on patterns, best practices, Playwright Utils
+- **61 Knowledge Fragments:** Distilled expertise on patterns, best practices, Playwright Utils
 - **Quality Standards:** Definition of Done with execution limits (no flaky tests, no hard waits, etc.)
 - **Risk-Based Testing:** P0-P3 matrix for prioritizing test coverage
 
@@ -174,7 +174,7 @@ Present this content:
 
 **4. Engagement models:** Choose how much TEA you need (Lite → Solo → Integrated → Enterprise → Brownfield)
 
-**5. Knowledge fragments:** 59 fragments for deep-dive topics when you need them
+**5. Knowledge fragments:** 61 fragments for deep-dive topics when you need them
 
 - Testing patterns (fixtures, network-first, data factories)
 - Playwright Utils (api-request, network-recorder, recurse)
@@ -307,7 +307,7 @@ duration: '30 min'
 
 ## Key Concepts Covered
 
-1. **TEA Framework:** 8 workflows + 59 knowledge fragments + quality standards
+1. **TEA Framework:** 8 workflows + 61 knowledge fragments + quality standards
 2. **Risk-Based Testing:** P0-P3 prioritization matrix
 3. **Quality Standards:** Definition of Done (no flaky tests, no hard waits, stateless, self-cleaning)
 4. **Engagement Models:** Lite, Solo, Integrated, Enterprise, Brownfield
@@ -365,7 +365,7 @@ duration: '30 min'
 **Session 2 or 3** - Review concepts or dive into architecture patterns
 
 {If experience_level == 'experienced':}
-**Session 7: Advanced Patterns** - Explore 59 knowledge fragments
+**Session 7: Advanced Patterns** - Explore 61 knowledge fragments
 
 ---
 

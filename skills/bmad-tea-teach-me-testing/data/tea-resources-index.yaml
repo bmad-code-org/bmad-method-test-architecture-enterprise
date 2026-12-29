@@ -109,7 +109,7 @@ documentation:
     - name: "Knowledge Base System"
       local: "/docs/explanation/knowledge-base-system.md"
       online: "/explanation/knowledge-base-system/"
-      topics: ["Fragment management", "59 fragments"]
+      topics: ["Fragment management", "61 fragments"]
 
     - name: "Network-First Patterns"
       local: "/docs/explanation/network-first-patterns.md"
@@ -144,7 +144,7 @@ documentation:
       local: "/docs/reference/troubleshooting.md"
       online: "/reference/troubleshooting/"
 
-# Knowledge Fragments (59 files)
+# Knowledge Fragments (61 files)
 knowledge_fragments:
   testing_patterns:
     - name: "fixture-architecture"
@@ -222,6 +222,16 @@ knowledge_fragments:
       path: "{tea-knowledge}/library-integration-mandate.md"
       github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/library-integration-mandate.md"
       description: "The general rule behind every integration flag, and how to add the next library"
+
+    - name: "playwright-utils-python"
+      path: "{tea-knowledge}/playwright-utils-python.md"
+      github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-python.md"
+      description: "Python API testing with pytest, typed requests and burn-in"
+
+    - name: "playwright-utils-java"
+      path: "{tea-knowledge}/playwright-utils-java.md"
+      github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/playwright-utils-java.md"
+      description: "Java API testing with JUnit, typed requests and burn-in"
 
     - name: "playwright-utils-mandate"
       path: "{tea-knowledge}/playwright-utils-mandate.md"
@@ -474,7 +484,7 @@ session_to_resources:
 
   session-07:
     primary_docs: []
-    fragments: [] # All 59 fragments available via menu-driven exploration
+    fragments: [] # All 61 fragments available via menu-driven exploration
 
 # Web-Browsing Fallback Strategy
 fallback_urls:

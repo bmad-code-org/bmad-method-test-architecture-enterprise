@@ -145,7 +145,12 @@ From the TEA config read:
 - `tea_use_playwright_utils` — when true and the stack is Playwright, Step 3 drives burn-in selection through `runBurnIn` from `@seontechnologies/playwright-utils/burn-in` instead of `--only-changed`
 - `tea_use_pactjs_utils` — when true, Step 2 adds the contract-testing jobs, **but only if the repo actually has contract tests to run**. Check for a `pact/` or `tests/contract/` directory, `.pacttest.ts` files, or pact scripts in `package.json`, and check that `@seontechnologies/pactjs-utils` and `@pact-foundation/pact` are dependencies. A contract job wired into a pipeline with no contract tests fails every build on a missing script. When the flag is on and the artifacts are absent, skip the jobs and say so in the summary.
 
-Also record whether `@seontechnologies/playwright-utils` is in `package.json`. If `tea_use_playwright_utils` is true and the package is absent, the pipeline cannot call the burn-in runner: record the missing integration and its dependency decision for this run's contract; use the documented available-package fallback until the required dependency is present.
+For each supported suite with the flag enabled, apply **Choosing Playwright Utils** in `library-integration-mandate.md`.
+Record the matching pytest, Java JUnit or JS/TS dependency for Step 3.
+Reuse the setup decision or recommend a missing package once with the benefits to developers and agents.
+CI-only work leaves package changes to framework setup.
+
+For a JS/TS Playwright Test suite, record whether `@seontechnologies/playwright-utils` is in `package.json`. If `tea_use_playwright_utils` is true and the package is absent, the pipeline cannot call the burn-in runner: record the missing integration and its dependency decision for this run's contract; use the documented available-package fallback until the required dependency is present.
 
 ---
 

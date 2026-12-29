@@ -20,7 +20,9 @@ This is an **isolated subagent** running in parallel with API test generation (a
 
 **Your task:** Generate backend tests ONLY (unit, integration, contract - not API endpoint tests, not E2E).
 
-**Playwright Utils scope note.** `playwright-utils-mandate.md` does not apply here for pytest, JUnit, Go test, xUnit, RSpec, Jest, or Vitest: those runners have their own idioms and the package is not available to them. It does apply to the one case where a Node/TypeScript service's integration tests run on the Playwright test runner and `use_playwright_utils` is `true` — there, use `apiRequest` over the raw `request` fixture, `recurse` over a hand-written poll, and `log` over `console.log`, exactly as the API worker does. Decide by the runner the file executes under, not by the fact that the code under test is backend code.
+**Playwright Utils scope.** Send pytest and Java JUnit HTTP tests to the API worker with the selected language fragment.
+Use native conventions for unit and in-process tests.
+For JS/TS integration tests on Playwright Test with the npm package enabled and installed, follow `playwright-utils-mandate.md` for `apiRequest`, `recurse` and `log`.
 
 ---
 
@@ -150,6 +152,8 @@ Identify fixtures/helpers needed for backend tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixtureNeeds` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -157,6 +161,7 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
   "subagentType": "backend",
   "testsGenerated": [
     {
+      "suite_id": "backend",
       "file": "tests/unit/test_user_service.py",
       "content": "[full test file content]",
       "description": "Unit tests for UserService",
@@ -168,6 +173,7 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
       }
     },
     {
+      "suite_id": "backend",
       "file": "tests/integration/test_user_repository.py",
       "content": "[full test file content]",
       "description": "Integration tests for user database operations",
@@ -182,7 +188,11 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
   "coverageSummary": {
     "totalTests": 15,
     "testLevels": ["unit", "integration", "contract"],
-    "fixtureNeeds": ["databaseFixture", "userFactory", "mockHttpClient"]
+    "fixtureNeeds": [
+      { "file": "tests/integration/test_user_repository.py", "name": "databaseFixture" },
+      { "file": "tests/integration/test_user_repository.py", "name": "userFactory" },
+      { "file": "tests/unit/test_user_service.py", "name": "mockHttpClient" }
+    ]
   },
   "status": "complete",
   "success": true,

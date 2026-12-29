@@ -256,7 +256,7 @@ test('should do something', async ({ {fixtureName} }) => {
 
 **TEA Agent Responsibilities:**
 
-- ✅ All tests written as red-phase scaffolds with `test.skip()`
+- ✅ All tests written as red-phase scaffolds with the runner’s leaf skip marker
 - ✅ Fixtures and factories created with auto-cleanup
 - ✅ Mock requirements documented
 - ✅ data-testid requirements listed
@@ -264,7 +264,7 @@ test('should do something', async ({ {fixtureName} }) => {
 
 **Verification:**
 
-- All generated tests are present and marked with `test.skip()`
+- All generated tests are present and marked with the runner’s leaf skip marker
 - Activation guidance is clear and actionable
 - Any activated test fails due to missing implementation, not test bugs
 
@@ -275,7 +275,7 @@ test('should do something', async ({ {fixtureName} }) => {
 **DEV Agent Responsibilities:**
 
 1. **Pick one scaffolded test** from implementation checklist (start with highest priority)
-2. **Remove `.skip` and the adjacent comment with its temporary reason** for that test and confirm it fails first
+2. **Remove the native skip marker and the adjacent comment with its temporary reason** for that test and confirm it fails first
 3. **Read the test** to understand expected behavior
 4. **Implement minimal code** to make that specific test pass
 5. **Run the test** to verify it now passes (green)
@@ -325,11 +325,15 @@ test('should do something', async ({ {fixtureName} }) => {
 
 ## Next Steps
 
+Use the project’s scoped command and marker for each task.
+For pytest remove `@pytest.mark.skip` and its temporary comment, keep the criterion docstring and run `python -m pytest {node_id}`.
+For JUnit remove `@Disabled` and its temporary comment, retain `@DisplayName` and run `./gradlew test --tests {class.method}` or `./mvnw -Dtest={class#method} test`.
+
 1. **Link this checklist and generated tests** into the story file `Dev Notes` / `ATDD Artifacts` section when a writable story file is available
 2. **If the story file cannot be updated automatically**, share this checklist and generated tests with the dev workflow as a manual handoff
 3. **Review this checklist** with team in standup or planning
 4. **Begin implementation** using implementation checklist as guide
-5. **Activate one scaffold at a time** by removing `.skip` and the adjacent comment with its temporary reason for the current task, then confirm it fails before implementing
+5. **Activate one scaffold at a time** for the selected runner. For JS/TS activate by removing `.skip` and the adjacent comment with its temporary reason for the current task, then confirm it fails before implementing
 6. **Work one activated test at a time** (red → green for each)
 7. **Share progress** in daily standup
 8. **When all activated tests pass**, refactor code for quality
@@ -359,7 +363,7 @@ See `tea-index.csv` for complete knowledge fragment mapping.
 
 ### Initial Scaffold Review / RED Verification
 
-**Command:** `{test_command_all}` (or a narrower command after removing `test.skip()` for the current task)
+**Command:** `{test_command_all}` (or a narrower command after removing the native skip marker for the current task)
 
 **Results:**
 

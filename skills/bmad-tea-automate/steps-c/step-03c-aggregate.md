@@ -46,6 +46,9 @@ Read outputs from parallel subagents (API + E2E and/or Backend test generation b
 
 ### 1. Read Subagent Outputs
 
+Use the saved `runE2E`, `runBackend` and `runMobile` decisions from Step 3.
+Keep skipped outputs null and omit them from the report.
+
 **Read API test subagent output (always):**
 
 ```javascript
@@ -53,31 +56,31 @@ const apiTestsPath = '/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.json';
 const apiTestsOutput = JSON.parse(fs.readFileSync(apiTestsPath, 'utf8'));
 ```
 
-**Read E2E test subagent output (if {detected_stack} is `frontend` or `fullstack`):**
+**Read E2E test subagent output (if `runE2E`):**
 
 ```javascript
 let e2eTestsOutput = null;
-if (detected_stack === 'frontend' || detected_stack === 'fullstack') {
+if (runE2E) {
   const e2eTestsPath = '/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.json';
   e2eTestsOutput = JSON.parse(fs.readFileSync(e2eTestsPath, 'utf8'));
 }
 ```
 
-**Read Backend test subagent output (if {detected_stack} is `backend` or `fullstack`):**
+**Read Backend test subagent output (if `runBackend`):**
 
 ```javascript
 let backendTestsOutput = null;
-if (detected_stack === 'backend' || detected_stack === 'fullstack') {
+if (runBackend) {
   const backendTestsPath = '/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}}.json';
   backendTestsOutput = JSON.parse(fs.readFileSync(backendTestsPath, 'utf8'));
 }
 ```
 
-**Read Mobile test subagent output (if {detected_stack} is `mobile`):**
+**Read Mobile test subagent output (if `runMobile`):**
 
 ```javascript
 let mobileTestsOutput = null;
-if (detected_stack === 'mobile') {
+if (runMobile) {
   const mobileTestsPath = '/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}.json';
   mobileTestsOutput = JSON.parse(fs.readFileSync(mobileTestsPath, 'utf8'));
 }
@@ -93,6 +96,26 @@ The mobile payload uses the backend shape (`testsGenerated`, `coverageSummary.fi
 - If Mobile was launched: check `mobileTestsOutput.success === true`
 - If any failed, report error and stop (don't proceed)
 
+**Validate fixture ownership before writing files.** Use the saved `suiteContexts` from dispatch. Stop on an unknown suite, a duplicate file path or a fixture without a matching file in the same output.
+
+```javascript
+const suiteByFile = new Map();
+const fixturesBySuite = new Map();
+for (const output of [apiTestsOutput, e2eTestsOutput, backendTestsOutput, mobileTestsOutput].filter(Boolean)) {
+  const files = output.tests ?? output.testsGenerated;
+  const needs = output.fixture_needs ?? output.coverageSummary.fixtureNeeds;
+  for (const { file, suite_id } of files) {
+    if (!suiteContexts.has(suite_id) || suiteByFile.has(file)) throw new Error(`Invalid suite assignment for ${file}`);
+    suiteByFile.set(file, suite_id);
+    if (!fixturesBySuite.has(suite_id)) fixturesBySuite.set(suite_id, new Set());
+  }
+  for (const { file, name } of needs) {
+    if (!name || !files.some((test) => test.file === file)) throw new Error(`Invalid fixture request for ${file}`);
+    fixturesBySuite.get(suiteByFile.get(file)).add(name);
+  }
+}
+```
+
 ---
 
 ### 2. Write All Test Files to Disk
@@ -106,7 +129,7 @@ apiTestsOutput.tests.forEach((test) => {
 });
 ```
 
-**Write E2E test files (if {detected_stack} is `frontend` or `fullstack`):**
+**Write E2E test files (if `runE2E`):**
 
 ```javascript
 if (e2eTestsOutput) {
@@ -117,11 +140,11 @@ if (e2eTestsOutput) {
 }
 ```
 
-**Write Backend test files (if {detected_stack} is `backend` or `fullstack`):**
+**Write backend and mobile files for the launched workers, including shared subflows:**
 
 ```javascript
-if (backendTestsOutput) {
-  backendTestsOutput.testsGenerated.forEach((test) => {
+for (const output of [backendTestsOutput, mobileTestsOutput].filter(Boolean)) {
+  output.testsGenerated.forEach((test) => {
     fs.writeFileSync(test.file, test.content, 'utf8');
     console.log(`✅ Created: ${test.file}`);
   });
@@ -132,18 +155,7 @@ if (backendTestsOutput) {
 
 ### 3. Aggregate Fixture Needs
 
-**Collect all fixture needs from all launched subagents:**
-
-```javascript
-const allFixtureNeeds = [
-  ...apiTestsOutput.fixture_needs,
-  ...(e2eTestsOutput ? e2eTestsOutput.fixture_needs : []),
-  ...(backendTestsOutput ? backendTestsOutput.coverageSummary?.fixtureNeeds || [] : []),
-];
-
-// Remove duplicates
-const uniqueFixtures = [...new Set(allFixtureNeeds)];
-```
+For each entry in `fixturesBySuite`, use `suiteContexts.get(suiteId)` to select the runner and settings. Generate each name once within that suite.
 
 **Categorize fixtures:**
 
@@ -157,6 +169,12 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 ### 4. Generate Fixture Infrastructure
 
 **Create or update fixture files based on needs.**
+
+Use each file’s `suiteByFile` entry to apply its suite’s settings independently.
+For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
+Verify native imports and collect deviations from the API worker.
+Skip both TypeScript fixture templates for those files.
+Apply the following fixture rules only to JS/TS Playwright Test.
 
 **If `use_playwright_utils` is `true` (the default), generate section 4-PU and skip 4-V. Otherwise generate 4-V.**
 
@@ -325,6 +343,10 @@ Apply the same pass to Pact artifacts when `use_pactjs_utils` is `true`: a hand-
 **Aggregate test counts (based on `{detected_stack}`):**
 
 ```javascript
+const mobileFiles = mobileTestsOutput?.testsGenerated.filter((test) => test.level !== 'subflow') ?? [];
+const otherFiles = [...(backendTestsOutput?.testsGenerated ?? []), ...mobileFiles];
+const mobileCoverage = mobileTestsOutput?.coverageSummary;
+const mobileCount = mobileCoverage ? mobileCoverage.deviceFlows + mobileCoverage.unitTests + mobileCoverage.componentTests : 0;
 const e2eCount = e2eTestsOutput ? e2eTestsOutput.test_count : 0;
 const backendCount = backendTestsOutput ? (backendTestsOutput.coverageSummary?.totalTests ?? 0) : 0;
 
@@ -346,11 +368,13 @@ const performanceGainLabel =
 
 const summary = {
   detected_stack: '{detected_stack}',
-  total_tests: apiTestsOutput.test_count + e2eCount + backendCount,
+  total_tests: apiTestsOutput.test_count + e2eCount + backendCount + mobileCount,
   api_tests: apiTestsOutput.test_count,
   e2e_tests: e2eCount,
   backend_tests: backendCount,
-  fixtures_created: uniqueFixtures.length,
+  mobile_tests: mobileCount,
+  mobile_test_files: mobileFiles.length,
+  fixtures_created: [...fixturesBySuite.values()].reduce((sum, names) => sum + names.size, 0),
   api_test_files: apiTestsOutput.tests.length,
   e2e_test_files: e2eTestsOutput ? e2eTestsOutput.tests.length : 0,
   backend_test_files: backendTestsOutput ? backendTestsOutput.testsGenerated.length : 0,
@@ -358,19 +382,19 @@ const summary = {
     P0:
       (apiTestsOutput.priority_coverage?.P0 ?? 0) +
       (e2eTestsOutput?.priority_coverage?.P0 ?? 0) +
-      (backendTestsOutput?.testsGenerated?.reduce((sum, t) => sum + (t.priority_coverage?.P0 ?? 0), 0) ?? 0),
+      otherFiles.reduce((sum, t) => sum + (t.priority_coverage?.P0 ?? 0), 0),
     P1:
       (apiTestsOutput.priority_coverage?.P1 ?? 0) +
       (e2eTestsOutput?.priority_coverage?.P1 ?? 0) +
-      (backendTestsOutput?.testsGenerated?.reduce((sum, t) => sum + (t.priority_coverage?.P1 ?? 0), 0) ?? 0),
+      otherFiles.reduce((sum, t) => sum + (t.priority_coverage?.P1 ?? 0), 0),
     P2:
       (apiTestsOutput.priority_coverage?.P2 ?? 0) +
       (e2eTestsOutput?.priority_coverage?.P2 ?? 0) +
-      (backendTestsOutput?.testsGenerated?.reduce((sum, t) => sum + (t.priority_coverage?.P2 ?? 0), 0) ?? 0),
+      otherFiles.reduce((sum, t) => sum + (t.priority_coverage?.P2 ?? 0), 0),
     P3:
       (apiTestsOutput.priority_coverage?.P3 ?? 0) +
       (e2eTestsOutput?.priority_coverage?.P3 ?? 0) +
-      (backendTestsOutput?.testsGenerated?.reduce((sum, t) => sum + (t.priority_coverage?.P3 ?? 0), 0) ?? 0),
+      otherFiles.reduce((sum, t) => sum + (t.priority_coverage?.P3 ?? 0), 0),
   },
   knowledge_fragments_used: [
     ...apiTestsOutput.knowledge_fragments_used,
@@ -416,8 +440,9 @@ Display to user:
 - Stack Type: {detected_stack}
 - Total Tests: {total_tests}
   - API Tests: {api_tests} ({api_test_files} files)
-  - E2E Tests: {e2e_tests} ({e2e_test_files} files)         [if frontend/fullstack]
-  - Backend Tests: {backend_tests} ({backend_test_files} files)  [if backend/fullstack]
+  - E2E Tests: {e2e_tests} ({e2e_test_files} files)         [if runE2E]
+  - Backend Tests: {backend_tests} ({backend_test_files} files)  [if runBackend]
+  - Mobile Tests: {mobile_tests} ({mobile_test_files} files)  [if runMobile]
 - Fixtures Created: {fixtures_created}
 - Priority Coverage:
   - P0 (Critical): {P0} tests
@@ -428,10 +453,10 @@ Display to user:
 🚀 Performance: {performance_gain}
 
 📂 Generated Files:
-- tests/api/[feature].spec.ts                                [always]
-- tests/e2e/[feature].spec.ts                                [if frontend/fullstack]
-- tests/unit/[feature].test.*                                 [if backend/fullstack]
-- tests/integration/[feature].test.*                          [if backend/fullstack]
+- {actual API test paths for each runner}
+- tests/e2e/[feature].spec.ts                                [if runE2E]
+- tests/unit/[feature].test.*                                 [if runBackend]
+- tests/integration/[feature].test.*                          [if runBackend]
 - tests/fixtures/ or tests/support/                           [shared infrastructure]
 
 ✅ Ready for validation (Step 4)

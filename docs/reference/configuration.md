@@ -133,7 +133,13 @@ Enable Playwright Utils integration for production-ready fixtures and utilities.
 
 **Type:** `boolean` · **Default:** `true`
 
-When the flag is `true` and the package is a project dependency, `playwright-utils-mandate` defines the default implementation:
+TEA checks the test runner and its dependencies in each module.
+For HTTP API tests, synchronous pytest uses `playwright-utils-python` and Java JUnit uses `io.github.muratkeremozcan:playwright-utils`.
+If the package is missing, TEA recommends the [matching install](/docs/how-to/customization/integrate-playwright-utils.md#choose-your-runner) once and explains how developers and agents can investigate failures.
+Framework setup installs it with consent.
+Turning the flag off skips recommendations and utility defaults.
+
+For JS/TS Playwright Test with the flag enabled and the npm package installed, `playwright-utils-mandate` defines the default implementation:
 
 | Capability           | Implementation                            |
 | -------------------- | ----------------------------------------- |
@@ -150,7 +156,8 @@ Skills describe that wiring when proposing them.
 With the flag enabled and the package absent, TEA generates plain Playwright, skips the utility review criteria, and recommends running `framework`.
 `tea_use_pactjs_utils` has the same package gate.
 
-The Playwright mandate applies to JavaScript/TypeScript suites on the Playwright runner.
+The following fixture and scoring rules apply to JS/TS Playwright Test.
+Python and Java use runner-specific examples and unscored adoption advice.
 
 **Affects skills** (each reads the key and branches on it):
 

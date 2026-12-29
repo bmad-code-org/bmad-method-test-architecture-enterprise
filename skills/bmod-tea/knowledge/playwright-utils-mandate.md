@@ -1,5 +1,8 @@
 # Playwright Utils Mandate
 
+This is the JS/TS implementation.
+For HTTP API tests in pytest or Java JUnit, use `playwright-utils-python.md` or `playwright-utils-java.md` respectively.
+
 ## Principle
 
 When `tea_use_playwright_utils` is `true`, `@seontechnologies/playwright-utils` is the **default implementation** for every capability it covers. Vanilla Playwright equivalents are a documented deviation, never a default. The flag is not a hint that the library exists; it is an instruction to write the suite in that style without being asked.

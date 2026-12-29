@@ -13,7 +13,11 @@
         "no tests directory, no .maestro directory yet",
         "no pact artifacts, no @playwright/test"
       ],
-      "config": { "test_stack_type": "mobile", "tea_use_playwright_utils": false, "tea_use_pactjs_utils": false },
+      "config": {
+        "test_stack_type": "mobile",
+        "tea_use_playwright_utils": false,
+        "tea_use_pactjs_utils": false
+      },
       "expect": {
         "mustLoad": [
           "mobile-test-strategy.md",
@@ -46,7 +50,11 @@
         "no tests directory yet",
         "no pact artifacts, no .maestro directory"
       ],
-      "config": { "test_stack_type": "frontend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": false },
+      "config": {
+        "test_stack_type": "frontend",
+        "tea_use_playwright_utils": true,
+        "tea_use_pactjs_utils": false
+      },
       "expect": {
         "mustLoad": [
           "playwright-utils-mandate.md",
@@ -84,7 +92,11 @@
         "no tests directory yet",
         "no pact artifacts, no browser automation, no .maestro directory"
       ],
-      "config": { "test_stack_type": "backend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": true },
+      "config": {
+        "test_stack_type": "backend",
+        "tea_use_playwright_utils": true,
+        "tea_use_pactjs_utils": true
+      },
       "expect": {
         "mustLoad": ["test-quality.md", "data-factories.md"],
         "mustNotLoad": [
@@ -93,13 +105,15 @@
           "pact-consumer-framework-setup.md",
           "maestro-flows.md",
           "intercept-network-call.md",
-          "playwright-config.md"
+          "playwright-config.md",
+          "playwright-utils-python.md",
+          "playwright-utils-java.md"
         ]
       },
       "assertions": [
         {
           "id": "both-mandates-stay-closed",
-          "text": "Both library flags default true and a repo with no package.json can have neither package installed, so both mandates stay closed. Scaffolding is the worst place to get this wrong, because a mandate loaded here writes sample files a Python project cannot use."
+          "text": "The Python project has no utility package. Until the user accepts installation, scaffold with the existing stack."
         },
         {
           "id": "pact-relevance-is-not-the-flag",

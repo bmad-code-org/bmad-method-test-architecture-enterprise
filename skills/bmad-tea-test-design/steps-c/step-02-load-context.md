@@ -155,6 +155,18 @@ Use `{knowledgeIndex}` to select and load only relevant fragments.
 - Load `nfr-criteria.md` when the epic/story includes security, performance, reliability, scalability, compliance, maintainability, or operational requirements.
 - Use prior system-level NFR planning from `test-design-architecture.md` or `test-design-qa.md` if present. Look in `{test_artifacts}/test-design/` first, then in the legacy root `{test_artifacts}/` where runs before the `test-design/` folder wrote them.
 
+**Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
+
+- For JS/TS Playwright Test or a synchronous pytest or Java JUnit HTTP API suite, load `library-integration-mandate.md` and apply **Choosing Playwright Utils**.
+  Record the runner, active direct dependency and decline per suite. Treat a decline as disabled for every loading rule below.
+  For a missing compatible package, recommend its install once with the benefits for developers and agents, then continue with the current client.
+  Skip unit and in-process tests.
+- For synchronous pytest HTTP on Python 3.11+ with `playwright-utils-python` in the project's Python dependencies, load `playwright-utils-python.md`.
+- For JUnit Jupiter 6 HTTP on JDK 21+ with `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle dependencies, load `playwright-utils-java.md`.
+
+For JS/TS Playwright Test with the flag enabled and `@seontechnologies/playwright-utils` installed, load `playwright-utils-mandate.md`.
+Adapt all QA examples, tags and commands to the selected runner and fragment.
+
 **Playwright CLI (if `tea_browser_automation` is "cli" or "auto"):**
 
 - `playwright-cli.md`

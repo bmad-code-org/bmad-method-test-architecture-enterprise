@@ -326,7 +326,8 @@
 - [ ] **Dependencies & Test Blockers** section appears near the top (immediately after Executive Summary, or after Not in Scope)
   - [ ] Backend/Architecture dependencies listed (what QA needs from other teams)
   - [ ] QA infrastructure setup listed (factories, fixtures, environments)
-  - [ ] Code example with playwright-utils if config.tea_use_playwright_utils is true
+  - [ ] Match the API example to the runner and installed package. Use the Python or Java fragment when selected.
+  - [ ] Apply the next three checks only to JS/TS Playwright Test with the flag enabled and npm package installed.
   - [ ] Test from '@seontechnologies/playwright-utils/api-request/fixtures', or from the project's merged-fixtures module
   - [ ] Expect from '@playwright/test' (playwright-utils does not re-export expect)
   - [ ] No vanilla equivalent in any example when the flag is true: no raw `request.<method>`, no `page.route` on an application endpoint, no `page.waitForTimeout`, no `console.log` (per `playwright-utils-mandate.md`)

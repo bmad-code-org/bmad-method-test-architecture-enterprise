@@ -19,12 +19,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const vm = require('node:vm');
 const MarkdownIt = require('markdown-it');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
 const WORKFLOW_ROOT = path.join(PROJECT_ROOT, 'skills', 'bmad-tea-automate', 'red');
 const FILES = {
   preflight: path.join(WORKFLOW_ROOT, 'steps-c', 'step-01-preflight-and-context.md'),
+  dispatch: path.join(WORKFLOW_ROOT, 'steps-c', 'step-04-generate-tests.md'),
+  expand: path.join(WORKFLOW_ROOT, '..', 'steps-c', 'step-03-generate-tests.md'),
+  expandAggregate: path.join(WORKFLOW_ROOT, '..', 'steps-c', 'step-03c-aggregate.md'),
   strategy: path.join(WORKFLOW_ROOT, 'steps-c', 'step-03-test-strategy.md'),
   api: path.join(WORKFLOW_ROOT, 'steps-c', 'step-04a-subagent-api-failing.md'),
   e2e: path.join(WORKFLOW_ROOT, 'steps-c', 'step-04b-subagent-e2e-failing.md'),
@@ -139,7 +143,116 @@ function main() {
   );
 
   const sources = Object.fromEntries(Object.keys(FILES).map((name) => [name, read(name)]));
+  // Replay the shipped dispatch and read guards with only the files that the plan produces.
+  const snippet = (source, prefix) =>
+    new MarkdownIt()
+      .parse(sources[source], {})
+      .find((token) => token.type === 'fence' && token.info === 'javascript' && token.content.includes(prefix)).content;
+  for (const apiOnly of [true, false]) {
+    const reads = [];
+    const context = vm.createContext({
+      detected_stack: 'fullstack',
+      apiOnly,
+      runKey: 'mixed',
+      timestamp: 'today',
+      fs: {
+        existsSync: (file) => !apiOnly || file.includes('-api-'),
+        readFileSync: (file) => {
+          reads.push(file);
+          return '{}';
+        },
+      },
+    });
+    for (const code of [
+      snippet('expand', 'const runE2E'),
+      snippet('expand', 'const apiOutputExists'),
+      ...['api', 'e2e', 'backend', 'mobile'].map((role) => snippet('expandAggregate', `const ${role}TestsPath`)),
+    ])
+      vm.runInContext(code, context, { timeout: 1000 });
+    const roles = apiOnly ? ['api'] : ['api', 'e2e', 'backend'];
+    assert(
+      reads.length === roles.length && roles.every((role) => reads.some((file) => file.includes(`-${role}-`))),
+      `fullstack reads only ${roles.join(', ')}`,
+    );
+  }
+  for (const source of ['aggregate', 'expandAggregate']) {
+    const tests = [
+      { file: 'tests/test_user.py', suite_id: 'py' },
+      { file: 'tests/test_signup.py', suite_id: 'py' },
+      { file: 'api/user.spec.ts', suite_id: 'web' },
+    ];
+    const inputs = {
+      suiteContexts: new Map([
+        ['py', {}],
+        ['web', {}],
+        ['device', {}],
+      ]),
+      apiTestsOutput: {
+        tests,
+        test_count: tests.length,
+        knowledge_fragments_used: [],
+        fixture_needs: tests.map(({ file }) => ({ file, name: 'userDataFactory' })),
+      },
+      e2eTestsOutput: { tests: [], test_count: 0, fixture_needs: [], knowledge_fragments_used: [] },
+      backendTestsOutput: null,
+      mobileTestsOutput: {
+        testsGenerated: [
+          { file: 'login.yaml', suite_id: 'device', level: 'subflow' },
+          { file: 'pay.yaml', suite_id: 'device', level: 'device-flow', priority_coverage: { P0: 1 } },
+        ],
+        coverageSummary: { deviceFlows: 1, unitTests: 0, componentTests: 0, fixtureNeeds: [{ file: 'pay.yaml', name: 'userDataFactory' }] },
+      },
+    };
+    const code = snippet(source, 'const suiteByFile');
+    const context = vm.createContext({ ...inputs, subagentContext: {}, detected_stack: 'mobile' });
+    const groups = vm.runInContext(code + '\nfixturesBySuite', context, { timeout: 1000 });
+    const suites = source === 'aggregate' ? ['py', 'web'] : ['py', 'web', 'device'];
+    assert(
+      groups.size === suites.length && suites.every((id) => groups.get(id)?.size === 1 && groups.get(id).has('userDataFactory')),
+      `${source} deduplicates a repeated fixture only within its own suite`,
+    );
+    if (source === 'expandAggregate') {
+      const summary = vm.runInContext(snippet(source, 'const mobileFiles') + '\nsummary', context, { timeout: 1000 });
+      assert(
+        summary.fixtures_created === 3 &&
+          summary.total_tests === 4 &&
+          summary.mobile_test_files === 1 &&
+          summary.priority_coverage.P0 === 1,
+        'mobile aggregation excludes shared subflows from coverage',
+      );
+    }
+    inputs.e2eTestsOutput.fixture_needs.push({ file: tests[0].file, name: 'userDataFactory' });
+    let rejected = false;
+    try {
+      vm.runInNewContext(code, inputs, { timeout: 1000 });
+    } catch (error) {
+      rejected = error.message.includes('Invalid fixture request');
+    }
+    assert(rejected, `${source} rejects a fixture assigned to another worker's file`);
+  }
+  for (const role of ['api', 'e2e']) {
+    const registry = [{ id: 'AC-1' }, { id: 'AC-2' }];
+    const result = vm.runInNewContext(
+      snippet(role, 'const emptyResult') + '\nemptyResult',
+      { story_acceptance_criteria: registry },
+      { timeout: 1000 },
+    );
+    assert(
+      result.success &&
+        result.test_count === 0 &&
+        result.criterion_registry === registry &&
+        [result.tests, result.fixture_needs, result.knowledge_fragments_used].every((list) => Array.isArray(list) && list.length === 0),
+      `${role} with no assignments still supplies the full registry and empty aggregation inputs`,
+    );
+  }
   const required = [
+    ['dispatch', 'assigned IDs are disjoint and their union equals the testable IDs'],
+    ['api', 'assigned_criteria'],
+    ['e2e', 'assigned_criteria'],
+    ['aggregate', 'python -m pytest'],
+    ['aggregate', './gradlew test --tests'],
+    ['aggregate', './mvnw -Dtest='],
+    ['aggregate', 'only when native verification cannot run'],
     ['preflight', 'Preserve every supplied criterion id'],
     ['template', 'This checklist changes no ticket, plan or story status.'],
     ['preflight', 'before any system-level file. Only when neither exists, look for the system-level'],
