@@ -2297,7 +2297,7 @@
           "reason": "Trace probe strength records retain three uncovered whole-body falsifiers; reviewed against the stored expected-strength artifact.",
           "asOf": {
             "subject": "test/probes/expected-strength.json",
-            "hash": "e5f3e0029452f20d5315eb4df84c89be0a2c5fa6d531f8d54e51f51bc5f6eb05"
+            "hash": "b7989e41608014f65f896a3d9db1a89fc3f91c80575c18a386123a024cef9169"
           }
         },
         {
