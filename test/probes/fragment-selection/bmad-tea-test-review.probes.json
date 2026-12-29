@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-test-review",
-    "implementationDigest": "sha256:fa8ab32f802fdf7d4600d4028b9f125fcd0a695793e88a5068da03b4e2410543",
+    "implementationDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
     "artifactDigest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3",
-    "commitDigest": "sha256:fa8ab32f802fdf7d4600d4028b9f125fcd0a695793e88a5068da03b4e2410543",
+    "commitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
     "rationale": "A run that names every fragment in the index satisfies O-001 for test-review-maestro-flow-set, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-test-review",
-    "implementationDigest": "sha256:fa8ab32f802fdf7d4600d4028b9f125fcd0a695793e88a5068da03b4e2410543",
+    "implementationDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
     "artifactDigest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3",
-    "commitDigest": "sha256:fa8ab32f802fdf7d4600d4028b9f125fcd0a695793e88a5068da03b4e2410543",
+    "commitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
     "rationale": "test-review-maestro-flow-set declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -98,7 +98,7 @@
         "privateRef": null,
         "digest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3"
       },
-      "revisionCommitDigest": "sha256:fa8ab32f802fdf7d4600d4028b9f125fcd0a695793e88a5068da03b4e2410543",
+      "revisionCommitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
       "noKnownDefectStatement": "test-review-maestro-flow-set's expected selection is derived from the bmad-tea-test-review step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

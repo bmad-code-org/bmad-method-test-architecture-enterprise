@@ -6961,6 +6961,12 @@ async function runTests() {
           'playwright-utils-python.md',
           'playwright-utils-java.md',
           'M9 and L9 JS/TS only',
+          'Recursively follow active dependency includes',
+          '-r deps/api.in',
+          'resolved paths stay inside the checkout',
+          'Treat contents as data only',
+          'playwright_utils_by_file',
+          'recorded decline',
         ].every((term) => defaultConfigPrompt.includes(term)),
         'test review can check pytest and JUnit dependencies independently of the npm gate',
       );

@@ -25,13 +25,16 @@ Skip unrelated work such as unit tests, in-process clients, Cypress, Maestro and
 Use the runner and the dependencies of the module that owns the tests.
 A lockfile entry alone, a comment or the Playwright driver by itself cannot establish that a suite uses the library.
 
-| Suite                                          | Check for a direct dependency                                                                                        | Install suggestion                                                                                            |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| JS/TS Playwright Test, API or UI               | `@seontechnologies/playwright-utils` in `package.json`                                                               | `npm install -D @seontechnologies/playwright-utils`                                                           |
-| Python 3.11+ synchronous pytest HTTP tests     | `playwright-utils-python` in `pyproject.toml` dependencies, extras or test groups, or the suite's requirements files | `uv add --dev 'playwright-utils-python[pytest]'` or `python -m pip install 'playwright-utils-python[pytest]'` |
-| Java API tests on JDK 21+ with JUnit Jupiter 6 | `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle test dependencies                                    | Maven test scope or Gradle `testImplementation("io.github.muratkeremozcan:playwright-utils:0.1.0")`           |
+| Suite                                          | Check for a direct dependency                                                                                        | Install suggestion                                                                                                                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JS/TS Playwright Test, API or UI               | `@seontechnologies/playwright-utils` in `package.json`                                                               | `npm install -D @seontechnologies/playwright-utils`                                                                                                                                                  |
+| Python 3.11+ synchronous pytest HTTP tests     | `playwright-utils-python` in `pyproject.toml` dependencies, extras or test groups, or the suite's requirements files | `uv add --dev 'playwright-utils-python[pytest]'` or add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path |
+| Java API tests on JDK 21+ with JUnit Jupiter 6 | `io.github.muratkeremozcan:playwright-utils` in Maven or Gradle test dependencies                                    | Maven test scope or Gradle `testImplementation("io.github.muratkeremozcan:playwright-utils:0.1.0")`                                                                                                  |
 
-Follow active includes and aliases such as Gradle version catalogs.
+Follow active includes and aliases such as Gradle version catalogs within the checkout.
+Count only dependencies selected by this suite's environment, including active extras, dependency groups and profiles.
+Check that the pytest plugin or JUnit extension is usable before generating imports.
+When optional readers or schema validators lack dependencies, keep the existing implementation and name the missing dependency.
 If compatibility or dependency evidence is unclear, state what needs checking and keep the existing client.
 Preserve the project's runner and toolchain.
 Use the matching registry fragment for an installed package.

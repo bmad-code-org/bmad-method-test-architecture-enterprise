@@ -433,7 +433,7 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
   const stack = config.test_stack_type;
   if (apiUtils) {
     if (config.tea_use_playwright_utils !== true) problems.push(`${fragment} requires tea_use_playwright_utils=true`);
-    if (item.stack !== apiUtils.runner && !hasPositiveRepoFact(item, apiUtils.runner)) {
+    if (item.stack !== apiUtils.runner) {
       problems.push(`${fragment} requires the ${apiUtils.runner} runner`);
     }
     if (!hasPositiveRepoFact(item, apiUtils.dependency)) problems.push(`${fragment} requires ${apiUtils.dependency}`);
@@ -445,9 +445,6 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
     }
     const runnerApplies = suiteDir === 'bmad-tea-framework' || hasPositiveRepoFact(item, '@playwright/test');
     if (!runnerApplies) problems.push(`${fragment} requires the Playwright runner`);
-    if (!['frontend', 'fullstack'].includes(stack) && suiteDir === 'bmad-tea-atdd') {
-      problems.push(`${fragment} requires an ATDD frontend or fullstack run`);
-    }
   }
   if (PACTJS_UTILS_FRAGMENTS.has(fragment)) {
     if (config.tea_use_pactjs_utils !== true) problems.push(`${fragment} requires tea_use_pactjs_utils=true`);

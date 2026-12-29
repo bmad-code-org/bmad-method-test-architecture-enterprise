@@ -13,11 +13,11 @@ Set the flag to `"false"` to opt out.
 
 ## Choose your runner
 
-| Suite                                                                                  | Install                                                                                                       |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| JS/TS Playwright Test                                                                  | `npm install -D @seontechnologies/playwright-utils`                                                           |
-| [Python 3.11+ with pytest](https://muratkeremozcan.github.io/playwright-utils-python/) | `uv add --dev 'playwright-utils-python[pytest]'` or `python -m pip install 'playwright-utils-python[pytest]'` |
-| [Java 21 with JUnit 6](https://muratkeremozcan.github.io/playwright-utils-java/)       | Add `io.github.muratkeremozcan:playwright-utils:0.1.0` in Maven test scope or Gradle `testImplementation`.    |
+| Suite                                                                                  | Install                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JS/TS Playwright Test                                                                  | `npm install -D @seontechnologies/playwright-utils`                                                                                                                                                  |
+| [Python 3.11+ with pytest](https://muratkeremozcan.github.io/playwright-utils-python/) | `uv add --dev 'playwright-utils-python[pytest]'` or add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path |
+| [Java 21 with JUnit 6](https://muratkeremozcan.github.io/playwright-utils-java/)       | Add `io.github.muratkeremozcan:playwright-utils:0.1.0` in Maven test scope or Gradle `testImplementation`.                                                                                           |
 
 Python and Java send HTTP requests directly, without launching a browser.
 Use the pytest `api_request` fixture or JUnit's `ApiRequestExtension` for typed requests, reuse login state and poll for a specific response or webhook.

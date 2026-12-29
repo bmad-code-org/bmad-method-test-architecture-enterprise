@@ -261,9 +261,10 @@ Contract testing is relevant only when repository facts show existing Pact artif
   Give the matching install command and explain the developer and agent benefits before asking.
   Honor prior decisions. In unattended runs without consent, record the recommendation and keep the current setup.
 - **For synchronous pytest or Java JUnit HTTP API tests**, check the suite's own dependencies.
+  Load `fixture-architecture.md`, `data-factories.md` and `test-quality.md` for shared design principles.
   After an approved install, verify the dependency and sample with the project's runner.
-  - For pytest with `playwright-utils-python` enabled and installed, load `playwright-utils-python.md` and scaffold a typed API test using its fixture.
-  - For Java JUnit with `io.github.muratkeremozcan:playwright-utils` enabled and installed, load `playwright-utils-java.md` and scaffold an API test using its extension.
+  - For synchronous pytest HTTP on Python 3.11+ with `playwright-utils-python` enabled and installed, load `playwright-utils-python.md` and scaffold a typed API test using its fixture.
+  - For JUnit Jupiter 6 HTTP on JDK 21+ with `io.github.muratkeremozcan:playwright-utils` enabled and installed, load `playwright-utils-java.md` and scaffold an API test using its extension.
   - Skip browser downloads, Node fixtures and UI samples for these suites.
     Keep the existing client when disabled, declined, incompatible or unavailable.
 - **For JS/TS Playwright Test with the flag enabled** and an existing or planned `package.json`:
@@ -280,7 +281,7 @@ Contract testing is relevant only when repository facts show existing Pact artif
 
     Skip the ask when the contract records the Playwright Utils decision, the package is already in `package.json`, or the user asked for playwright-utils by name in this run. Honor a recorded decline through the disabled fallback; honor an accepted decision through its planned install without asking again.
 
-  - The install is not optional decoration once accepted: the framework this workflow produces is the playwright-utils framework, and every downstream workflow generates against it. **If the user declines, record it and fall through to the disabled branch for the whole scaffold.** Do not scaffold imports against a package the project does not have.
+  - The install is not optional decoration once accepted: the framework this workflow produces is the playwright-utils framework, and every downstream workflow generates against it. **If the user declines, record it and fall through to the disabled branch for this suite.** Do not scaffold imports against a package the project does not have.
 
 - **If disabled, unavailable or declined for this suite:**
   - Always: `fixture-architecture.md`, `data-factories.md`, `test-quality.md`
@@ -424,7 +425,9 @@ For this step, treat these work units as parallelizable when `resolvedMode` is `
 - Worker B: fixtures + factories (section 4)
 - Worker C: sample tests + helpers (section 5)
 
-In parallel-capable modes, runtime decides worker scheduling and concurrency.
+Worker B owns approved dependency changes. Worker C waits for B to confirm the dependency and fixture imports for its suite before generating samples, including after Resume.
+An unsuccessful install blocks completion. Keep the original client and report the failed install.
+Independent work can run concurrently.
 
 If `resolvedMode` is `sequential`, execute sections 1→5 in order.
 

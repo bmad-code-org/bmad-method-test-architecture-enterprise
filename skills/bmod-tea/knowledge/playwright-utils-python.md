@@ -5,6 +5,7 @@
 Use this reference for synchronous HTTP tests when `tea_use_playwright_utils` is enabled and the pytest project depends on `playwright-utils-python`.
 Release 0.1.0 requires Python 3.11 or newer.
 API tests run without a browser.
+The default fixture does not save traces. Start and stop tracing on `api_request.context` around the request and save the trace before fixture teardown.
 For local or CI diagnosis on Playwright 1.60+, enable request tracing with snapshots and save the trace with the test report.
 You and your agent can inspect the recorded HTTP exchange in Trace Viewer.
 Playwright MCP or CLI can capture screenshots of that evidence.
@@ -15,7 +16,7 @@ Playwright MCP or CLI can capture screenshots of that evidence.
 uv add --dev 'playwright-utils-python[pytest]'
 ```
 
-For pip, run `python -m pip install 'playwright-utils-python[pytest]'`.
+For pip, add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path.
 Use `uv run pytest` in a uv project.
 Preview the burn-in CLI with `uvx --from 'playwright-utils-python[pytest]' playwright-utils-burn-in --help`.
 
@@ -57,11 +58,13 @@ BASE_URL=http://127.0.0.1:3001 python -m pytest tests/test_health.py
 | API requests      | REQUIRED    | Inject `api_request`. Chain a request builder and call `send(ResponseType)`. Use `ApiOperation` for a generated or shared typed endpoint.                                                             |
 | Polling           | REQUIRED    | Use `recurse` with a predicate or `recurse_until_asserted` with assertions. Set a timeout and interval appropriate to the expected delay.                                                             |
 | Logging           | REQUIRED    | Use `test_log.step` and leveled messages. Enable per-test files with `LogOptions(file=True)` when retaining CI evidence.                                                                              |
-| File readers      | REQUIRED    | Use `read_csv`, `read_xlsx`, `read_pdf`, `read_zip`, and `extract_zip` on the downloaded path or bytes. Assert the data inside the file.                                                              |
+| File readers      | RECOMMENDED | Use `read_csv`, `read_xlsx`, `read_pdf`, `read_zip`, and `extract_zip` on the downloaded path or bytes. Assert the data inside the file.                                                              |
 | Schema validation | RECOMMENDED | Call `response.validate_schema` with an existing contract. For OpenAPI, pass `ValidateSchemaOptions.at(path, method, status, strict=True)` when testing conformance.                                  |
 | Auth session      | RECOMMENDED | Override `auth_session` in `conftest.py` with `AuthSession(provider)`. Use `auth_token` with the `auth_user` marker or call `auth_token_for(user)` when a test needs several users.                   |
 | Webhooks          | RECOMMENDED | Override the `webhook_provider` factory for WireMock, MockServer, or Mockoon. Request `webhooks`, match a typed `WebhookTemplate` by correlation field, and wait with `wait_for` or `wait_for_count`. |
 | Burn-in           | RECOMMENDED | Run the affected-test CLI alongside broader CI coverage. Retain its selection and repetition reports.                                                                                                 |
+
+Use CSV and ZIP directly. Require the `files` extra for XLSX and PDF. Keep the current reader if its replacement needs an unavailable dependency.
 
 ## Review checks
 

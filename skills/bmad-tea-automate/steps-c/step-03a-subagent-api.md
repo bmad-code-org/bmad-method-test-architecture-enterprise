@@ -22,7 +22,7 @@ This is an **isolated subagent** running in parallel with E2E test generation.
 
 For pytest or Java JUnit, use this branch in place of all TypeScript examples, import rules and file checks below.
 Keep the shared scope, assertions, worker JSON and output path.
-Use the example in `api_utils_fragment` as the template and run its self-check.
+When selected, use the example in `api_utils_fragment` as the template and run its self-check.
 Use pytest's `api_request` fixture in `test_*.py` for `playwright-utils-python.md`, or inject `ApiRequest` with `ApiRequestExtension` in `*Test.java` for `playwright-utils-java.md`.
 With a null fragment, keep the suite's existing client.
 Report fixture needs and `playwright_utils_deviations` for the selected suite.

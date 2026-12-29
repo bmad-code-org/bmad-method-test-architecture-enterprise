@@ -5,6 +5,8 @@
 Use this reference for HTTP tests when `tea_use_playwright_utils` is enabled and the Java JUnit project depends on `io.github.muratkeremozcan:playwright-utils`.
 The examples use release 0.1.0, JDK 21 and JUnit 6.
 API tests run without a browser.
+The standard extension disposes its context without saving a trace.
+For trace capture use a project extension that owns the request context, injects `new ApiRequest(context, baseUrl)` and saves the trace before disposal.
 For local or CI diagnosis on Playwright 1.60+, enable request tracing with snapshots and save the trace with the test report.
 You and your agent can inspect the recorded HTTP exchange in Trace Viewer.
 Playwright MCP or CLI can capture screenshots of that evidence.
@@ -79,11 +81,13 @@ BASE_URL=http://127.0.0.1:3001 ./gradlew test --tests HealthApiTest
 | API requests      | REQUIRED    | Inject `ApiRequest` through `ApiRequestExtension`. Chain a request builder and call `send(ResponseType.class)`. Use `ApiOperation` for typed descriptors.                    |
 | Polling           | REQUIRED    | Use `Recurse.recurse` with a predicate or `Recurse.recurseUntilAsserted` with assertions. Set the timeout and interval with `RecurseOptions`.                                |
 | Logging           | REQUIRED    | Use `Log.log` levels and `log.step`. Register `LogExtension` first to give other extensions the same test-scoped log file when file logging is enabled.                      |
-| File readers      | REQUIRED    | Use `CsvReader`, `XlsxReader`, `PdfReader`, and `ZipReader` on bytes or a path. Assert the file contents that demonstrate the outcome.                                       |
+| File readers      | RECOMMENDED | Use `CsvReader`, `XlsxReader`, `PdfReader`, and `ZipReader` on bytes or a path. Assert the file contents that demonstrate the outcome.                                       |
 | Schema validation | RECOMMENDED | Chain `response.validateSchema` with an existing contract. For OpenAPI conformance, use `ValidateSchemaOptions.at(path, method, status).strict()`.                           |
 | Auth session      | RECOMMENDED | Implement `AuthProvider`, call `AuthSession.configure(provider)` once, and register `AuthSessionExtension`. Use `@AuthToken` for injection and `@AuthUser` to select a role. |
 | Webhooks          | RECOMMENDED | Supply a `WebhookProviderFactory` through `@WebhookTest`. Match a typed `WebhookTemplate` by correlation field and wait with `waitFor` or `waitForCount`.                    |
 | Burn-in           | RECOMMENDED | Compile the Gradle tests, then run `BurnIn` on the pull request diff. Retain its reports alongside broader CI coverage.                                                      |
+
+Use ZIP directly. Require Commons CSV for CSV, POI for XLSX and PDFBox for PDF. Keep the current reader if its replacement needs an unavailable dependency.
 
 ## Review checks
 

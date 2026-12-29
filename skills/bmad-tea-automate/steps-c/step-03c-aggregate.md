@@ -46,6 +46,9 @@ Read outputs from parallel subagents (API + E2E and/or Backend test generation b
 
 ### 1. Read Subagent Outputs
 
+Use the saved `runE2E`, `runBackend` and `runMobile` decisions from Step 3.
+Keep skipped outputs null and omit them from the report.
+
 **Read API test subagent output (always):**
 
 ```javascript
@@ -53,31 +56,31 @@ const apiTestsPath = '/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.json';
 const apiTestsOutput = JSON.parse(fs.readFileSync(apiTestsPath, 'utf8'));
 ```
 
-**Read E2E test subagent output (if {detected_stack} is `frontend` or `fullstack`):**
+**Read E2E test subagent output (if `runE2E`):**
 
 ```javascript
 let e2eTestsOutput = null;
-if (detected_stack === 'frontend' || detected_stack === 'fullstack') {
+if (runE2E) {
   const e2eTestsPath = '/tmp/tea-automate-e2e-tests-{run_key}-{{timestamp}}.json';
   e2eTestsOutput = JSON.parse(fs.readFileSync(e2eTestsPath, 'utf8'));
 }
 ```
 
-**Read Backend test subagent output (if {detected_stack} is `backend` or `fullstack`):**
+**Read Backend test subagent output (if `runBackend`):**
 
 ```javascript
 let backendTestsOutput = null;
-if (detected_stack === 'backend' || detected_stack === 'fullstack') {
+if (runBackend) {
   const backendTestsPath = '/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}}.json';
   backendTestsOutput = JSON.parse(fs.readFileSync(backendTestsPath, 'utf8'));
 }
 ```
 
-**Read Mobile test subagent output (if {detected_stack} is `mobile`):**
+**Read Mobile test subagent output (if `runMobile`):**
 
 ```javascript
 let mobileTestsOutput = null;
-if (detected_stack === 'mobile') {
+if (runMobile) {
   const mobileTestsPath = '/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}.json';
   mobileTestsOutput = JSON.parse(fs.readFileSync(mobileTestsPath, 'utf8'));
 }
@@ -106,7 +109,7 @@ apiTestsOutput.tests.forEach((test) => {
 });
 ```
 
-**Write E2E test files (if {detected_stack} is `frontend` or `fullstack`):**
+**Write E2E test files (if `runE2E`):**
 
 ```javascript
 if (e2eTestsOutput) {
@@ -117,7 +120,7 @@ if (e2eTestsOutput) {
 }
 ```
 
-**Write Backend test files (if {detected_stack} is `backend` or `fullstack`):**
+**Write Backend test files (if `runBackend`):**
 
 ```javascript
 if (backendTestsOutput) {
@@ -158,6 +161,7 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 
 **Create or update fixture files based on needs.**
 
+Group fixture needs by the originating file’s suite before deduplicating them. Apply each suite’s own worker settings independently.
 For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
 Verify native imports and collect deviations from the API worker.
 Skip both TypeScript fixture templates for those files.
@@ -421,8 +425,8 @@ Display to user:
 - Stack Type: {detected_stack}
 - Total Tests: {total_tests}
   - API Tests: {api_tests} ({api_test_files} files)
-  - E2E Tests: {e2e_tests} ({e2e_test_files} files)         [if frontend/fullstack]
-  - Backend Tests: {backend_tests} ({backend_test_files} files)  [if backend/fullstack]
+  - E2E Tests: {e2e_tests} ({e2e_test_files} files)         [if runE2E]
+  - Backend Tests: {backend_tests} ({backend_test_files} files)  [if runBackend]
 - Fixtures Created: {fixtures_created}
 - Priority Coverage:
   - P0 (Critical): {P0} tests
@@ -433,10 +437,10 @@ Display to user:
 🚀 Performance: {performance_gain}
 
 📂 Generated Files:
-- tests/api/[feature].spec.ts                                [always]
-- tests/e2e/[feature].spec.ts                                [if frontend/fullstack]
-- tests/unit/[feature].test.*                                 [if backend/fullstack]
-- tests/integration/[feature].test.*                          [if backend/fullstack]
+- {actual API test paths for each runner}
+- tests/e2e/[feature].spec.ts                                [if runE2E]
+- tests/unit/[feature].test.*                                 [if runBackend]
+- tests/integration/[feature].test.*                          [if runBackend]
 - tests/fixtures/ or tests/support/                           [shared infrastructure]
 
 ✅ Ready for validation (Step 4)

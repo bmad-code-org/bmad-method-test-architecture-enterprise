@@ -51,13 +51,14 @@ Use `{knowledgeIndex}` to load `ci-burn-in.md` guidance:
 - Run N-iteration burn-in for flaky detection
 - Gate promotion based on burn-in stability
 
-For requested HTTP API burn-in with `tea_use_playwright_utils` enabled, use the suite's own runner and dependency.
+For requested HTTP API burn-in with `tea_use_playwright_utils` enabled, apply `library-integration-mandate.md` to the suite's own runner and active dependency. Honor recorded declines.
 
-- For pytest with `playwright-utils-python` installed, load `playwright-utils-python.md`.
-- For Java JUnit with `io.github.muratkeremozcan:playwright-utils` installed, load `playwright-utils-java.md`.
+- For synchronous pytest HTTP on Python 3.11+ with `playwright-utils-python` installed, load `playwright-utils-python.md`.
+- For JUnit Jupiter 6 HTTP on JDK 21+ with `io.github.muratkeremozcan:playwright-utils` installed, load `playwright-utils-java.md`.
 
 Use the selected fragment's command, fetch the comparison ref, fail on a failed repetition and retain the full suite.
-Java burn-in requires Gradle. Keep Maven's existing test command for Maven-only builds.
+The Java utility requires Gradle for burn-in. For Maven-only builds repeat the existing test command for the requested iterations and stop on any failure.
+When both utilities share a checkout, use separate workspaces and distinct configs (`--config config/python.json` and `--config=config/java.json`). Archive each runner's reports separately.
 Save per-test logs and any configured request traces on failure.
 
 **If `tea_use_playwright_utils` is true and JS/TS Playwright Test has `@seontechnologies/playwright-utils` installed**, also load `burn-in.md` and `playwright-utils-mandate.md`, and drive selection with the utility instead of `--only-changed`:

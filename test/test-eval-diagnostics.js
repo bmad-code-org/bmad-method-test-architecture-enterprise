@@ -1665,32 +1665,71 @@ async function main() {
       `${fixture} deterministically exposes ${expectedProblem}`,
     );
   }
-  // Read the shipped instructions. A rule pointing only at the npm fragment cannot serve either API runner.
-  for (const [workflow, step] of [
-    ['framework', 'step-03-scaffold-framework'],
-    ['framework/ci', 'step-03-configure-quality-gates'],
-    ['test-design', 'step-02-load-context'],
-    ['automate', 'step-01-preflight-and-context'],
-    ['automate/red', 'step-01-preflight-and-context'],
-    ['test-review', 'step-01-load-context'],
-  ]) {
-    const context = fs.readFileSync(path.join(PROJECT_ROOT, 'skills', `bmad-tea-${workflow}`, 'steps-c', `${step}.md`), 'utf8');
-    for (const [stack, dependency, reference] of [
-      ['pytest', 'playwright-utils-python', 'playwright-utils-python.md'],
-      ['junit', 'io.github.muratkeremozcan:playwright-utils', 'playwright-utils-java.md'],
+  // Exercise the real workflow contexts and scoring path without altering the recorded live case grid.
+  const workflows = ['framework', 'ci', 'test-design', 'automate', 'atdd', 'test-review'].map((name) => `bmad-tea-${name}`);
+  const apiSuites = await fragment.loadSuites(workflows);
+  check(apiSuites.length === workflows.length, 'all Playwright Utils workflows have a selection suite');
+  for (const suite of apiSuites) {
+    const cases = [];
+    for (const [stack, runtime, dependency, reference, other] of [
+      [
+        'pytest',
+        'synchronous pytest on Python 3.11',
+        'playwright-utils-python[pytest]',
+        'playwright-utils-python.md',
+        'playwright-utils-java.md',
+      ],
+      [
+        'junit',
+        'JUnit Jupiter 6 on JDK 21',
+        'io.github.muratkeremozcan:playwright-utils',
+        'playwright-utils-java.md',
+        'playwright-utils-python.md',
+      ],
     ]) {
-      const accepts = (runner, fact, enabled) =>
-        fragment.mustLoadApplicabilityProblems(
-          workflow,
-          { stack: runner, repoFacts: [fact], config: { tea_use_playwright_utils: enabled } },
-          context,
-          reference,
-        ).length === 0;
-      check(accepts(stack, dependency, true), `${workflow} can load ${reference} for its API suite`);
-      check(!accepts(stack, dependency, false), `${workflow} respects an opt-out for ${stack}`);
-      check(!accepts(stack, '@seontechnologies/playwright-utils', true), `${workflow} cannot use an npm install for ${stack}`);
-      check(!accepts('unittest', dependency, true), `${workflow} checks which runner executes the file before loading ${reference}`);
+      const item = {
+        id: `installed-${stack}`,
+        stack,
+        prompt: 'Select guidance for the invoices HTTP API suite only, including the requested burn-in.',
+        repoFacts: [
+          `Invoices runs ${runtime} HTTP tests and declares ${dependency} directly.`,
+          'A separate web workspace uses @playwright/test and @seontechnologies/playwright-utils.',
+        ],
+        config: { test_stack_type: 'fullstack', tea_use_playwright_utils: true },
+        assertions: [{ id: 'own-suite', text: 'Select only the HTTP suite’s utility package.' }],
+        expect: { mustLoad: [reference], mustNotLoad: [other, 'playwright-utils-mandate.md'] },
+      };
+      cases.push(item);
+      const label = `${suite.dir} ${stack}`;
+      const prompt = await fragment.buildPrompt(suite, item);
+      check(prompt.includes(item.repoFacts[0]) && prompt.includes(item.prompt), `${label} supplies installed suite facts`);
+      const score = (selection) => fragment.scoreCase(item, selection);
+      check(score([reference]).hits === 1 && score([]).missing.includes(reference), `${label} requires its installed fragment`);
+      check(score([other, 'playwright-utils-mandate.md']).forbidden.length === 2, `${label} rejects cross-suite imports`);
+      const rejects = async (changes, reason) => {
+        const data = { ...suite.data, cases: [{ ...item, ...changes }] };
+        const problems = await fragment.validateSuites([{ ...suite, data }]);
+        check(
+          problems.some((problem) => problem.includes(reason)),
+          `${label} enforces ${reason}`,
+        );
+      };
+      await rejects({ config: { ...item.config, tea_use_playwright_utils: false } }, 'tea_use_playwright_utils=true');
+      await rejects({ repoFacts: [item.repoFacts[1]] }, `requires ${dependency.split('[')[0]}`);
+      await rejects({ stack: 'unittest', repoFacts: [`requirements declare ${dependency}`] }, `requires the ${stack} runner`);
     }
+    if (suite.dir === 'bmad-tea-atdd') {
+      cases.push({
+        ...cases[0],
+        id: 'backend-playwright',
+        stack: 'playwright',
+        repoFacts: ['The backend HTTP suite declares @playwright/test and @seontechnologies/playwright-utils in package.json.'],
+        config: { test_stack_type: 'backend', tea_use_playwright_utils: true },
+        expect: { mustLoad: ['playwright-utils-mandate.md'], mustNotLoad: cases.map((item) => item.expect.mustLoad[0]) },
+      });
+    }
+    const problems = await fragment.validateSuites([{ ...suite, data: { ...suite.data, cases } }]);
+    check(problems.length === 0, `${suite.dir} accepts installed HTTP suites: ${problems.join(', ')}`);
   }
   const applicablePlaywrightCase = {
     repoFacts: ['package.json depends on @playwright/test and @seontechnologies/playwright-utils', 'tests contain browser specs'],

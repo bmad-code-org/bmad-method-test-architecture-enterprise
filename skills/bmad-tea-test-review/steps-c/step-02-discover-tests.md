@@ -198,7 +198,7 @@ regex must keep saying the same thing, or a headless run and an interactive run
 count different corpora.
 
 `playwrightUtils` is measured on every corpus, but it only reaches the report when
-`tea_use_playwright_utils` is true and `@seontechnologies/playwright-utils` is a
+`tea_use_playwright_utils` is effectively true for this JS/TS suite (a recorded decline disables it) and `@seontechnologies/playwright-utils` is a
 project dependency. Measure it either way, and carry the result even when it is
 zero: the three states each get a line in the report and none of them gets a
 per-file deduction.

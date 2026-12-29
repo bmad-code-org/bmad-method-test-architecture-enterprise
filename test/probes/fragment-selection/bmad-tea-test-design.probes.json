@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-test-design",
-    "implementationDigest": "sha256:cb3ca95671bb55d48776990a315a98434880b9a4ba4d3418bd235f4a08473f83",
+    "implementationDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
     "artifactDigest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2",
-    "commitDigest": "sha256:cb3ca95671bb55d48776990a315a98434880b9a4ba4d3418bd235f4a08473f83",
+    "commitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
     "rationale": "A run that names every fragment in the index satisfies O-001 for test-design-system-level, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-test-design",
-    "implementationDigest": "sha256:cb3ca95671bb55d48776990a315a98434880b9a4ba4d3418bd235f4a08473f83",
+    "implementationDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
     "artifactDigest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2",
-    "commitDigest": "sha256:cb3ca95671bb55d48776990a315a98434880b9a4ba4d3418bd235f4a08473f83",
+    "commitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
     "rationale": "test-design-system-level declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -98,7 +98,7 @@
         "privateRef": null,
         "digest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2"
       },
-      "revisionCommitDigest": "sha256:cb3ca95671bb55d48776990a315a98434880b9a4ba4d3418bd235f4a08473f83",
+      "revisionCommitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
       "noKnownDefectStatement": "test-design-system-level's expected selection is derived from the bmad-tea-test-design step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,
