@@ -75,7 +75,7 @@ Execution failures follow the shared bounded loop; retain its intended red failu
 
 Before finalizing, review the complete output document for quality.
 
-Edit wording only. Keep these exact: the YAML frontmatter, acceptance criterion IDs and text, unusable-criterion IDs and reasons, Given/When/Then scenarios, runner-specific skip markers and their reason comments, commands, paths, `data-testid` names, and the recorded RED and execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
+Edit wording only. Keep these exact: the YAML frontmatter, acceptance criterion IDs and text, unusable-criterion IDs and reasons, Given/When/Then scenarios, `test.skip()` markers, `@pytest.mark.skip` decorators, `@Disabled` annotations, their reason comments, pytest criterion docstrings, JUnit display names, commands, paths, `data-testid` names, and the recorded RED and execution status. Section 1 ran before this pass, so after an edit to content a section 1 check reads, rerun that check.
 
 Then make these edits:
 
