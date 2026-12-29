@@ -21,7 +21,7 @@ A flag with no install is an intention, not a capability. Generation must not sc
 
 Resolve `tea_use_playwright_utils` per test suite, including in mixed repositories.
 A false flag or a recorded decline ends the check for that suite.
-Skip unrelated work such as unit tests, in-process clients, Cypress, Maestro and Pact.
+Skip unrelated work such as unit tests, in-process clients, Cypress, Mobilewright and Pact.
 Use the runner and the dependencies of the module that owns the tests.
 A lockfile entry alone, a comment or the Playwright driver by itself cannot establish that a suite uses the library.
 
@@ -86,9 +86,9 @@ Before writing any generated file, run the per-library mandate's self-check list
 
 ## Scope Discipline
 
-Every mandate names the runner and language it binds, and names what it does not touch. A mandate that does not state its scope will be over-applied — into a Maestro flow that has no DOM, into a pytest suite that cannot import a Node package, into a Cypress spec with a different fixture model.
+Every mandate names the runner and language it binds, and names what it does not touch. A mandate that does not state its scope will be over-applied — into a Mobilewright test that has no browser page, into a pytest suite that cannot import a Node package, into a Cypress spec with a different fixture model.
 
-Scope is decided by **the runner the file executes under**, never by what the code under test is written in. A Node/TypeScript backend service tested through the Playwright runner is in Playwright Utils scope; the same service tested with Jest is not.
+Scope is decided by **the runner the file executes under**, never by what the code under test is written in. Mobilewright runs on Playwright Test, so a dependency on `@playwright/test` does not settle it: a file whose `test` comes from `@mobilewright/test` is a Mobilewright test. A Node/TypeScript backend service tested through the Playwright runner is in Playwright Utils scope; the same service tested with Jest is not.
 
 ## Registry
 
