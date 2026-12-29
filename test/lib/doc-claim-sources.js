@@ -37,7 +37,7 @@ function refuse(message) {
 exports.RECOMMENDATION_ENUM = RECOMMENDATION_ENUM;
 
 /**
- * The criteria-registry row ids tagged for a Maestro flow and for
+ * The criteria-registry row ids tagged for a Mobilewright test and for
  * playwright-utils adoption, held in docs/reference/execution-targets.md.
  * Read from `criteria-registry.md`'s own "Applicability"/"Convention" column
  * via the parser `tools/validate-criteria-fragments.js` already owns, rather
@@ -46,10 +46,12 @@ exports.RECOMMENDATION_ENUM = RECOMMENDATION_ENUM;
 const registryRows = parseRegistryRows();
 if (registryRows.length === 0) refuse('criteria-registry.md parsed to zero rows');
 
-exports.MOBILE_ROW_IDS = registryRows.filter((row) => row.gate.includes('Maestro flow')).map((row) => row.id);
+exports.MOBILE_ROW_IDS = registryRows
+  .filter((row) => row.gate.includes('Mobilewright test') && row.gate.startsWith('Applicability'))
+  .map((row) => row.id);
 exports.PLAYWRIGHT_UTILS_ROW_IDS = registryRows.filter((row) => row.gate.includes('playwrightUtils')).map((row) => row.id);
 
-if (exports.MOBILE_ROW_IDS.length === 0) refuse('no criteria-registry row is tagged for a Maestro flow');
+if (exports.MOBILE_ROW_IDS.length === 0) refuse('no criteria-registry row is tagged for a Mobilewright test');
 if (exports.PLAYWRIGHT_UTILS_ROW_IDS.length === 0) refuse('no criteria-registry row is tagged for playwright-utils adoption');
 
 // ---------------------------------------------------------------------------

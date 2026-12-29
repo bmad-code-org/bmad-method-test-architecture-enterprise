@@ -4633,7 +4633,7 @@
   },
   "fragment-selection/bmad-tea-atdd": {
     "contractId": "tea-fragment-selection-atdd",
-    "corpusDigest": "sha256:be7e1129b3d4e1289ed3e3522af5190d66736e6aa5c51cba41f8e30fc84b39b0",
+    "corpusDigest": "sha256:6cf907ce14ae351b9b94b6448e2905adbff4cd54b0e9080a36d6204d5061b8d5",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -4846,7 +4846,7 @@
   },
   "fragment-selection/bmad-tea-automate": {
     "contractId": "tea-fragment-selection-automate",
-    "corpusDigest": "sha256:dc3d01aac524eebf96b2f5126e55d0d438a723efa0ecfb9b6f37a6a70559a3b5",
+    "corpusDigest": "sha256:515adc8a4ef7c8f8b54e5ada4ac09138a2d4d4ed2d3579e30baf3f6a15486d83",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5107,7 +5107,7 @@
   },
   "fragment-selection/bmad-tea-ci": {
     "contractId": "tea-fragment-selection-ci",
-    "corpusDigest": "sha256:6d8ea0fd4eb8c4d639c341f833f67c8f75c8ecde1b6ed69dcd3e56b7a09d6f95",
+    "corpusDigest": "sha256:f6e74b21daf9bd8eb8dd1dffae961c612b93c2aee8ea3d42d62b68e333758d41",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5296,7 +5296,7 @@
   },
   "fragment-selection/bmad-tea-framework": {
     "contractId": "tea-fragment-selection-framework",
-    "corpusDigest": "sha256:e6144ae44b2832dae674946c43ec372467cfaaa675bf37c5827311f6a2579d46",
+    "corpusDigest": "sha256:6380e63bbda5b8ef8d7697468c1c71cc7dbc040543030a0d0a0777744ce3cacd",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5509,7 +5509,7 @@
   },
   "fragment-selection/bmad-tea-nfr": {
     "contractId": "tea-fragment-selection-nfr",
-    "corpusDigest": "sha256:c84359af6140a94116132fbbfdee4d4c5eae4a82b7d7608cf4b4cd51d56a05d2",
+    "corpusDigest": "sha256:0938605b1daf1cce54a596459248b4e8edd1ef9fc202788e277afaaecab63a2a",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5698,7 +5698,7 @@
   },
   "fragment-selection/bmad-tea-test-design": {
     "contractId": "tea-fragment-selection-test-design",
-    "corpusDigest": "sha256:9590aff74e948f67fc545756d6b0834d522ee93efe88be3ff8eeacd123671c4a",
+    "corpusDigest": "sha256:b3099d6dc446157e22a42c091ea52f56849fc3973301bba3c8a9a4a67ca0bdf4",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5959,7 +5959,7 @@
   },
   "fragment-selection/bmad-tea-test-review": {
     "contractId": "tea-fragment-selection-test-review",
-    "corpusDigest": "sha256:843ab0a174d2df7e492ac0802e31a27d647dc30b5bf759674694c80d28bf245c",
+    "corpusDigest": "sha256:1c8a8b1b031b0827ea796c7f8e194ce5dd2a6c699a138e901c223b616a9901f8",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -6148,7 +6148,7 @@
   },
   "fragment-selection/bmad-tea-trace": {
     "contractId": "tea-fragment-selection-trace",
-    "corpusDigest": "sha256:e37884a68a7a774864548ccdaf467342c0fb8b6300516af589ada7a6733198de",
+    "corpusDigest": "sha256:2c67e83c74e88e734412cc33c8635a64fa0d005bd077952d93aa526426c42cdc",
     "probeCount": 2,
     "strength": {
       "defect": null,

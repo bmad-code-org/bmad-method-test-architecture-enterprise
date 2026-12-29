@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-test-design",
-    "implementationDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
-    "artifactDigest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2",
-    "commitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
+    "implementationDigest": "sha256:4947e4e0c575e367611bdd8da6ef24682c39e7baa2b581fc5179d70de320a055",
+    "artifactDigest": "sha256:e81ef6cd653b400c675b09e3145ec77d1d5568714cd7c09e561a5fec8fd6018d",
+    "commitDigest": "sha256:4947e4e0c575e367611bdd8da6ef24682c39e7baa2b581fc5179d70de320a055",
     "rationale": "A run that names every fragment in the index satisfies O-001 for test-design-system-level, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-test-design/evals.json",
         "privateRef": null,
-        "digest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2"
+        "digest": "sha256:e81ef6cd653b400c675b09e3145ec77d1d5568714cd7c09e561a5fec8fd6018d"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-test-design/evals.json",
         "privateRef": null,
-        "digest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2"
+        "digest": "sha256:e81ef6cd653b400c675b09e3145ec77d1d5568714cd7c09e561a5fec8fd6018d"
       }
     },
     "expectedClean": false,
@@ -70,7 +70,7 @@
                 "pointer": "@/"
               },
               {
-                "literal": ["maestro-flows.md", "contract-testing.md"]
+                "literal": ["mobilewright-tests.md", "contract-testing.md"]
               }
             ]
           }
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-test-design",
-    "implementationDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
-    "artifactDigest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2",
-    "commitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
+    "implementationDigest": "sha256:4947e4e0c575e367611bdd8da6ef24682c39e7baa2b581fc5179d70de320a055",
+    "artifactDigest": "sha256:e81ef6cd653b400c675b09e3145ec77d1d5568714cd7c09e561a5fec8fd6018d",
+    "commitDigest": "sha256:4947e4e0c575e367611bdd8da6ef24682c39e7baa2b581fc5179d70de320a055",
     "rationale": "test-design-system-level declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -96,9 +96,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-test-design/evals.json",
         "privateRef": null,
-        "digest": "sha256:8edf833fd14dfd46dbc7a1e8202d9a8a6733acb17d083f227e4e60c7bec035b2"
+        "digest": "sha256:e81ef6cd653b400c675b09e3145ec77d1d5568714cd7c09e561a5fec8fd6018d"
       },
-      "revisionCommitDigest": "sha256:ec6b5361e6da95dcb1d5de09840e5c07975e77894e3611de3eed349cdb8cd127",
+      "revisionCommitDigest": "sha256:4947e4e0c575e367611bdd8da6ef24682c39e7baa2b581fc5179d70de320a055",
       "noKnownDefectStatement": "test-design-system-level's expected selection is derived from the bmad-tea-test-design step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

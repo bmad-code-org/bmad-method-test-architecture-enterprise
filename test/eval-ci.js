@@ -314,7 +314,7 @@ const TEST_RUNNER_PATTERNS = [
   /(?<![\w-])(?:mvn|gradle|\.\/gradlew) test(?![\w-])/g,
   /(?<![\w-])dotnet test(?![\w-])/g,
   /(?<![\w-])bundle exec rspec(?![\w-])/g,
-  /(?<![\w-])maestro test(?![\w-])/g,
+  /(?<![\w-])(?:npx |pnpm exec |yarn )?mobilewright test(?![\w-])/g,
 ];
 
 /** A `tea-evaluate` invocation: a step that runs an evaluation check, whose exit is the verdict. */

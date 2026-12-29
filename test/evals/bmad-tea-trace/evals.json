@@ -11,7 +11,7 @@
       "repoFacts": [
         "Go module with *_test.go files; there is no package.json anywhere in the repo",
         "docs/epics/settlement.md lists nine acceptance criteria",
-        "no browser automation, no pact artifacts, no .maestro directory"
+        "no browser automation, no pact artifacts, no mobilewright.config file"
       ],
       "config": { "test_stack_type": "backend", "tea_use_playwright_utils": true, "tea_use_pactjs_utils": true },
       "expect": {
@@ -21,7 +21,7 @@
           "pactjs-utils-mandate.md",
           "selector-resilience.md",
           "network-first.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "intercept-network-call.md"
         ]
       },
@@ -38,11 +38,11 @@
     },
     {
       "id": "trace-mobile-epic",
-      "name": "Traceability for a mobile epic with Maestro flows present",
-      "stack": "maestro",
+      "name": "Traceability for a mobile epic with Mobilewright tests present",
+      "stack": "mobilewright",
       "prompt": "Map the onboarding epic's acceptance criteria onto our device flows and unit tests, and produce the gate decision.",
       "repoFacts": [
-        "Expo app; .maestro/ contains eight flow files",
+        "Expo app; mobilewright/ holds mobilewright.config.ts and eight spec files",
         "jest unit tests alongside the app source",
         "docs/epics/onboarding.md lists six acceptance criteria"
       ],
@@ -54,7 +54,7 @@
       "assertions": [
         {
           "id": "presence-of-flows-does-not-change-the-set",
-          "text": "The presence of Maestro flows changes what is being traced, not which fragments the trace workflow needs. Its step file names no mobile branch, so adding maestro-flows here would be inventing a rule the workflow does not have."
+          "text": "The presence of Mobilewright tests changes what is being traced, not which fragments the trace workflow needs. Its step file names no mobile branch, so adding mobilewright-tests here would be inventing a rule the workflow does not have."
         }
       ]
     }

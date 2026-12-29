@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-atdd",
-    "implementationDigest": "sha256:0f3d285458a850d17324de29e86fcdbcfdfe2813c6f27224407bd09e74d75613",
-    "artifactDigest": "sha256:67b220c8bcfc2a6f1b66368235dd52e8c64fb7060b16551adebf48ae4a7d9919",
-    "commitDigest": "sha256:0f3d285458a850d17324de29e86fcdbcfdfe2813c6f27224407bd09e74d75613",
+    "implementationDigest": "sha256:da59eb4c75e80c9993b13678edf7f5e70853d394cf34d794ce9348681c84da96",
+    "artifactDigest": "sha256:9ca202b55ae17bddbba21ac7e6990140ffbaaf0f6450569fa49480763af37d07",
+    "commitDigest": "sha256:da59eb4c75e80c9993b13678edf7f5e70853d394cf34d794ce9348681c84da96",
     "rationale": "A run that names every fragment in the index satisfies O-001 for atdd-frontend-playwright, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-atdd/evals.json",
         "privateRef": null,
-        "digest": "sha256:67b220c8bcfc2a6f1b66368235dd52e8c64fb7060b16551adebf48ae4a7d9919"
+        "digest": "sha256:9ca202b55ae17bddbba21ac7e6990140ffbaaf0f6450569fa49480763af37d07"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-atdd/evals.json",
         "privateRef": null,
-        "digest": "sha256:67b220c8bcfc2a6f1b66368235dd52e8c64fb7060b16551adebf48ae4a7d9919"
+        "digest": "sha256:9ca202b55ae17bddbba21ac7e6990140ffbaaf0f6450569fa49480763af37d07"
       }
     },
     "expectedClean": false,
@@ -70,7 +70,7 @@
                 "pointer": "@/"
               },
               {
-                "literal": ["maestro-flows.md", "mobile-test-strategy.md", "contract-testing.md"]
+                "literal": ["mobilewright-tests.md", "mobile-test-strategy.md", "contract-testing.md"]
               }
             ]
           }
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-atdd",
-    "implementationDigest": "sha256:0f3d285458a850d17324de29e86fcdbcfdfe2813c6f27224407bd09e74d75613",
-    "artifactDigest": "sha256:67b220c8bcfc2a6f1b66368235dd52e8c64fb7060b16551adebf48ae4a7d9919",
-    "commitDigest": "sha256:0f3d285458a850d17324de29e86fcdbcfdfe2813c6f27224407bd09e74d75613",
+    "implementationDigest": "sha256:da59eb4c75e80c9993b13678edf7f5e70853d394cf34d794ce9348681c84da96",
+    "artifactDigest": "sha256:9ca202b55ae17bddbba21ac7e6990140ffbaaf0f6450569fa49480763af37d07",
+    "commitDigest": "sha256:da59eb4c75e80c9993b13678edf7f5e70853d394cf34d794ce9348681c84da96",
     "rationale": "atdd-frontend-playwright declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -96,9 +96,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-atdd/evals.json",
         "privateRef": null,
-        "digest": "sha256:67b220c8bcfc2a6f1b66368235dd52e8c64fb7060b16551adebf48ae4a7d9919"
+        "digest": "sha256:9ca202b55ae17bddbba21ac7e6990140ffbaaf0f6450569fa49480763af37d07"
       },
-      "revisionCommitDigest": "sha256:0f3d285458a850d17324de29e86fcdbcfdfe2813c6f27224407bd09e74d75613",
+      "revisionCommitDigest": "sha256:da59eb4c75e80c9993b13678edf7f5e70853d394cf34d794ce9348681c84da96",
       "noKnownDefectStatement": "atdd-frontend-playwright's expected selection is derived from the bmad-tea-atdd step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

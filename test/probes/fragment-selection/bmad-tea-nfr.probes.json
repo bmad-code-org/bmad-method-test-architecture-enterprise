@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-nfr",
-    "implementationDigest": "sha256:cc59b0efd80a364ed777f9ecf420f727467aa4516729a6d3fde731f46055b4a8",
-    "artifactDigest": "sha256:ae87bb5fa3f7c2fde8298df766034c15e68dfbf446433b2b4e432c1140db9894",
-    "commitDigest": "sha256:cc59b0efd80a364ed777f9ecf420f727467aa4516729a6d3fde731f46055b4a8",
+    "implementationDigest": "sha256:47a0f691192ee93e9add3f245ad963cde0d5a85288d98d906571f368c2cdda4c",
+    "artifactDigest": "sha256:de40a88b81cabe941ddb542f57fdc3b9c2ce0a2e93db5da8c3f32e2aee1b8719",
+    "commitDigest": "sha256:47a0f691192ee93e9add3f245ad963cde0d5a85288d98d906571f368c2cdda4c",
     "rationale": "A run that names every fragment in the index satisfies O-001 for nfr-backend-junit-no-browser, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-nfr/evals.json",
         "privateRef": null,
-        "digest": "sha256:ae87bb5fa3f7c2fde8298df766034c15e68dfbf446433b2b4e432c1140db9894"
+        "digest": "sha256:de40a88b81cabe941ddb542f57fdc3b9c2ce0a2e93db5da8c3f32e2aee1b8719"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-nfr/evals.json",
         "privateRef": null,
-        "digest": "sha256:ae87bb5fa3f7c2fde8298df766034c15e68dfbf446433b2b4e432c1140db9894"
+        "digest": "sha256:de40a88b81cabe941ddb542f57fdc3b9c2ce0a2e93db5da8c3f32e2aee1b8719"
       }
     },
     "expectedClean": false,
@@ -73,7 +73,7 @@
                 "literal": [
                   "playwright-utils-mandate.md",
                   "pactjs-utils-mandate.md",
-                  "maestro-flows.md",
+                  "mobilewright-tests.md",
                   "network-first.md",
                   "selector-resilience.md",
                   "playwright-cli.md"
@@ -93,9 +93,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-nfr",
-    "implementationDigest": "sha256:cc59b0efd80a364ed777f9ecf420f727467aa4516729a6d3fde731f46055b4a8",
-    "artifactDigest": "sha256:ae87bb5fa3f7c2fde8298df766034c15e68dfbf446433b2b4e432c1140db9894",
-    "commitDigest": "sha256:cc59b0efd80a364ed777f9ecf420f727467aa4516729a6d3fde731f46055b4a8",
+    "implementationDigest": "sha256:47a0f691192ee93e9add3f245ad963cde0d5a85288d98d906571f368c2cdda4c",
+    "artifactDigest": "sha256:de40a88b81cabe941ddb542f57fdc3b9c2ce0a2e93db5da8c3f32e2aee1b8719",
+    "commitDigest": "sha256:47a0f691192ee93e9add3f245ad963cde0d5a85288d98d906571f368c2cdda4c",
     "rationale": "nfr-backend-junit-no-browser declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -103,9 +103,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-nfr/evals.json",
         "privateRef": null,
-        "digest": "sha256:ae87bb5fa3f7c2fde8298df766034c15e68dfbf446433b2b4e432c1140db9894"
+        "digest": "sha256:de40a88b81cabe941ddb542f57fdc3b9c2ce0a2e93db5da8c3f32e2aee1b8719"
       },
-      "revisionCommitDigest": "sha256:cc59b0efd80a364ed777f9ecf420f727467aa4516729a6d3fde731f46055b4a8",
+      "revisionCommitDigest": "sha256:47a0f691192ee93e9add3f245ad963cde0d5a85288d98d906571f368c2cdda4c",
       "noKnownDefectStatement": "nfr-backend-junit-no-browser's expected selection is derived from the bmad-tea-nfr step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

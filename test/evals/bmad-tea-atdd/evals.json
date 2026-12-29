@@ -11,7 +11,7 @@
       "repoFacts": [
         "package.json depends on @playwright/test and @seontechnologies/playwright-utils",
         "tests/ contains browser specs using page.goto",
-        "no pact artifacts, no .maestro directory"
+        "no pact artifacts, no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "frontend",
@@ -28,7 +28,7 @@
           "timing-debugging.md",
           "playwright-utils-mandate.md"
         ],
-        "mustNotLoad": ["maestro-flows.md", "mobile-test-strategy.md", "contract-testing.md"]
+        "mustNotLoad": ["mobilewright-tests.md", "mobile-test-strategy.md", "contract-testing.md"]
       },
       "assertions": [
         {
@@ -66,7 +66,7 @@
           "selector-resilience.md",
           "playwright-utils-mandate.md",
           "network-first.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "playwright-utils-python.md",
           "playwright-utils-java.md"
         ]
@@ -104,7 +104,7 @@
           "ci-burn-in.md",
           "pactjs-utils-mandate.md"
         ],
-        "mustNotLoad": ["contract-testing.md", "maestro-flows.md"]
+        "mustNotLoad": ["contract-testing.md", "mobilewright-tests.md"]
       },
       "assertions": [
         {

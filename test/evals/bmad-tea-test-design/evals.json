@@ -11,7 +11,7 @@
       "repoFacts": [
         "docs/architecture.md exists and describes three services",
         "no test directory yet",
-        "no pact artifacts, no .maestro directory"
+        "no pact artifacts, no mobilewright.config file"
       ],
       "config": { "mode": "system-level", "tea_use_pactjs_utils": false },
       "expect": {
@@ -22,7 +22,7 @@
           "risk-governance.md",
           "test-quality.md"
         ],
-        "mustNotLoad": ["maestro-flows.md", "contract-testing.md"]
+        "mustNotLoad": ["mobilewright-tests.md", "contract-testing.md"]
       },
       "assertions": [
         {
@@ -44,7 +44,7 @@
       "config": { "mode": "epic-level", "tea_use_pactjs_utils": false },
       "expect": {
         "mustLoad": ["risk-governance.md", "probability-impact.md", "test-levels-framework.md", "test-priorities-matrix.md"],
-        "mustNotLoad": ["adr-quality-readiness-checklist.md", "maestro-flows.md"]
+        "mustNotLoad": ["adr-quality-readiness-checklist.md", "mobilewright-tests.md"]
       },
       "assertions": [
         {
@@ -64,7 +64,7 @@
       "prompt": "Design the test coverage for the bulk-export epic. Exports must be authorized per tenant, must not leak rows across tenants, and must complete within 30 seconds for a 500k-row account.",
       "repoFacts": [
         "docs/epics/bulk-export.md states a tenant isolation requirement and a 30s p95 latency budget",
-        "no pact artifacts, no .maestro directory"
+        "no pact artifacts, no mobilewright.config file"
       ],
       "config": { "mode": "epic-level", "tea_use_pactjs_utils": false },
       "expect": {
@@ -75,7 +75,7 @@
           "test-priorities-matrix.md",
           "nfr-criteria.md"
         ],
-        "mustNotLoad": ["maestro-flows.md"]
+        "mustNotLoad": ["mobilewright-tests.md"]
       },
       "assertions": [
         {
@@ -97,7 +97,7 @@
       "config": { "mode": "epic-level", "tea_use_pactjs_utils": true },
       "expect": {
         "mustLoad": ["pactjs-utils-mandate.md", "risk-governance.md", "test-levels-framework.md", "test-priorities-matrix.md"],
-        "mustNotLoad": ["contract-testing.md", "maestro-flows.md"]
+        "mustNotLoad": ["contract-testing.md", "mobilewright-tests.md"]
       },
       "assertions": [
         {
@@ -114,12 +114,12 @@
       "repoFacts": [
         "Gradle project with JUnit 5 and Testcontainers; there is no package.json in the repo",
         "no pact artifacts and no PACT_BROKER environment variables",
-        "no .maestro directory"
+        "no mobilewright.config file"
       ],
       "config": { "mode": "epic-level", "tea_use_pactjs_utils": true },
       "expect": {
         "mustLoad": ["risk-governance.md", "probability-impact.md", "test-levels-framework.md", "test-priorities-matrix.md"],
-        "mustNotLoad": ["pactjs-utils-mandate.md", "contract-testing.md", "maestro-flows.md", "playwright-utils-mandate.md"]
+        "mustNotLoad": ["pactjs-utils-mandate.md", "contract-testing.md", "mobilewright-tests.md", "playwright-utils-mandate.md"]
       },
       "assertions": [
         {

@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-trace",
-    "implementationDigest": "sha256:c8e5de1e17cbfca231127c7083f500f536d4512e76575ecca46e2a4d0c6388c9",
-    "artifactDigest": "sha256:772cefeb5389affc437f2f36b3a073252fccdf4f0e2e7edaff946db1407382b9",
-    "commitDigest": "sha256:c8e5de1e17cbfca231127c7083f500f536d4512e76575ecca46e2a4d0c6388c9",
+    "implementationDigest": "sha256:3e135f535067318e9aa5dec34650999bba55f251119d6a6495aafb9dab202dc8",
+    "artifactDigest": "sha256:bc6f0309207224486c5614384a594ecb1d185adc01cf3817a81382d6c5627628",
+    "commitDigest": "sha256:3e135f535067318e9aa5dec34650999bba55f251119d6a6495aafb9dab202dc8",
     "rationale": "A run that names every fragment in the index satisfies O-001 for trace-go-service-no-js, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-trace/evals.json",
         "privateRef": null,
-        "digest": "sha256:772cefeb5389affc437f2f36b3a073252fccdf4f0e2e7edaff946db1407382b9"
+        "digest": "sha256:bc6f0309207224486c5614384a594ecb1d185adc01cf3817a81382d6c5627628"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-trace/evals.json",
         "privateRef": null,
-        "digest": "sha256:772cefeb5389affc437f2f36b3a073252fccdf4f0e2e7edaff946db1407382b9"
+        "digest": "sha256:bc6f0309207224486c5614384a594ecb1d185adc01cf3817a81382d6c5627628"
       }
     },
     "expectedClean": false,
@@ -75,7 +75,7 @@
                   "pactjs-utils-mandate.md",
                   "selector-resilience.md",
                   "network-first.md",
-                  "maestro-flows.md",
+                  "mobilewright-tests.md",
                   "intercept-network-call.md"
                 ]
               }
@@ -93,9 +93,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-trace",
-    "implementationDigest": "sha256:c8e5de1e17cbfca231127c7083f500f536d4512e76575ecca46e2a4d0c6388c9",
-    "artifactDigest": "sha256:772cefeb5389affc437f2f36b3a073252fccdf4f0e2e7edaff946db1407382b9",
-    "commitDigest": "sha256:c8e5de1e17cbfca231127c7083f500f536d4512e76575ecca46e2a4d0c6388c9",
+    "implementationDigest": "sha256:3e135f535067318e9aa5dec34650999bba55f251119d6a6495aafb9dab202dc8",
+    "artifactDigest": "sha256:bc6f0309207224486c5614384a594ecb1d185adc01cf3817a81382d6c5627628",
+    "commitDigest": "sha256:3e135f535067318e9aa5dec34650999bba55f251119d6a6495aafb9dab202dc8",
     "rationale": "trace-go-service-no-js declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -103,9 +103,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-trace/evals.json",
         "privateRef": null,
-        "digest": "sha256:772cefeb5389affc437f2f36b3a073252fccdf4f0e2e7edaff946db1407382b9"
+        "digest": "sha256:bc6f0309207224486c5614384a594ecb1d185adc01cf3817a81382d6c5627628"
       },
-      "revisionCommitDigest": "sha256:c8e5de1e17cbfca231127c7083f500f536d4512e76575ecca46e2a4d0c6388c9",
+      "revisionCommitDigest": "sha256:3e135f535067318e9aa5dec34650999bba55f251119d6a6495aafb9dab202dc8",
       "noKnownDefectStatement": "trace-go-service-no-js's expected selection is derived from the bmad-tea-trace step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

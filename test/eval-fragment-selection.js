@@ -14,7 +14,7 @@
  *   required recall  — of the fragments the step file mandates for a scenario,
  *                      how many did the agent select
  *   forbidden rate   — how often it selected a fragment the step file excludes
- *                      by name (over-loading is a real defect: a Maestro fragment
+ *                      by name (over-loading is a real defect: a Mobilewright fragment
  *                      in a Playwright run is where device patterns leak into a
  *                      browser spec)
  *   stability        — whether the same scenario yields the same set on re-run
@@ -221,7 +221,7 @@ const PACTJS_UTILS_FRAGMENTS = new Set([
   'pact-consumer-framework-setup.md',
   'pact-broker-webhooks.md',
 ]);
-const MOBILE_FRAGMENTS = new Set(['mobile-test-strategy.md', 'maestro-flows.md', 'mobile-ci-device-lab.md']);
+const MOBILE_FRAGMENTS = new Set(['mobile-test-strategy.md', 'mobilewright-tests.md', 'mobile-ci-device-lab.md']);
 
 const colors = {
   reset: '[0m',
@@ -458,8 +458,8 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
       hasPositiveRepoFact(item, 'pact_broker');
     if (!contractRelevant) problems.push(`${fragment} requires repository evidence that contract testing is relevant`);
   }
-  if (MOBILE_FRAGMENTS.has(fragment) && stack !== 'mobile' && !hasPositiveRepoFact(item, '.maestro/')) {
-    problems.push(`${fragment} requires a mobile stack or Maestro flow set`);
+  if (MOBILE_FRAGMENTS.has(fragment) && stack !== 'mobile' && !hasPositiveRepoFact(item, 'mobilewright.config.ts')) {
+    problems.push(`${fragment} requires a mobile stack or a Mobilewright suite`);
   }
   if (fragment === 'playwright-cli.md') {
     if (!['cli', 'auto'].includes(config.tea_browser_automation)) problems.push(`${fragment} requires browser automation mode cli or auto`);

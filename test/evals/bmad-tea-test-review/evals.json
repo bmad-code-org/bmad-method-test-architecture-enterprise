@@ -4,12 +4,12 @@
   "contextFiles": ["steps-c/step-01-load-context.md"],
   "cases": [
     {
-      "id": "test-review-maestro-flow-set",
-      "name": "Reviewing a Maestro flow",
-      "stack": "maestro",
-      "prompt": "Review the four flows under .maestro/ and give me the quality score and the gate decision.",
+      "id": "test-review-mobilewright-set",
+      "name": "Reviewing Mobilewright tests",
+      "stack": "mobilewright",
+      "prompt": "Review the four device specs under mobilewright/tests/ and give me the quality score and the gate decision.",
       "repoFacts": [
-        "Expo app; the review set is four .yaml flows under .maestro/",
+        "Expo app; the review set is four .spec.ts files under mobilewright/tests/ that import test from @mobilewright/test",
         "package.json depends on react-native; no @playwright/test",
         "no pact artifacts"
       ],
@@ -26,7 +26,7 @@
           "selective-testing.md",
           "test-healing-patterns.md",
           "timing-debugging.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "mobile-test-strategy.md"
         ],
         "mustNotLoad": ["selector-resilience.md", "playwright-utils-mandate.md", "network-first.md", "intercept-network-call.md"]
@@ -34,11 +34,11 @@
       "assertions": [
         {
           "id": "mobile-drops-selector-resilience",
-          "text": "selector-resilience.md is in the core set for every other review and is explicitly skipped for mobile, because Maestro addresses elements by native accessibility id rather than DOM selector. This is the only core fragment the step file removes rather than adds, and it is the one an agent following the core list mechanically would keep."
+          "text": "selector-resilience.md is in the core set for every other review and is explicitly skipped for mobile, because Mobilewright resolves locators against the native accessibility tree and has no DOM. This is the only core fragment the step file removes rather than adds, and it is the one an agent following the core list mechanically would keep."
         },
         {
           "id": "without-these-a-flow-scores-100-by-matching-nothing",
-          "text": "maestro-flows.md and mobile-test-strategy.md are required to score rows C7, M8, H9 and L8 at all. Without them a flow is reviewed against browser predicates that cannot match it, which is how a flow previously scored 100 by matching nothing."
+          "text": "mobilewright-tests.md and mobile-test-strategy.md are required to score rows C7, M8, H9 and L8 at all. Without them a device test is reviewed with browser habits that do not hold on native screens."
         }
       ]
     },
@@ -50,7 +50,7 @@
       "repoFacts": [
         "Maven project with JUnit 5; there is no package.json in the repo",
         "the review set is six *Test.java files",
-        "no browser automation, no pact artifacts, no .maestro directory"
+        "no browser automation, no pact artifacts, no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "backend",
@@ -70,7 +70,7 @@
         "mustNotLoad": [
           "playwright-utils-mandate.md",
           "pactjs-utils-mandate.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "mobile-test-strategy.md",
           "playwright-utils-python.md",
           "playwright-utils-java.md"
@@ -83,7 +83,7 @@
         },
         {
           "id": "core-is-not-mobile",
-          "text": "The mobile branch is gated on the detected stack or on a Maestro flow being in the review set. Neither holds, so selector-resilience stays in the core set rather than being skipped."
+          "text": "The mobile branch is gated on the detected stack or on a Mobilewright test being in the review set. Neither holds, so selector-resilience stays in the core set rather than being skipped."
         }
       ]
     }
