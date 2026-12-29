@@ -202,7 +202,7 @@ Partition Step 1's testable registry by Step 3's primary assertion for each crit
 Assign HTTP outcomes to API and browser journeys to E2E. For a criterion spanning both, choose the level that proves the promised outcome and record supporting checks for green.
 Set `suite.assignedCriteria` to the owned rows for that module and runner. Use an empty list when a role has no assignments.
 Pass the full ordered registry in `story_acceptance_criteria` for identity and only the owned rows in `assigned_criteria` for generation.
-Before dispatch verify that assigned IDs are disjoint and that they and `deferred_criteria` together equal the testable IDs. Only a mobile stack may defer.
+Before dispatch verify that assigned IDs are disjoint and their union equals the testable IDs. On a mobile stack, take `deferred_criteria` out of the testable IDs first; no other stack may defer.
 Both roles write a result even when one owns zero criteria. For a role with no suite, pass the shared context with `assigned_criteria: []` and perform only the empty-result step.
 For Python and Java, read each `test.skip()` requirement below as a leaf-level pytest skip or JUnit disablement with a reason.
 Apply the following substitution table only to JS/TS Playwright Test.

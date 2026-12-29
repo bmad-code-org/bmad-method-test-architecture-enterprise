@@ -252,6 +252,7 @@ function main() {
   }
   const required = [
     ['dispatch', 'assigned IDs are disjoint and their union equals the testable IDs'],
+    ['dispatch', 'On a mobile stack, take `deferred_criteria` out of the testable IDs first; no other stack may defer.'],
     ['api', 'assigned_criteria'],
     ['e2e', 'assigned_criteria'],
     ['aggregate', 'python -m pytest'],
