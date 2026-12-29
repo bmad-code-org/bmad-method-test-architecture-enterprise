@@ -14,12 +14,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const { isMobilewrightTest } = require('../cli/lib/mobilewright');
+const { createSurfaceDetector, usesMobilewright } = require('../cli/lib/mobilewright');
 const { computeConventionBaseline } = require('../cli/lib/convention-baseline');
 
 const NATIVE = "import { test, expect } from '@mobilewright/test';\n";
 const WEB = "import { test, expect } from '@playwright/test';\n";
 const BODY = "test('a', async ({ screen }) => { await expect(screen.getByTestId('home')).toBeVisible(); });\n";
+
+const isMobilewrightTest = (root, file) => createSurfaceDetector(root).isMobilewrightTest(file);
 
 /** Write `files` into a scratch repository and hand its root to `run`. */
 function withRepo(files, run) {
@@ -82,10 +84,14 @@ test('comments, strings and type-only imports do not decide the runner', () => {
     {
       'a.spec.ts': "// import { test } from '@mobilewright/test';\n/* import { test } from '@mobilewright/test'; */\n" + WEB + BODY,
       'b.spec.ts': "import type { Screen } from 'mobilewright';\n" + WEB + BODY,
+      'd.spec.ts':
+        WEB +
+        'const note = "x; import { test } from \'@mobilewright/test\'";\nconst other = "const { test } = require(\'@mobilewright/test\')";\n' +
+        BODY,
       'c.spec.ts': WEB + "const note = `\nimport { test } from '@mobilewright/test'`;\n" + BODY,
     },
     (root) => {
-      for (const file of ['a.spec.ts', 'b.spec.ts', 'c.spec.ts']) assert.equal(isMobilewrightTest(root, file), false, file);
+      for (const file of ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts']) assert.equal(isMobilewrightTest(root, file), false, file);
     },
   );
 });
@@ -130,7 +136,103 @@ test('CommonJS and other languages', () => {
       assert.equal(isMobilewrightTest(root, 'e2e/a.spec.js'), false);
       assert.equal(isMobilewrightTest(root, 'tests/test_api.py'), false);
       assert.equal(isMobilewrightTest(root, 'maestro/login.yaml'), false);
-      assert.equal(isMobilewrightTest(root, 'missing.spec.ts'), true, 'an unreadable file falls back to the config that collects it');
+      assert.equal(isMobilewrightTest(root, 'missing.spec.ts'), false, 'an unreadable file is never native');
+    },
+  );
+});
+
+test('a shared barrel is followed by the name it exports', () => {
+  withRepo(
+    {
+      'shared/index.ts':
+        "export { test, expect } from './web';\nexport { launch } from './device';\nexport { deviceTest } from './device';\n",
+      'shared/web.ts':
+        "import { test as base } from '@playwright/test';\nimport { launch } from './device';\nexport const test = base.extend({ app: async ({}, use) => use(launch()) });\nexport { expect } from '@playwright/test';\n",
+      'shared/device.ts':
+        "import { test as base, expect } from '@mobilewright/test';\nexport const launch = () => expect;\nexport const deviceTest = base.extend({});\n",
+      'shared/all.ts': "export * from './helpers';\nexport * from './renamed';\n",
+      'shared/helpers.ts': 'export const wait = 1;\n',
+      'shared/renamed.ts': "import { deviceTest } from './device';\nexport { deviceTest as test };\n",
+      'shared/default.ts': "import { test } from '@mobilewright/test';\nexport default test;\n",
+      'web.spec.ts': "import { test, expect } from './shared';\n" + BODY,
+      'device.spec.ts': "import { deviceTest as test, expect } from './shared';\n" + BODY,
+      'star.spec.ts': "import { test } from './shared/all';\n" + BODY,
+      'default.spec.ts': "import test from './shared/default';\n" + BODY,
+    },
+    (root) => {
+      assert.equal(isMobilewrightTest(root, 'web.spec.ts'), false, 'the web test stays web beside device helpers');
+      assert.equal(isMobilewrightTest(root, 'device.spec.ts'), true, 'the device test of the same barrel is native');
+      assert.equal(isMobilewrightTest(root, 'star.spec.ts'), true, 'export * and a renamed export are followed');
+      assert.equal(isMobilewrightTest(root, 'default.spec.ts'), true, 'a default export is followed');
+    },
+  );
+});
+
+test('quotes in a regex and compact syntax do not hide an import', () => {
+  withRepo(
+    {
+      'a.spec.ts': "const re = /can't sign in/;\nimport { test, expect } from '@mobilewright/test';\n" + BODY,
+      'b.spec.ts': 'import{test,expect}from"@mobilewright/test";\n' + BODY,
+      'c.spec.ts': "import {\n  test,\n  expect,\n  type Role,\n} from '@mobilewright/test';\n" + BODY,
+      'mobile/mobilewright.config.ts': "export default { deviceName: /Murat's iPhone/, testDir: './tests' };\n",
+      'mobile/tests/d.spec.ts': "import { test } from '#fixtures';\n" + BODY,
+    },
+    (root) => {
+      for (const file of ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'mobile/tests/d.spec.ts']) {
+        assert.equal(isMobilewrightTest(root, file), true, file);
+      }
+    },
+  );
+});
+
+test('a unit test under a Mobilewright config is not native', () => {
+  withRepo(
+    {
+      'mobilewright.config.ts': "export default { testDir: path.resolve(__dirname, 'mobile/tests') };\n",
+      'src/vitest.spec.ts': "import { test, expect } from 'vitest';\n" + BODY,
+      'src/node.test.ts': "import { test } from 'node:test';\n" + BODY,
+      'src/globals.test.ts': "describe('a', () => { it('b', () => { expect(1).toBe(1); }); });\n",
+      'src/aliased.spec.ts': "import { test } from '#fixtures';\n" + BODY,
+    },
+    (root) => {
+      const { surfaceOf } = createSurfaceDetector(root);
+      for (const file of ['src/vitest.spec.ts', 'src/node.test.ts', 'src/globals.test.ts', 'src/aliased.spec.ts']) {
+        assert.equal(surfaceOf(file), 'other', `${file}: a computed testDir claims nothing`);
+      }
+    },
+  );
+});
+
+test('a file whose name starts with two dots is still inside the repository', () => {
+  withRepo(
+    {
+      'mobilewright.config.ts': "export default { testDir: './tests' };\n",
+      'tests/..odd.spec.ts': "import { test } from '#fixtures';\n" + BODY,
+    },
+    (root) => assert.equal(isMobilewrightTest(root, 'tests/..odd.spec.ts'), true),
+  );
+});
+
+test('a large data literal is scanned in linear time', () => {
+  withRepo({ 'data.spec.ts': WEB + 'const x = { ' + 'a: 1, '.repeat(50_000) + '};\n' + BODY }, (root) => {
+    const started = process.hrtime.bigint();
+    assert.equal(isMobilewrightTest(root, 'data.spec.ts'), false);
+    const milliseconds = Number(process.hrtime.bigint() - started) / 1e6;
+    // The backtracking version took more than 45 seconds on this input.
+    assert.ok(milliseconds < 5000, `took ${milliseconds} ms`);
+  });
+});
+
+test('a repository without Mobilewright is recognised from its file list', () => {
+  withRepo(
+    {
+      'package.json': '{ "devDependencies": { "@playwright/test": "1.0.0" } }',
+      'app/package.json': '{ "devDependencies": { "@mobilewright/test": "1.0.0" } }',
+    },
+    (root) => {
+      assert.equal(usesMobilewright(root, ['package.json', 'e2e/a.spec.ts']), false);
+      assert.equal(usesMobilewright(root, ['package.json', 'app/package.json']), true);
+      assert.equal(usesMobilewright(root, ['mobile/mobilewright.config.mts']), true);
     },
   );
 });
@@ -165,7 +267,12 @@ test('the convention baseline samples only the surface under review', () => {
     assert.deepEqual([native.corpusSize, native.conventions.networkFirst.adopted], [3, 0]);
     assert.ok(native.sampledFiles.every((file) => file.startsWith('mobilewright/')));
 
+    fs.writeFileSync(path.join(root, 'total.test.ts'), "import { test } from 'vitest';\n");
+    execFileSync('git', ['add', '.'], { cwd: root });
+    const withUnit = baseline('mobilewright/tests/checkout.spec.ts', 'total.test.ts');
+    assert.equal(withUnit.corpusSize, 3, 'a unit test beside a device spec does not bring web specs back');
+
     const both = baseline('e2e/checkout.spec.ts', 'mobilewright/tests/checkout.spec.ts');
-    assert.equal(both.corpusSize, 6, 'a review of both surfaces keeps the whole corpus');
+    assert.equal(both.corpusSize, 7, 'a review of both surfaces keeps the whole corpus');
   });
 });

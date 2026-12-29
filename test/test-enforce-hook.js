@@ -372,6 +372,12 @@ function run() {
     ],
     [
       'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await screen.getByLabel('Name').fill(Array.from('abc').join(''));\n});\n",
+      'C4',
+      'Array.from is not an import, so it does not switch the check off',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
       "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('home').isVisible();\n});\n",
       'C4',
       'a discarded isVisible() read is not an assertion',
@@ -568,6 +574,56 @@ function run() {
       'mobilewright/tests/login.spec.ts',
       "import { test } from '@mobilewright/test';\nimport { signIn } from '../support/sign-in';\ntest('a', async ({ screen }) => {\n  await signIn(screen);\n});\n",
       'a Mobilewright spec with a project helper may assert inside it, so C4 stays with test-review',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await expect.soft.poll(async () => (await device.getForegroundApp()).bundleId).toBe('com.example.app');\n});\n",
+      'expect.soft.poll asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  expect<string>(await screen.getByTestId('x').getText()).toBe('1');\n});\n",
+      'expect with a type argument asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect as check } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await check(screen.getByTestId('x')).toBeVisible();\n});\n",
+      'an aliased expect asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { strictEqual } from 'node:assert/strict';\nimport { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  strictEqual(await screen.getByTestId('x').getText(), 'Home');\n});\n",
+      'a named node:assert import stays with test-review',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest.fail('rejects a bad link', async ({ device }) => {\n  await device.openUrl('bad://');\n});\n",
+      'test.fail expects a failure, so it can fail',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\n// FIXME(APP-42): waiting on test ids\ntest.skip('checkout', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      "a documented skip is C1's subject",
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { assertHome } from \"./team's-helpers\";\ntest('a', async ({ screen, device }) => {\n  await assertHome(screen);\n});\n",
+      'a helper path with an apostrophe is still an import',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  const helpers = await import(helperPath);\n  await helpers.check(screen);\n});\n",
+      'a computed import may hold the assertion',
+    ],
+    [
+      'test/encode.test.ts',
+      "import { strictEqual } from 'node:assert/strict';\ntest('encodes', () => {\n  strictEqual(Buffer.from('@mobilewright/test').toString(), '@mobilewright/test');\n});\n",
+      'Buffer.from is not an import',
+    ],
+    [
+      'test/role.test.ts',
+      "import type { Role } from '@mobilewright/test';\ntest('unit', () => {\n  verifyRole('button' as Role);\n});\n",
+      'a type-only import does not make a unit test native',
     ],
     [
       'e2e/login.spec.ts',

@@ -48,7 +48,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { isTestFile } = require('./changed-tests');
-const { isMobilewrightTest } = require('./mobilewright');
+const { createSurfaceDetector, usesMobilewright } = require('./mobilewright');
 
 // Same order as step-02-discover-tests.md §2b's "Conventions to measure" table and
 // criteria-registry.md's mapping table. Every consumer of this list (build-prompt,
@@ -277,18 +277,21 @@ function unavailable(reason) {
 }
 
 /**
- * A filter that keeps the corpus on the surface under review.
+ * The part of the corpus that shares a runner with the files under review.
  *
  * A repository can hold web Playwright specs and Mobilewright specs side by side, and
  * they have different habits by nature: a device spec has no `page.route`, so sampling
  * device specs for a web review would report the network-first convention as fading.
- * A review set that holds both surfaces, or a repository with no Mobilewright spec,
- * keeps the whole corpus.
+ * Device specs therefore count only when the review has one, and web specs leave the
+ * corpus only when every reviewed spec is a device spec or a unit test. A repository
+ * without Mobilewright keeps its whole corpus and reads nothing extra.
  */
-function sameSurface(projectRoot, reviewFiles) {
-  const native = reviewFiles.map((file) => isMobilewrightTest(projectRoot, file));
-  if (native.length === 0 || (native.includes(true) && native.includes(false))) return () => true;
-  return (file) => isMobilewrightTest(projectRoot, file) === native[0];
+function sameSurfaceCorpus({ projectRoot, tracked, candidates, reviewFiles }) {
+  if (!usesMobilewright(projectRoot, tracked)) return candidates;
+  const { surfaceOf } = createSurfaceDetector(projectRoot);
+  const reviewed = new Set(reviewFiles.filter(isConventionCorpusFile).map(surfaceOf));
+  if (!reviewed.has('native')) return candidates.filter((file) => surfaceOf(file) !== 'native');
+  return reviewed.has('web') ? candidates : candidates.filter((file) => reviewed.has(surfaceOf(file)));
 }
 
 /**
@@ -324,7 +327,7 @@ function computeConventionBaseline({ projectRoot, reviewFiles, cap = MAX_SAMPLED
 
   const reviewSet = new Set(reviewFiles.map((file) => file.replaceAll('\\', '/')));
   const candidates = tracked.filter((file) => isTestFile(file) && isConventionCorpusFile(file) && !reviewSet.has(file));
-  const eligible = candidates.filter(sameSurface(projectRoot, reviewFiles));
+  const eligible = sameSurfaceCorpus({ projectRoot, tracked, candidates, reviewFiles });
   const corpusSize = eligible.length;
   if (corpusSize < MIN_CORPUS_TO_ATTEMPT) {
     return unavailable(
@@ -355,6 +358,7 @@ function computeConventionBaseline({ projectRoot, reviewFiles, cap = MAX_SAMPLED
 
 module.exports = {
   computeConventionBaseline,
+  listGitTrackedFiles,
   CONVENTION_KEYS,
   MECHANICAL_CONVENTION_KEYS,
   JUDGMENT_ONLY_CONVENTION_KEYS,

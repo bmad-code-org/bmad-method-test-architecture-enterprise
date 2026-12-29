@@ -59,6 +59,32 @@ const emptyResult = {
 
 ## SUBAGENT TASK
 
+### 0. Pick the Runner
+
+`config.test_framework` names the runner of this suite. When it is `mobilewright`, the journeys run on a device:
+
+- Follow `mobilewright-tests.md` in place of the browser guidance below. Skip section 2: `playwright-cli` cannot drive a native app.
+- Import `test` and `expect` from the suite's own fixtures module, or from `@mobilewright/test` when it has none. Never import them from `@playwright/test`.
+- Write specs into the `testDir` of `mobilewright.config.*`, never into the web suite.
+- Take test ids from the acceptance criteria or the design. The screen does not exist yet, so record each test id the app must expose as green-phase work, and apply `confidence-gate.md` when the criteria do not name the element.
+- Everything else in this file still binds: one `test.skip()` leaf per assigned criterion, a literal title with the priority and criterion id, the adjacent comment, the outer `expect((async () => { ... })()).resolves.toBeUndefined()` assertion, and the output format. Add the matching `{ tag: '@P0' }` to `{ tag: '@P3' }`.
+
+```typescript
+import { test, expect } from '@mobilewright/test';
+
+test.describe('[Story Name] device journey (ATDD)', () => {
+  // Red scaffold: awaiting implementation. Activate this criterion and confirm RED before coding.
+  test.skip('[P0] AC-1 should show the confirmation after checkout', { tag: '@P0' }, async ({ screen }) => {
+    await expect(
+      (async () => {
+        await screen.getByTestId('checkout-submit').tap();
+        await expect(screen.getByTestId('order-confirmation')).toBeVisible();
+      })(),
+    ).resolves.toBeUndefined();
+  });
+});
+```
+
 ### 1. Identify User Journeys from Acceptance Criteria
 
 From `assigned_criteria`, identify:

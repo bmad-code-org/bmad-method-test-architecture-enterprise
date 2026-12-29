@@ -77,8 +77,8 @@ const {
   firstThatAgrees,
   renderPullRequestGate,
 } = require('./lib/report-presentation');
-const { computeConventionBaseline } = require('./lib/convention-baseline');
-const { isMobilewrightTest } = require('./lib/mobilewright');
+const { computeConventionBaseline, listGitTrackedFiles } = require('./lib/convention-baseline');
+const { createSurfaceDetector, usesMobilewright } = require('./lib/mobilewright');
 const { loadRegistryRowSeverities } = require('./lib/registry-rows');
 const { runAgent } = require('./lib/run-agent');
 const { neutralizeWorkflowCommands } = require('./lib/safe-log');
@@ -1177,8 +1177,11 @@ async function runReview(session) {
   // than letting a zero-violation run publish 100/Approve over an unread format.
   const forcedUnscorableCandidates = getForcedUnscorableCandidates(changedTestFiles);
   // A web Playwright spec and a Mobilewright spec look alike, and only one of them
-  // opens the mobile rows, so the CLI settles it and tells the agent.
-  const mobilewrightFiles = changedTestFiles.filter((file) => isMobilewrightTest(projectRoot, file));
+  // opens the mobile rows, so the CLI settles it and tells the agent. The answer can be
+  // an empty list; null means the repository does not use Mobilewright.
+  const mobilewrightFiles = usesMobilewright(projectRoot, listGitTrackedFiles(projectRoot) ?? changedTestFiles)
+    ? changedTestFiles.filter(createSurfaceDetector(projectRoot).isMobilewrightTest)
+    : null;
 
   // Fail closed on hostile paths before they reach the prompt (or anywhere
   // else). Context paths travel in their own delimited block and get the same

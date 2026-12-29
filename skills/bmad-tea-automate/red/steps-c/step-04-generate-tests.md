@@ -197,6 +197,7 @@ Each worker copies its `suite_id` onto every generated file record and identifie
 
 Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
 Keep UI workers separate and give them only UI criteria.
+A `mobile` stack uses the E2E worker for device criteria, with `suite.runner` set to `mobilewright` and the mobile fragments from Step 1 in `suite.fragments`. Criteria that Step 3 placed at the unit or component level go in the green-phase checklist, since neither red worker writes them.
 Partition Step 1's testable registry by Step 3's primary assertion for each criterion.
 Assign HTTP outcomes to API and browser journeys to E2E. For a criterion spanning both, choose the level that proves the promised outcome and record supporting checks for green.
 Set `suite.assignedCriteria` to the owned rows for that module and runner. Use an empty list when a role has no assignments.

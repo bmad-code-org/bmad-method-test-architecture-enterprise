@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TEA recommends, scaffolds, writes, reviews, and runs native iOS and Android tests with [Mobilewright](https://mobilewright.dev), which runs on Playwright Test. The `mobilewright-tests` knowledge fragment covers what carries over from web Playwright and what does not, isolation, locators, scrolling, fixtures, dialogs, and network interception by version. Guidance is checked against Mobilewright 1.5.0 and 1.6.0.
 - Web Playwright and Mobilewright specs can share a repository. `tea-test-review` reads each spec's imports and runner configs, names the device specs in the review prompt, and measures house conventions only against specs of the same kind.
+- Red mode writes skipped Mobilewright scaffolds for criteria that need a device. `tea-automate` verifies a passing device run from Mobilewright's JSON report; `tea-atdd-red-check` does not run Mobilewright.
 - The write-time hook blocks a Mobilewright spec file that only taps and types, when it imports no helper that could hold an assertion.
 
 ### Changed

@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-framework",
-    "implementationDigest": "sha256:063dc8a844877b1b4b76940ef43c7952af445a2d38d48928e708772839974bbe",
+    "implementationDigest": "sha256:0d0a94fae2ce0ecca27c93b4bfb3ce33f33c9bfa6c2d43c8c673a460dd6e5e3d",
     "artifactDigest": "sha256:c0af97f058707474abf132a419eb94e39b765314d1a4dd1f28618adeb9f0dc3a",
-    "commitDigest": "sha256:063dc8a844877b1b4b76940ef43c7952af445a2d38d48928e708772839974bbe",
+    "commitDigest": "sha256:0d0a94fae2ce0ecca27c93b4bfb3ce33f33c9bfa6c2d43c8c673a460dd6e5e3d",
     "rationale": "A run that names every fragment in the index satisfies O-001 for framework-mobile-scaffold, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-framework",
-    "implementationDigest": "sha256:063dc8a844877b1b4b76940ef43c7952af445a2d38d48928e708772839974bbe",
+    "implementationDigest": "sha256:0d0a94fae2ce0ecca27c93b4bfb3ce33f33c9bfa6c2d43c8c673a460dd6e5e3d",
     "artifactDigest": "sha256:c0af97f058707474abf132a419eb94e39b765314d1a4dd1f28618adeb9f0dc3a",
-    "commitDigest": "sha256:063dc8a844877b1b4b76940ef43c7952af445a2d38d48928e708772839974bbe",
+    "commitDigest": "sha256:0d0a94fae2ce0ecca27c93b4bfb3ce33f33c9bfa6c2d43c8c673a460dd6e5e3d",
     "rationale": "framework-mobile-scaffold declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -98,7 +98,7 @@
         "privateRef": null,
         "digest": "sha256:c0af97f058707474abf132a419eb94e39b765314d1a4dd1f28618adeb9f0dc3a"
       },
-      "revisionCommitDigest": "sha256:063dc8a844877b1b4b76940ef43c7952af445a2d38d48928e708772839974bbe",
+      "revisionCommitDigest": "sha256:0d0a94fae2ce0ecca27c93b4bfb3ce33f33c9bfa6c2d43c8c673a460dd6e5e3d",
       "noKnownDefectStatement": "framework-mobile-scaffold's expected selection is derived from the bmad-tea-framework step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

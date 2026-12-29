@@ -1376,11 +1376,25 @@ const RULES = [
     kinds: ['js'],
     fix: 'Assert the state the journey ends in, for example `await expect(screen.getByTestId("home")).toBeVisible()`. A test that only taps passes as long as the taps land.',
     matchFile(strippedSource, context) {
-      const specifiers = importSpecifiers(strippedSource, context.code);
-      if (!specifiers.includes('@mobilewright/test')) return false;
-      if (!specifiers.every((specifier) => /^(?:mobilewright|@mobilewright\/[\w-]+|node:[\w/]+)$/.test(specifier))) return false;
-      if (!/(?<![\w$.])test\s*(?:\.\s*(?:only|skip|fixme|fail)\s*)?\(/.test(strippedSource)) return false;
-      return !/\bexpect\s*(?:\.\s*\w+\s*)?\(|\.\s*waitFor(?:Event)?\s*\(|\bassert\s*[.(]|\bthrow\b/.test(strippedSource);
+      const imports = moduleImports(strippedSource, context.code);
+      const runner = imports.filter(({ specifier }) => specifier === '@mobilewright/test').flatMap(({ names }) => names);
+      const localNames = (imported) => runner.filter((name) => name.imported === imported).map((name) => name.local);
+      const testNames = localNames('test');
+      if (testNames.length === 0) return false;
+      // Every other module could hold the assertion: a helper, `node:assert`, or an import
+      // whose path is computed.
+      const cannotAssert = /^(?:mobilewright|@mobilewright\/[\w-]+|node:(?!assert|test)[\w/]+)$/;
+      if (!imports.every(({ specifier }) => specifier !== null && cannotAssert.test(specifier))) return false;
+
+      let body = strippedSource;
+      for (const { start, end } of imports) body = body.slice(0, start) + blank(end - start) + body.slice(end);
+      const anyOf = (names) => `(?<![\\w$.])(?:${names.map((name) => name.replaceAll('$', String.raw`\$`)).join('|')})(?![\\w$])`;
+      // A file with only skipped tests is C1's subject, and `test.fail` expects a failure.
+      const testCall = anyOf(testNames);
+      if (!new RegExp(String.raw`${testCall}\s*(?:\.\s*only\s*)?\(`).test(body)) return false;
+      if (new RegExp(String.raw`${testCall}\s*\.\s*fail\b`).test(body)) return false;
+      // Any use of `expect` counts, whatever its shape: `expect.soft.poll<T>(...)` asserts too.
+      return !new RegExp(String.raw`${anyOf(['expect', 'assert', 'throw', ...localNames('expect')])}|\.\s*waitFor(?:Event)?\b`).test(body);
     },
   },
   {
@@ -1504,18 +1518,77 @@ const DEFERRED = {
 // Scanning
 // ---------------------------------------------------------------------------
 
-/**
- * The module specifiers a JavaScript or TypeScript file names, in source order. The
- * keyword is matched on the stripped view, so an import inside a comment or a string
- * does not count, and the specifier is read from the kept view at the same offset.
- */
-function importSpecifiers(stripped, code) {
-  const specifiers = [];
-  for (const match of stripped.matchAll(/\b(?:from|import|require)\s*(?:\(\s*)?(?= )/g)) {
-    const literalText = /^\s*(['"`])([^'"`\n]+)\1/.exec(code.slice(match.index).replace(/^(?:from|import|require)\s*(?:\(\s*)?/, ''));
-    if (literalText) specifiers.push(literalText[2]);
+/** The quoted string that starts at or after `from` in the kept view, or null when the next token is not one. */
+function stringAt(code, from) {
+  const match = /\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`$\n]*)`)/y;
+  match.lastIndex = from;
+  const found = match.exec(code);
+  return found ? { value: found[1] ?? found[2] ?? found[3], end: match.lastIndex } : null;
+}
+
+/** `{ a, b as c, type D }`, `x`, `* as y` and `{ a: b }` as `{ imported, local }` pairs, type-only names left out. */
+function importedNames(clause) {
+  const names = [];
+  const braces = /\{([^}]*)\}/.exec(clause);
+  for (const part of (braces ? braces[1] : '').split(',')) {
+    const name = /^\s*(?!type\s+[\w$])([\w$]+)(?:(?:\s+as\s+|\s*:\s*)([\w$]+))?\s*$/.exec(part);
+    if (name) names.push({ imported: name[1], local: name[2] ?? name[1] });
   }
-  return specifiers;
+  const rest = braces ? clause.replace(braces[0], '') : clause;
+  const star = /\*(?:\s*as\s+([\w$]+))?/.exec(rest);
+  if (star) names.push({ imported: '*', local: star[1] ?? '*' });
+  const byDefault = /^\s*([\w$]+)\s*(?:,|$)/.exec(rest);
+  if (byDefault) names.push({ imported: 'default', local: byDefault[1] });
+  return names;
+}
+
+/**
+ * The modules a JavaScript or TypeScript file loads at run time, in source order, as
+ * `{ keyword, specifier, names, start, end }`. `specifier` is null for an `import()` or
+ * `require()` whose argument is not a plain string. `import type` is erased by the
+ * compiler and left out.
+ *
+ * Keywords are found on the stripped view, so an import written inside a comment, a
+ * string or a regex does not count. The specifier is read from the kept view at the
+ * same offset.
+ */
+function moduleImports(stripped, code) {
+  const imports = [];
+  for (const match of stripped.matchAll(/(?<![\w$.])(import|export|require)(?![\w$])/g)) {
+    const keyword = match[1];
+    const after = match.index + keyword.length;
+    const call = /\s*\(/y;
+    call.lastIndex = after;
+    if (keyword !== 'export' && call.test(stripped)) {
+      const argument = stringAt(code, call.lastIndex);
+      const target = /(?:const|let|var)\s+([\w$\s{},:]+?)\s*=\s*(?:await\s+)?$/.exec(
+        stripped.slice(Math.max(0, match.index - 500), match.index),
+      );
+      imports.push({
+        keyword,
+        specifier: argument ? argument.value : null,
+        names: target ? importedNames(target[1]) : [],
+        start: match.index,
+        end: argument ? argument.end : call.lastIndex,
+      });
+      continue;
+    }
+    if (keyword === 'require') continue;
+    // A clause holds names, braces, commas and stars. Anything else, such as the `=` of
+    // `export const a = 1`, means this is a declaration.
+    const clauseText = /[\w$*\s{},]*/y;
+    clauseText.lastIndex = after;
+    let [clause] = clauseText.exec(code);
+    const source = stringAt(code, after + clause.length);
+    if (!source) continue;
+    if (clause.trim() !== '') {
+      if (!/(?:^|[\s}*])from\s*$/.test(clause)) continue;
+      clause = clause.replace(/from\s*$/, '');
+      if (/^\s*type(?:\s+[\w$*{]|\s*\{)/.test(clause)) continue;
+    } else if (keyword === 'export') continue;
+    imports.push({ keyword, specifier: source.value, names: importedNames(clause), start: match.index, end: source.end });
+  }
+  return imports;
 }
 
 function activeRules(config) {
@@ -2026,6 +2099,7 @@ module.exports = {
   stripNoise,
   stripComments,
   commentIndex,
+  moduleImports,
   integrityWarning,
   scanContent,
   scanFile,

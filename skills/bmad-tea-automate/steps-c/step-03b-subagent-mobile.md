@@ -98,7 +98,7 @@ Cover everything the level framework kept below the device layer, using the app'
 
 Identify what the suite needs but do not create it yet:
 
-- Support fixtures (sign-in, onboarding dismissal, seed navigation)
+- Data fixtures and factories
 - Test accounts and how they are provisioned per run
 - Backend seed or stub required for a deterministic test
 - Device or emulator preconditions (locale, permissions pre-grant, network condition)

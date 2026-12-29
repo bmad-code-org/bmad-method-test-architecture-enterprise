@@ -76,6 +76,8 @@ Add to `package.json` (React Native/Expo) or the `Makefile` (native):
 - `test:unit`: the app's own unit runner (`jest`, `vitest`, `xcodebuild test`, `./gradlew test`, `flutter test`)
 - `mobile:inspect`: `mobilewright inspect`, for reading the live accessibility tree and copying locators
 
+When `{mobilewright_root}/` has its own `package.json`, put plain `mobilewright test`, `mobilewright test --grep @P0`, and `mobilewright inspect` there, and let the root scripts call them with `npm --prefix {mobilewright_root} run <script>`. The `mobilewright` command is not on the root's path in that layout.
+
 Document that `mobilewright test` needs a booted simulator, emulator, or device and a build of the app, so the device suite is not part of the default `npm test`. Name `npx mobilewright doctor` as the first command to run when the environment is in doubt.
 
 ---

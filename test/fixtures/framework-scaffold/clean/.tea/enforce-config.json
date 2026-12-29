@@ -8,5 +8,5 @@
   "maxFileLines": 1000,
   "stopScanWindowSeconds": 900,
   "maxScannedFiles": 5000,
-  "hookSha256": "a761c9238bcb4503bdfbf19a8cff7698f7fe7ac22b47b47aef882a119f162f96"
+  "hookSha256": "971df05531c196bd9c181b7021b6dec99902dc355e20f568498605e5ecbd539f"
 }

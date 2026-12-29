@@ -318,6 +318,22 @@ async function main() {
       'a string-literal import name binds the test function in both grammars',
     );
   }
+  {
+    const root = project('mobilewright', {
+      'mobilewright/support/fixtures.ts':
+        "import { test as base, expect } from '@mobilewright/test';\nexport const test = base.extend({});\nexport { expect };\n",
+      'mobilewright/tests/a.spec.ts':
+        "import { test } from '@mobilewright/test';\ntest('direct', { tag: '@P0' }, async ({ screen }) => { await screen.getByTestId('a').tap(); });\n",
+      'mobilewright/tests/b.spec.ts':
+        "import { test } from '../support/fixtures';\ntest('through fixtures', async ({ screen }) => { await screen.getByTestId('a').tap(); });\n",
+    });
+    check(
+      generatedInventory(root, ['mobilewright/tests/a.spec.ts', 'mobilewright/tests/b.spec.ts'])
+        .tests.map((leaf) => leaf.titlePath.at(-1))
+        .join(',') === 'direct,through fixtures',
+      'a Mobilewright spec registers its tests in the Playwright grammar',
+    );
+  }
   const fixtureTest = inventoryOf(
     "import { test } from 'vitest';\nconst it2 = test.extend({ value: 1 });\nit2.skip('fixture', () => {});\n",
     'vitest',

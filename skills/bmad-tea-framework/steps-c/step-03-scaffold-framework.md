@@ -153,7 +153,7 @@ Create the idiomatic test directory for the detected language:
 
 Give the device suite its own folder even when the repository already has web Playwright tests. Both suites use `*.spec.ts`, and separate `testDir`s are what keep each runner from collecting the other's files.
 
-Install `mobilewright` and `@mobilewright/test` as dev dependencies on the same version, next to an `@playwright/test` that satisfies their peer range. Add them to the package that owns the suite. When the repository has no `package.json`, or its web suite pins an older `@playwright/test`, give `{mobilewright_root}/` its own private `package.json` and lockfile.
+The suite needs `mobilewright` and `@mobilewright/test` as dev dependencies on the same version, next to an `@playwright/test` that satisfies their peer range. Record them for the dependency install in section 4; the package that owns the suite declares them. When the repository has no `package.json`, or its web suite pins an older `@playwright/test`, give `{mobilewright_root}/` its own private `package.json` and lockfile.
 
 **If `config.tea_use_pactjs_utils` is enabled AND contract testing is relevant to this project AND runtime is Node.js/TypeScript** (i.e., `{detected_stack}` is `frontend` or `fullstack`, or `{detected_stack}` is `backend` with Node.js/TypeScript runtime):
 
@@ -209,7 +209,7 @@ Create `{mobilewright_root}/mobilewright.config.ts` from Example 1 in `mobilewri
 - **reporter**: list, HTML, and JUnit, in the config
 - **workers**: 1, raised only to the number of booted devices
 
-Then keep the other runners out of the device suite: add `{mobilewright_root}/` to `testIgnore` in an existing `playwright.config.*`, to `testPathIgnorePatterns` in Jest, and to `test.exclude` in Vitest. Confirm with `npx mobilewright test --list` and the web runner's own list command that each collects only its own specs.
+Then keep the other runners out of the device suite: add `{mobilewright_root}/` to `testIgnore` in an existing `playwright.config.*`, to `testPathIgnorePatterns` in Jest, and to `test.exclude` in Vitest. Section 5 confirms the split once specs exist.
 
 Also create the unit/component test config for the app's language (`jest.config.js` with the `react-native` preset, `vitest.config.ts`, or the platform-native equivalent). Per `mobile-test-strategy.md` the device suite is the smallest layer, so the unit config is not optional.
 
@@ -399,7 +399,9 @@ Create `{mobilewright_root}/tests/example.spec.ts` demonstrating the patterns in
 - A `@P0` tag so CI can select it
 - `process.env` for any credential, and `{ mask: true }` on the secret field
 
-Also create `{mobilewright_root}/support/fixtures.ts` with a signed-in fixture and have the example import `test` from it, plus one unit or component example in the app's own framework so the sample suite reflects the real level distribution. Do not run `npx mobilewright init` over these files: it writes its own config and example.
+Also create `{mobilewright_root}/support/fixtures.ts` with a signed-in fixture and have the example import `test` from it, plus one unit or component example in the app's own framework so the sample suite reflects the real level distribution. Do not run `npx mobilewright init`: it writes its own config and example.
+
+Then, from `{mobilewright_root}/`, run `npx mobilewright test --list`. It needs no device and exits 1 when it finds no tests. Confirm that it lists only the device specs and that the web runner's own list command shows none of them.
 
 Create helpers for:
 

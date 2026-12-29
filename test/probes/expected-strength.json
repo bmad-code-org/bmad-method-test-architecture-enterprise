@@ -4633,7 +4633,7 @@
   },
   "fragment-selection/bmad-tea-atdd": {
     "contractId": "tea-fragment-selection-atdd",
-    "corpusDigest": "sha256:6cf907ce14ae351b9b94b6448e2905adbff4cd54b0e9080a36d6204d5061b8d5",
+    "corpusDigest": "sha256:db58b2c872f6771b55fd13f9b04c7899bd4bc354eaf6fcb0dc43d985a227527c",
     "probeCount": 2,
     "strength": {
       "defect": null,
@@ -5296,7 +5296,7 @@
   },
   "fragment-selection/bmad-tea-framework": {
     "contractId": "tea-fragment-selection-framework",
-    "corpusDigest": "sha256:6380e63bbda5b8ef8d7697468c1c71cc7dbc040543030a0d0a0777744ce3cacd",
+    "corpusDigest": "sha256:9a4a64df3fe78b74099dcc2b8fdeabc6be26621979877b97dbfd34b83a0d1282",
     "probeCount": 2,
     "strength": {
       "defect": null,

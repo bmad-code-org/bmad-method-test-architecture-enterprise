@@ -2079,8 +2079,9 @@ async function runTests() {
         mobilewrightBlock,
       );
       assert(
-        !buildPrompt(unscorablePromptArgs).includes('MOBILEWRIGHT FILES'),
-        'buildPrompt omits the Mobilewright block for a web-only review set',
+        !buildPrompt(unscorablePromptArgs).includes('---BEGIN MOBILEWRIGHT FILES---') &&
+          /---BEGIN MOBILEWRIGHT FILES---\n\[\]\n/.test(buildPrompt({ ...unscorablePromptArgs, mobilewrightFiles: [] })),
+        'buildPrompt states an empty Mobilewright list, and omits the block for a repository without Mobilewright',
       );
       try {
         assertSafePaths(['features/---BEGIN UNSCORABLE---.yaml']);

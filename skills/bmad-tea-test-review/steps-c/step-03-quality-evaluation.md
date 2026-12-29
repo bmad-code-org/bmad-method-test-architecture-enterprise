@@ -100,6 +100,9 @@ const subagentContext = {
   // score against this rather than an absolute standard, which is what stops
   // "no priority markers" from firing in a repo that never used one.
   convention_baseline: /* from Step 2b */,
+  // The review files that run on a device. From the prompt's MOBILEWRIGHT FILES block when
+  // it has one, else decided per file by criteria-registry.md. Opens C7, H9, M8 and L8.
+  mobilewright_files: /* string[] */,
   config: {
     execution_mode: config.tea_execution_mode || 'auto',  // "auto" | "subagent" | "agent-team" | "sequential"
     capability_probe: parseBooleanFlag(config.tea_capability_probe, true),  // supports booleans and "false"/"true" strings
@@ -223,7 +226,9 @@ resolve. Write all of the following into each worker's launch prompt literally:
 4. `playwright_utils_by_file` including `use_playwright_utils` and `playwright_utils_installed` for each file, and `pactjs_utils_installed`. A worker that cannot
    see them cannot resolve M9, M10 or L9's run-level precondition, and those rows
    vanish from the run the same silent way.
-5. The `run_key` and `timestamp` from section 1, already substituted into the
+5. `mobilewright_files`, even when it is empty. A worker without it has to guess which
+   specs run on a device, and the mobile rows then open on web specs or stay shut.
+6. The `run_key` and `timestamp` from section 1, already substituted into the
    worker's output path. Do not ask a worker to generate either: four workers writing
    four different timestamps produce four paths section 5 will not find, and the
    workflow aborts.

@@ -68,7 +68,7 @@ const VOCABULARIES = {
   },
 };
 // Modules whose exports register tests; a call rooted in any other installed package registers none.
-const TEST_MODULES = new Set(['vitest', '@jest/globals', '@playwright/test']);
+const TEST_MODULES = new Set(['vitest', '@jest/globals', '@playwright/test', '@mobilewright/test']);
 const REGISTRATION_KINDS = new Set(['test', 'suite', 'namespace', 'merge']);
 
 // Track lexical declarations so a shadowed name cannot inherit a test binding.

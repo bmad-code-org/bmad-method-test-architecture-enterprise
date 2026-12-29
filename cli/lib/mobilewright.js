@@ -5,37 +5,37 @@
  * repository can hold both, so neither the filename nor the locators decide it.
  * Two facts do, in this order:
  *
- * 1. Where `test` comes from. A spec that imports `@mobilewright/test`, directly or
- *    through the project's own fixture modules, runs on a device. Relative imports
- *    are followed for that reason: a suite with merged fixtures never names the
- *    package in the spec.
- * 2. When the imports settle nothing (a path alias, an unreadable module), the
- *    runner configuration that collects the file. The deepest `testDir` wins, and
- *    a tie stays web, because a wrong "native" would open review rows that do not
- *    apply.
+ * 1. Where the spec's `test` comes from. The binding is followed through the
+ *    project's own fixture modules, one export at a time: a suite with merged
+ *    fixtures never names the package in the spec, and a shared barrel can export a
+ *    web `test` next to a device helper.
+ * 2. When that trail ends at a module this cannot resolve (a path alias), the runner
+ *    configuration that collects the file. The deepest `testDir` wins, and a tie
+ *    stays web, because a wrong "native" would open review rows that do not apply.
  *
- * Reading files is the whole cost. Nothing here runs project code.
+ * Reading files is the whole cost, and a detector reads each one once. Nothing here
+ * runs project code. The source scanner is the write-time hook's, so the two agree on
+ * what counts as an import.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { moduleImports, stripComments, stripNoise } = require('../../skills/bmad-tea-framework/resources/hooks/tea-enforce.cjs');
+
 const SCRIPT_PATTERN = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SCRIPT_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
-const NATIVE_CONFIG_NAMES = SCRIPT_EXTENSIONS.filter((extension) => !extension.endsWith('x')).map((ext) => `mobilewright.config${ext}`);
-const WEB_CONFIG_NAMES = SCRIPT_EXTENSIONS.filter((extension) => !extension.endsWith('x')).map((ext) => `playwright.config${ext}`);
+const CONFIG_EXTENSIONS = SCRIPT_EXTENSIONS.filter((extension) => !extension.endsWith('x'));
+const NATIVE_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `mobilewright.config${extension}`);
+const WEB_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `playwright.config${extension}`);
 
 const NATIVE_PACKAGES = new Set(['@mobilewright/test', 'mobilewright']);
-const WEB_PACKAGES = new Set(['@playwright/test', 'playwright/test', '@cypress/react', 'cypress']);
+const WEB_PACKAGES = new Set(['@playwright/test', 'playwright/test']);
+// Runners whose tests can sit under a Mobilewright config without belonging to it.
+const OTHER_RUNNERS = new Set(['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test', 'cypress', '@cypress/react']);
 
-// A spec imports a fixtures barrel, the barrel imports the merged fixtures, and the
-// merged fixtures import the runner. Deeper chains fall through to the config check.
-const MAX_IMPORT_DEPTH = 4;
-const MAX_MODULES = 60;
-
-// `import type` is erased, so it says nothing about which runner a file uses.
-const IMPORT_PATTERN =
-  /(?:^|[\n;])\s*(?:import|export)\s+(?!type\b)(?:([\w*\s{},$]+?)\s*from\s*)?['"]([^'"\n]+)['"]|(?:([\w\s{},:$]+)=\s*)?\brequire\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
+// spec -> fixtures barrel -> merged fixtures -> one suite's fixtures -> runner, with room to spare.
+const MAX_HOPS = 12;
 
 function readText(absolutePath) {
   try {
@@ -45,124 +45,215 @@ function readText(absolutePath) {
   }
 }
 
-/**
- * Blank comments and multi-line template literals, so an import written inside either
- * does not count. Other string contents are kept: they are the specifiers.
- */
-function withoutComments(source) {
-  return source.replaceAll(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (match, quote) =>
-    quote && !match.includes('\n') ? match : ' ',
-  );
+function isFile(absolutePath) {
+  try {
+    return fs.statSync(absolutePath).isFile();
+  } catch {
+    return false;
+  }
 }
 
-/** The modules a source file imports at run time, each with the names it takes from them. */
-function importsOf(source) {
-  return [...withoutComments(source).matchAll(IMPORT_PATTERN)].map((match) => ({
-    specifier: match[2] ?? match[4],
-    names: match[1] ?? match[3] ?? '',
-  }));
-}
-
-/**
- * The imports that decide a spec's runner: the ones that supply `test`. A web spec
- * can borrow a helper from a module that also touches Mobilewright, and that helper
- * must not turn it native. A spec that never names `test` keeps every import.
- */
-function runnerImports(source) {
-  const imports = importsOf(source);
-  const suppliers = imports.filter(({ names }) => /\btest\b/.test(names));
-  return suppliers.length > 0 ? suppliers : imports;
+/** Whether `target` is `directory` or sits under it. `path.relative` ignores case on Windows, as its filesystems do. */
+function isInside(directory, target) {
+  const relative = path.relative(directory, target);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 /** The file a relative specifier names, trying the extensions and index files TypeScript would. */
 function resolveRelative(fromFile, specifier) {
   const target = path.resolve(path.dirname(fromFile), specifier);
-  const withoutJs = target.replace(/\.([cm]?)js$/, '');
+  const withoutJs = target.replace(/\.([cm]?)jsx?$/, '');
   const candidates = [
     target,
     ...SCRIPT_EXTENSIONS.map((extension) => `${target}${extension}`),
     ...(withoutJs === target ? [] : SCRIPT_EXTENSIONS.map((extension) => `${withoutJs}${extension}`)),
     ...SCRIPT_EXTENSIONS.map((extension) => path.join(target, `index${extension}`)),
   ];
-  return (
-    candidates.find((candidate) => {
-      if (!SCRIPT_PATTERN.test(candidate)) return false;
-      try {
-        return fs.statSync(candidate).isFile();
-      } catch {
-        return false;
-      }
-    }) ?? null
-  );
+  return candidates.find((candidate) => SCRIPT_PATTERN.test(candidate) && isFile(candidate)) ?? null;
 }
 
 /**
- * Which runner the import graph reaches: 'native', 'web', or null when it reaches
- * neither. Native wins over web at any depth, because merged Mobilewright fixtures
- * import `mergeTests` from `@playwright/test` beside `@mobilewright/test`.
+ * The names whose value a `test` declaration is built from: the head of
+ * `base.extend(...)`, or the arguments of `mergeTests(a, b)`. Names inside an
+ * `extend` body are helpers the fixtures use, and say nothing about the runner.
  */
-function runnerFromImports(absolutePath, projectRoot) {
-  const seen = new Set([absolutePath]);
-  let frontier = [absolutePath];
-  let web = false;
-  for (let depth = 0; depth <= MAX_IMPORT_DEPTH && frontier.length > 0; depth++) {
-    const next = [];
-    for (const file of frontier) {
-      const source = readText(file);
-      if (source === null) continue;
-      for (const { specifier } of file === absolutePath ? runnerImports(source) : importsOf(source)) {
-        if (NATIVE_PACKAGES.has(specifier)) return 'native';
-        if (WEB_PACKAGES.has(specifier)) web = true;
-        if (!specifier.startsWith('.')) continue;
-        const resolved = resolveRelative(file, specifier);
-        if (!resolved || seen.has(resolved) || seen.size >= MAX_MODULES) continue;
-        if (path.relative(projectRoot, resolved).startsWith('..')) continue;
-        seen.add(resolved);
-        next.push(resolved);
-      }
-    }
-    frontier = next;
-  }
-  return web ? 'web' : null;
+function sourcesOfDeclaration(stripped, name) {
+  const escaped = name.replaceAll('$', String.raw`\$`);
+  const declaration = new RegExp(
+    String.raw`(?<![\w$.])(?:const|let|var)\s+${escaped}(?![\w$])[^=;]*=(?![=>])\s*(?:await\s+)?([\w$]+)\s*(\()?`,
+  ).exec(stripped);
+  if (!declaration) return [];
+  if (!declaration[2]) return [declaration[1]];
+  const from = declaration.index + declaration[0].length;
+  const close = stripped.indexOf(')', from);
+  return [...stripped.slice(from, close === -1 ? from : close).matchAll(/(?:^|,)\s*([\w$]+)/g)].map((match) => match[1]);
 }
 
 /**
- * Depth of the deepest directory a config of this kind collects tests from and that
- * holds the file, or -1. A config with no literal `testDir` collects its own directory.
- */
-function claimDepth(absolutePath, projectRoot, configNames) {
-  let deepest = -1;
-  for (let directory = path.dirname(absolutePath); ; directory = path.dirname(directory)) {
-    for (const name of configNames) {
-      const source = readText(path.join(directory, name));
-      if (source === null) continue;
-      const literals = [...withoutComments(source).matchAll(/\btestDir\s*:\s*(['"`])([^'"`$\n]+)\1/g)].map((match) => match[2]);
-      for (const testDir of literals.length > 0 ? literals : ['.']) {
-        const root = path.resolve(directory, testDir);
-        const relative = path.relative(root, absolutePath);
-        if (relative.startsWith('..') || path.isAbsolute(relative)) continue;
-        deepest = Math.max(deepest, root.split(path.sep).length);
-      }
-    }
-    if (directory === projectRoot || directory === path.dirname(directory)) return deepest;
-  }
-}
-
-/**
- * Whether a repo-relative path is a Mobilewright test.
+ * Build a detector for one repository. It caches every module and config it reads, so
+ * asking about each spec of a large suite costs one read per file.
  *
  * @param {string} projectRoot - Repository root.
- * @param {string} filePath - Repo-relative path of a test file.
- * @returns {boolean}
+ * @returns {{ surfaceOf: (filePath: string) => 'native'|'web'|'other', isMobilewrightTest: (filePath: string) => boolean }}
  */
-function isMobilewrightTest(projectRoot, filePath) {
-  if (!SCRIPT_PATTERN.test(filePath)) return false;
+function createSurfaceDetector(projectRoot) {
   const root = path.resolve(projectRoot);
-  const absolutePath = path.resolve(root, filePath);
-  const runner = runnerFromImports(absolutePath, root);
-  if (runner !== null) return runner === 'native';
-  const native = claimDepth(absolutePath, root, NATIVE_CONFIG_NAMES);
-  return native !== -1 && native > claimDepth(absolutePath, root, WEB_CONFIG_NAMES);
+  const modules = new Map();
+  const configs = new Map();
+
+  /** A module's stripped text and run-time imports, or null when it cannot be read. */
+  function moduleOf(file) {
+    if (!modules.has(file)) {
+      const source = readText(file);
+      let parsed = null;
+      if (source !== null) {
+        const stripped = stripNoise(source, 'js', file);
+        parsed = { stripped, imports: moduleImports(stripped, stripComments(source, 'js', 'keep', file)) };
+      }
+      modules.set(file, parsed);
+    }
+    return modules.get(file);
+  }
+
+  /** The runner behind `name` as exported by the module `specifier` names from `fromFile`. */
+  function runnerOfImport(fromFile, specifier, name, seen) {
+    if (specifier === null) return null;
+    if (NATIVE_PACKAGES.has(specifier)) return 'native';
+    if (WEB_PACKAGES.has(specifier)) return 'web';
+    if (OTHER_RUNNERS.has(specifier)) return 'other';
+    if (!specifier.startsWith('.')) return null;
+    const file = resolveRelative(fromFile, specifier);
+    return file && isInside(root, file) ? runnerOfExport(file, name, seen) : null;
+  }
+
+  function runnerOfExport(file, name, seen) {
+    const key = `${file}\0${name}`;
+    if (seen.has(key) || seen.size >= MAX_HOPS * 4) return null;
+    seen.add(key);
+    const parsed = moduleOf(file);
+    if (!parsed) return null;
+    const reexports = parsed.imports.filter(({ keyword }) => keyword === 'export');
+    for (const { specifier, names } of reexports) {
+      const match = names.find(({ local }) => local === name);
+      if (match) return runnerOfImport(file, specifier, match.imported, seen);
+    }
+    // `export { device as test }` renames a local binding on the way out.
+    const renamed = new RegExp(String.raw`(?<![\w$.])export\s*\{[^}]*?([\w$]+)\s+as\s+${name.replaceAll('$', String.raw`\$`)}\s*[,}]`).exec(
+      parsed.stripped,
+    );
+    const byDefault = name === 'default' ? /(?<![\w$.])export\s+default\s+([\w$]+)/.exec(parsed.stripped) : null;
+    const local = runnerOfBinding(file, (byDefault ?? renamed)?.[1] ?? name, seen);
+    if (local) return local;
+    for (const { specifier, names } of reexports) {
+      if (!names.some(({ imported, local: alias }) => imported === '*' && alias === '*')) continue;
+      const runner = runnerOfImport(file, specifier, name, seen);
+      if (runner) return runner;
+    }
+    return null;
+  }
+
+  /** The runner behind a name inside one module: an import, or a declaration built from other names. */
+  function runnerOfBinding(file, name, seen) {
+    const { stripped, imports } = moduleOf(file);
+    for (const { keyword, specifier, names } of imports) {
+      if (keyword === 'export') continue;
+      const match = names.find(({ local }) => local === name);
+      if (match) return runnerOfImport(file, specifier, match.imported, seen);
+    }
+    const key = `${file}\0local\0${name}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const runners = new Set(sourcesOfDeclaration(stripped, name).map((source) => runnerOfBinding(file, source, seen)));
+    // `mergeTests(device, api)` runs on the device whatever its other parts are.
+    return ['native', 'web', 'other'].find((runner) => runners.has(runner)) ?? null;
+  }
+
+  /** The directories a config collects tests from, or none when it computes them. */
+  function testRootsOf(configPath) {
+    if (!configs.has(configPath)) {
+      const source = readText(configPath);
+      let roots = [];
+      if (source !== null) {
+        const stripped = stripNoise(source, 'js', configPath);
+        const code = stripComments(source, 'js', 'keep', configPath);
+        const literals = [...stripped.matchAll(/(?<![\w$.])testDir(?![\w$])\s*:?/g)].map((match) => {
+          const value = /\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`$\n]*)`)/y;
+          value.lastIndex = match.index + match[0].length;
+          const found = value.exec(code);
+          return found ? (found[1] ?? found[2] ?? found[3]) : null;
+        });
+        // No `testDir` at all means the config's own directory. A computed one is unknown,
+        // and guessing "everything below" would claim specs the config never collects.
+        roots = (literals.length > 0 ? literals.filter((literal) => literal !== null) : ['.']).map((testDir) =>
+          path.resolve(path.dirname(configPath), testDir),
+        );
+      }
+      configs.set(configPath, roots);
+    }
+    return configs.get(configPath);
+  }
+
+  /** Depth of the deepest directory a config of this kind collects from that holds the file, or -1. */
+  function claimDepth(file, configNames) {
+    let deepest = -1;
+    for (let directory = path.dirname(file); isInside(root, directory); directory = path.dirname(directory)) {
+      for (const name of configNames) {
+        for (const testRoot of testRootsOf(path.join(directory, name))) {
+          if (isInside(testRoot, file)) deepest = Math.max(deepest, testRoot.split(path.sep).filter(Boolean).length);
+        }
+      }
+      if (directory === path.dirname(directory)) break;
+    }
+    return deepest;
+  }
+
+  function surfaceOf(filePath) {
+    if (!SCRIPT_PATTERN.test(filePath)) return 'other';
+    const file = path.resolve(root, filePath);
+    const parsed = moduleOf(file);
+    if (!parsed) return 'other';
+    const suppliers = parsed.imports
+      .filter(({ keyword }) => keyword !== 'export')
+      .flatMap(({ specifier, names }) =>
+        names
+          .filter(({ imported, local }) => imported === 'test' || local === 'test' || (imported === '*' && NATIVE_PACKAGES.has(specifier)))
+          .map(({ imported }) => ({ specifier, name: imported })),
+      );
+    // Neither Playwright nor Mobilewright has a global `test`, so a spec that never
+    // imports one runs somewhere else.
+    if (suppliers.length === 0) return 'other';
+    const runners = new Set(suppliers.map(({ specifier, name }) => runnerOfImport(file, specifier, name, new Set())));
+    const known = ['native', 'web', 'other'].find((runner) => runners.has(runner));
+    if (known) return known;
+    const native = claimDepth(file, NATIVE_CONFIG_NAMES);
+    const web = claimDepth(file, WEB_CONFIG_NAMES);
+    if (native === -1 && web === -1) return 'other';
+    return native > web ? 'native' : 'web';
+  }
+
+  const surfaces = new Map();
+  const cached = (filePath) => {
+    if (!surfaces.has(filePath)) surfaces.set(filePath, surfaceOf(filePath));
+    return surfaces.get(filePath);
+  };
+  return { surfaceOf: cached, isMobilewrightTest: (filePath) => cached(filePath) === 'native' };
 }
 
-module.exports = { isMobilewrightTest };
+/**
+ * Whether the repository uses Mobilewright at all: a config file, or a manifest that
+ * names the package. Most repositories do not, and this keeps them from paying for a
+ * scan of every spec.
+ *
+ * @param {string} projectRoot - Repository root.
+ * @param {string[]} files - Repo-relative paths of the repository's files.
+ */
+function usesMobilewright(projectRoot, files) {
+  const configNames = new Set(NATIVE_CONFIG_NAMES);
+  return files.some((file) => {
+    const name = path.posix.basename(file.replaceAll('\\', '/'));
+    if (configNames.has(name)) return true;
+    return name === 'package.json' && /"(?:@mobilewright\/test|mobilewright)"\s*:/.test(readText(path.join(projectRoot, file)) ?? '');
+  });
+}
+
+module.exports = { createSurfaceDetector, usesMobilewright };

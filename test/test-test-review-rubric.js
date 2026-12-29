@@ -139,7 +139,7 @@ section('test names are not scored', () => {
 // Reports from different rubrics are not comparable, so a change to what the
 // rubric scores must move the version. This digest covers the registry's row table
 // and the template's bonus ledger; the failure message says what to bump.
-const RUBRIC_DIGEST = '14820227f4505d9c';
+const RUBRIC_DIGEST = 'b0bdc8a701baeef2';
 const rubricDigest = () => {
   const rows = registry
     .split('\n')

@@ -363,7 +363,7 @@ await expect(screen.getByTestId('slot-tab-morning')).not.toBeSelected();
 **Key points**:
 
 - **Prefer asserting a change over asserting a state.** Where a single state is all you have, pick an input whose expected result differs from the app's default.
-- **Absence needs a presence first.** `not.toBeVisible()`, `toBeHidden()`, and `waitFor({ state: 'hidden' })` pass when no element matches, so a misspelled test id passes too. Assert that the element is visible, act, then assert that it left.
+- **Absence needs a presence first.** `not.toBeVisible()`, `toBeHidden()`, `toHaveCount(0)`, and `waitFor({ state: 'hidden' })` pass when no element matches, so a misspelled test id passes too. Assert that the element is visible, act, then assert that it left.
 - `toBeEnabled`, `toBeSelected`, `toBeChecked`, and `toBeFocused` require the element to exist, also when negated, so `not.toBeSelected()` is a real check.
 - **Choose a deterministic input.** A link whose result depends on the clock or a forecast cannot be asserted without freezing it. Pick a fixed value that takes the same code path.
 
