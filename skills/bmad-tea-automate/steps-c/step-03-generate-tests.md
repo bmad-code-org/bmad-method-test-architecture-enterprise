@@ -212,7 +212,7 @@ const runMobile = !apiOnly && detected_stack === 'mobile';
 
 Subagent A still launches for `mobile`: a mobile app has an HTTP boundary, and
 `mobile-test-strategy.md` puts most coverage below the device level. A run that
-generates only device flows has misread the level framework.
+generates only device tests has misread the level framework.
 
 ### 3A. Runtime-Managed Parallelism
 
@@ -250,7 +250,7 @@ The non-negotiable substitutions:
 
 `auth-session`, `network-recorder`, `webhook`, and `burn-in` are recommended rather than required: they need project wiring. Propose them and name the wiring; never silently emit the vanilla equivalent instead.
 
-This contract does not apply to Maestro flows (3B-mobile), Cypress suites, or backend suites in pytest, JUnit, Go test, xUnit, or RSpec.
+This contract does not apply to Mobilewright tests (3B-mobile; `mobilewright-tests.md` covers Playwright Utils on a device), Cypress suites, or backend suites in pytest, JUnit, Go test, xUnit, or RSpec.
 
 For JS/TS Playwright Test with `use_playwright_utils` set to `false`, workers follow `fixture-architecture.md` and `network-first.md` for both principle and mechanism.
 
@@ -425,7 +425,7 @@ The aggregate step expects both outputs to include `success`, but the payload sh
 
 - `step-03b-subagent-e2e.md` output includes `success`, `subagent`, `tests`, `fixture_needs`, `knowledge_fragments_used`, `test_count`, and `summary`.
 - `step-03b-subagent-backend.md` output includes `success`, `subagent`, `subagentType`, `testsGenerated`, `coverageSummary` (with `fixtureNeeds`), `status`, `knowledge_fragments_used`, and `summary`.
-- `step-03b-subagent-mobile.md` output includes `success` (required boolean), follows the backend shape (`subagentType`, `testsGenerated`, `coverageSummary`), and adds a `level` field per generated file (`device-flow`, `subflow`, `unit`, `component`) plus `assumptions`. Subflows are counted separately from device flows, so never sum them into a test count.
+- `step-03b-subagent-mobile.md` output includes `success` (required boolean), follows the backend shape (`subagentType`, `testsGenerated`, `coverageSummary`), and adds a `level` field per generated file (`device-flow`, `support`, `unit`, `component`) plus `assumptions`. Support files are counted separately from device tests, so never sum them into a test count.
 
 The aggregate step reads only the dispatched roles’ outputs and must use the matching schema per subagent type.
 

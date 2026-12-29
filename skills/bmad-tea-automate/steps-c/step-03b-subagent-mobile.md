@@ -1,6 +1,6 @@
 ---
 name: 'step-03b-subagent-mobile'
-description: 'Subagent: Generate mobile tests only (Maestro device flows plus unit/component)'
+description: 'Subagent: Generate mobile tests only (Mobilewright device tests plus unit/component)'
 subagent: true
 outputFile: '/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}.json'
 ---
@@ -14,24 +14,24 @@ This is an **isolated subagent** running in parallel with API test generation.
 **What you have from parent workflow:**
 
 - Target features/journeys identified in Step 2
-- Knowledge fragments loaded: `mobile-test-strategy`, `maestro-flows`, `mobile-ci-device-lab`, `test-levels-framework`, `test-priorities-matrix`, `test-quality`
+- Knowledge fragments loaded: `mobile-test-strategy`, `mobilewright-tests`, `mobile-ci-device-lab`, `test-levels-framework`, `test-priorities-matrix`, `test-quality`
 - Config: test framework, detected stack type (`mobile`)
 - Coverage plan: which journeys need coverage and at which level
 
-**Your task:** Generate mobile tests ONLY. Device flows in Maestro, plus unit and component tests in the app's own framework.
+**Your task:** Generate mobile tests ONLY. Device tests in Mobilewright, plus unit and component tests in the app's own framework.
 
 ---
 
 ## MANDATORY EXECUTION RULES
 
 - Read this entire subagent file before acting
-- Apply the level framework BEFORE generating anything: most coverage does not belong in a device flow
+- Apply the level framework BEFORE generating anything: most coverage does not belong on a device
 - Output structured JSON to temp file using the subagent output schema contract
-- Follow `maestro-flows.md` patterns exactly; a flow that violates them is a defect you authored
+- Follow `mobilewright-tests.md` patterns exactly; a test that violates them is a defect you authored
 - Do NOT generate API endpoint tests (that's subagent 3A)
-- Do NOT generate browser E2E tests; a device flow has no DOM and no request interceptor
-- Do NOT run flows (that's step 4), and never assume a simulator is booted
-- Do NOT generate fixtures yet (that's step 3C aggregation)
+- Do NOT generate browser E2E tests; a device test has no `page`, no `page.route`, and no `storageState`
+- Do NOT run device tests (that's step 4), and never assume a simulator is booted
+- Do NOT generate data fixtures or factories yet (that's step 3C aggregation). A shared device sequence such as sign-in is a `support` file and belongs in this output
 
 ---
 
@@ -58,32 +58,37 @@ Keep at **unit or component** level:
 - Error copy and empty states
 - API error mapping
 
-**Duplicate coverage guard:** before emitting a flow, state which cheaper level could not have covered it. If you cannot name one, it does not belong in a flow.
+**Duplicate coverage guard:** before emitting a device test, state which cheaper level could not have covered it. If you cannot name one, it does not belong on a device.
 
 ### 2. Detect the App's Frameworks
 
 From `config.test_framework` and project manifests:
 
-- **React Native / Expo**: Maestro for flows; Jest or Vitest with React Native Testing Library for unit and component
-- **Native iOS**: Maestro for flows; XCTest for unit
-- **Native Android**: Maestro for flows; JUnit plus Robolectric for unit, instrumented tests only where required
-- **Flutter**: Maestro for flows; `flutter test` for unit and widget tests
+- **React Native / Expo**: Mobilewright for device tests; Jest or Vitest with React Native Testing Library for unit and component
+- **Native iOS**: Mobilewright for device tests; XCTest for unit
+- **Native Android**: Mobilewright for device tests; JUnit plus Robolectric for unit, instrumented tests only where required
+- **Flutter**: Mobilewright for device tests; `flutter test` for unit and widget tests
 
-### 3. Generate Maestro Flows
+### 3. Generate Mobilewright Tests
 
-Every generated flow must satisfy the `maestro-flows.md` checklist:
+Resolve the suite from its config first. `{mobilewright_root}` is the directory that holds `mobilewright.config.*`, and specs go in its `testDir`. Never write a device test into the web suite's `testDir`: `playwright test` would collect it.
 
-- `clearState` before `launchApp` for top-level `device-flow` entries (omit `clearState` and `launchApp` in `subflow` entries like `subflows/login.yaml` invoked via `runFlow` so they do not reset or relaunch the app mid-journey)
-- Accessibility-id selectors first; `text` only when no id exists; scoped relations for repeated labels
-- No bare `index:` and no `point:` coordinates
-- `extendedWaitUntil` on a named condition with an explicit timeout, never `sleep`
-- At least one `assertVisible` / `assertNotVisible` / `assertTrue` on the destination state, and it must be able to fail: never put `optional: true` on the assertion that carries the flow's outcome (registry row C7)
-- Every command used on both platforms is documented for both, or split by `runFlow: when: platform:`. `back` is Android and Web only and no-ops on iOS while reporting success, and `hideKeyboard` on Android is the system back key, which dismisses an open React Native modal
-- `${ENV_VAR}` for every credential, never a literal
-- One user journey per file, shared setup extracted to `{maestro_root}/subflows/` (where `{maestro_root}` is the resolved Maestro root: `maestro/` or `.maestro/`)
-- A `P0`-`P3` tag matching the priority the coverage plan assigned
+Every generated test must satisfy the `mobilewright-tests.md` checklist:
 
-**Confidence gate:** if you cannot determine an element's accessibility id from the source, do not invent one. Record it as an unknown in `assumptions` and mark the flow as needing an id, per `confidence-gate.md`.
+- `test` and `expect` come from the suite's own fixtures module when it has one, and from `@mobilewright/test` otherwise. Never import them from `@playwright/test`
+- App data cleared with `app.clearData()` and a relaunch, or a fresh account, wherever the test depends on persisted state. The relaunch between tests keeps the data
+- `getByTestId` first, then role with a name, then label; scope repeated labels to their parent. There is no strict mode, so an ambiguous locator taps the first match in silence (registry row L8)
+- No `.nth()`, `.first()`, `.last()`, and no coordinates (row M8)
+- `scrollIntoViewIfNeeded()` before acting on or asserting anything that can sit below the fold
+- Waits are `expect(locator)` with an explicit `timeout` where the default is too short, never a sleep
+- At least one `expect(locator)` on the destination state, and it must be able to fail: no discarded `isVisible()`, and no absence assertion without a presence assertion before it (row C7)
+- Platform differences branch on the `platform` fixture. `screen.goBack()` is for Android; on iOS tap the app's own control
+- `process.env` for every credential, never a literal, and `{ mask: true }` on every secret `fill()` (row H9)
+- One user journey per test, shared setup in a fixture under `{mobilewright_root}/support/`
+- A `@P0`-`@P3` tag matching the priority the coverage plan assigned
+- Only API that the installed version has. Check its types before using `device.route()` or any other recent addition
+
+**Confidence gate:** if you cannot determine an element's accessibility id from the source, do not invent one. Record it as an unknown in `assumptions` and mark the test as needing an id, per `confidence-gate.md`.
 
 ### 4. Generate Unit and Component Tests
 
@@ -93,9 +98,9 @@ Cover everything the level framework kept below the device layer, using the app'
 
 Identify what the suite needs but do not create it yet:
 
-- Subflows (login, onboarding dismissal, seed navigation)
+- Support fixtures (sign-in, onboarding dismissal, seed navigation)
 - Test accounts and how they are provisioned per run
-- Backend seed or stub required for a deterministic flow
+- Backend seed or stub required for a deterministic test
 - Device or emulator preconditions (locale, permissions pre-grant, network condition)
 
 ---
@@ -112,20 +117,20 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
   "success": true,
   "testsGenerated": [
     {
-      "suite_id": "maestro",
-      "file": "maestro/checkout-happy-path.yaml",
-      "content": "[full flow content]",
+      "suite_id": "mobilewright",
+      "file": "mobilewright/tests/checkout.spec.ts",
+      "content": "[full spec content]",
       "level": "device-flow",
       "description": "Checkout with a saved card",
       "cheaperLevelRuledOut": "component tests cannot exercise the payment sheet the OS presents",
       "priority_coverage": { "P0": 1, "P1": 0, "P2": 0, "P3": 0 }
     },
     {
-      "suite_id": "maestro",
-      "file": "maestro/subflows/login.yaml",
-      "content": "[full subflow content]",
-      "level": "subflow",
-      "description": "Reusable login sequence",
+      "suite_id": "mobilewright",
+      "file": "mobilewright/support/fixtures.ts",
+      "content": "[full fixtures content]",
+      "level": "support",
+      "description": "Signed-in fixture",
       "priority_coverage": { "P0": 0, "P1": 0, "P2": 0, "P3": 0 }
     },
     {
@@ -139,15 +144,15 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
   ],
   "coverageSummary": {
     "deviceFlows": 1,
-    "subflows": 1,
+    "supportFiles": 1,
     "unitTests": 1,
     "componentTests": 0,
     "fixtureNeeds": [
-      { "file": "maestro/checkout-happy-path.yaml", "name": "test account provisioning per run" },
-      { "file": "maestro/checkout-happy-path.yaml", "name": "backend seed for a saved card" }
+      { "file": "mobilewright/tests/checkout.spec.ts", "name": "test account provisioning per run" },
+      { "file": "mobilewright/tests/checkout.spec.ts", "name": "backend seed for a saved card" }
     ]
   },
-  "assumptions": ["checkout_submit_button accessibility id not found in source; flow needs the id added"]
+  "assumptions": ["checkout-submit test id not found in source; the test needs it added"]
 }
 ```
 
@@ -161,7 +166,7 @@ If test generation fails, write a failure payload to the same file path:
 }
 ```
 
-`subflows` are counted separately from `deviceFlows` on purpose: shared setup is not a test, and folding it into the flow count inflates the coverage number.
+`supportFiles` are counted separately from `deviceFlows` on purpose: shared setup is not a test, and folding it into the test count inflates the coverage number.
 
 ---
 

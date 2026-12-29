@@ -69,17 +69,19 @@ Select the framework matching the project language:
 
 **If {detected_stack} is `mobile` (native app on a simulator, emulator, or device):**
 
-Default to **Maestro** for device-level flows.
+Default to **Mobilewright** for device-level tests.
 
-**Maestro recommended when:**
+**Mobilewright recommended when:**
 
-- Declarative flows readable by the whole team are worth more than programmable test code
-- The app is React Native, Expo, Flutter, or native and needs one tool across iOS and Android
-- CI runs on emulators and needs built-in retry and artifact capture
+- The app is React Native, Expo, Flutter, or native and needs one suite across iOS and Android
+- The team writes TypeScript or JavaScript, or already uses Playwright: the runner, fixtures, tags, projects, and reports are the same
+- The team can produce an installable build of the app (an APK, or an iOS simulator build). Expo Go is not one
 
-**Consider Appium instead when:** the suite must drive the app through an existing WebDriver grid, or the team already owns substantial Appium infrastructure. TEA scaffolds Maestro; an Appium suite is configured as `other`.
+**Requirements to state before choosing it:** Node.js 22.12 or newer, a booted simulator, emulator, or connected device, and an app build with accessibility identifiers.
 
-Mobile is not only device flows. Also select the unit and component framework for the app's language (Jest or Vitest for React Native and Expo, XCTest for native iOS, JUnit for native Android, `flutter test` for Flutter), because the level framework in `mobile-test-strategy.md` puts 80% of the coverage below the device level. When both mobile and backend surfaces are detected, also retain the backend framework selection for the backend service.
+**Consider Appium instead when:** the suite must drive the app through an existing WebDriver grid, or the team already owns substantial Appium infrastructure. TEA scaffolds Mobilewright; an Appium suite is configured as `other`.
+
+Mobile is not only device tests. Also select the unit and component framework for the app's language (Jest or Vitest for React Native and Expo, XCTest for native iOS, JUnit for native Android, `flutter test` for Flutter), because the level framework in `mobile-test-strategy.md` puts 80% of the coverage below the device level. When both mobile and backend surfaces are detected, also retain the backend framework selection for the backend service.
 
 **If {detected_stack} is `fullstack`:**
 

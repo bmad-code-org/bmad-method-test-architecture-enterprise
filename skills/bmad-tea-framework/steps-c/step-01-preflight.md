@@ -45,7 +45,7 @@ Verify the project is ready for framework scaffolding and gather key context.
 **Auto-Detection Algorithm** (when `test_stack_type` is `"auto"` or not configured):
 
 - Scan `{project-root}` for project manifests:
-  - **Mobile indicators**: `.maestro/` or `maestro/` flow directory, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`/`*.xcworkspace`, `pubspec.yaml`
+  - **Mobile indicators**: `mobilewright.config.*`, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`/`*.xcworkspace`, `pubspec.yaml`
   - **Frontend indicators**: `package.json` with react/vue/angular/next dependencies, `playwright.config.*`, `vite.config.*`, `webpack.config.*`
   - **Backend indicators**: `pyproject.toml`, `pom.xml`/`build.gradle`, `go.mod`, `*.csproj`/`*.sln`, `Gemfile`, `Cargo.toml`
   - **Check mobile first.** A React Native or Expo project carries `package.json` with react and misdetects as `frontend` otherwise.
@@ -68,7 +68,7 @@ Store result as `{detected_stack}` = `frontend` | `backend` | `fullstack` | `mob
 **If {detected_stack} is `mobile`:**
 
 - App manifest exists (`app.json`, `app.config.*`, `android/app/build.gradle`, `*.xcodeproj`/`*.xcworkspace`, `pubspec.yaml`)
-- Recognize existing Maestro (`maestro/`, `.maestro/`) or Appium configuration if present
+- Recognize an existing Mobilewright (`mobilewright.config.*`) or Appium configuration if present. A `playwright.config.*` in the same repository belongs to the web suite; leave it in place
 
 **If {detected_stack} is `backend` or `fullstack`:**
 

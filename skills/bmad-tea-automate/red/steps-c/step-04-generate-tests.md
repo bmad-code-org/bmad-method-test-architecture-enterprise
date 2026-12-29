@@ -224,7 +224,7 @@ The non-negotiable substitutions:
 
 The endpoints and selectors do not exist yet in the red phase. That is a reason to apply `confidence-gate.md` and stop to ask, not a reason to fall back to vanilla shapes.
 
-This contract does not apply to Cypress suites, Maestro flows, or Pact/Vitest contract artifacts.
+This contract does not apply to Cypress suites, Mobilewright tests, or Pact/Vitest contract artifacts.
 
 ---
 
