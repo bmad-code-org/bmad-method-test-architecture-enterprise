@@ -13,15 +13,13 @@
  *    configuration that collects the file. The deepest `testDir` wins, and a tie
  *    stays web, because a wrong "native" would open review rows that do not apply.
  *
- * Reading files is the whole cost, and a detector reads each one once. Nothing here
- * runs project code. The source scanner is the write-time hook's, so the two agree on
- * what counts as an import.
+ * Each file is parsed once per detector, so a commented-out import, a string, or a
+ * regex cannot pass for a real one. Nothing here runs project code.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
-
-const { moduleImports, stripComments, stripNoise } = require('../../skills/bmad-tea-framework/resources/hooks/tea-enforce.cjs');
+const { parse } = require('@babel/parser');
 
 const SCRIPT_PATTERN = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SCRIPT_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
@@ -34,8 +32,8 @@ const WEB_PACKAGES = new Set(['@playwright/test', 'playwright/test']);
 // Runners whose tests can sit under a Mobilewright config without belonging to it.
 const OTHER_RUNNERS = new Set(['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test', 'cypress', '@cypress/react']);
 
-// spec -> fixtures barrel -> merged fixtures -> one suite's fixtures -> runner, with room to spare.
-const MAX_HOPS = 12;
+// `mergeTests(device, api)` runs on the device whatever its other parts are.
+const strongest = (runners) => ['native', 'web', 'other'].find((runner) => runners.has(runner)) ?? null;
 
 function readText(absolutePath) {
   try {
@@ -62,7 +60,7 @@ function isInside(directory, target) {
 /** The file a relative specifier names, trying the extensions and index files TypeScript would. */
 function resolveRelative(fromFile, specifier) {
   const target = path.resolve(path.dirname(fromFile), specifier);
-  const withoutJs = target.replace(/\.([cm]?)jsx?$/, '');
+  const withoutJs = target.replace(/\.[cm]?jsx?$/, '');
   const candidates = [
     target,
     ...SCRIPT_EXTENSIONS.map((extension) => `${target}${extension}`),
@@ -72,21 +70,136 @@ function resolveRelative(fromFile, specifier) {
   return candidates.find((candidate) => SCRIPT_PATTERN.test(candidate) && isFile(candidate)) ?? null;
 }
 
+/** Parse JavaScript or TypeScript, or return null when the file is unreadable or not valid. */
+function parseSource(file) {
+  const source = readText(file);
+  if (source === null) return null;
+  // `<T>value` is a cast in a .ts file and JSX everywhere else.
+  const syntax = /\.[cm]?ts$/.test(file) ? [] : ['jsx'];
+  try {
+    return parse(source, { sourceType: 'unambiguous', errorRecovery: true, plugins: [...syntax, 'typescript', 'decorators'] }).program;
+  } catch {
+    return null;
+  }
+}
+
+/** A plain string: a quoted literal, or a template with nothing interpolated. */
+function stringOf(node) {
+  if (node?.type === 'StringLiteral') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+  return null;
+}
+
+/** The text of an identifier, or of the string literal that may stand in its place. */
+const nameOf = (node) => node?.name ?? node?.value ?? null;
+
+/** The specifier of `require('x')` or `await import('x')`, or null for anything else. */
+function loadedModule(node) {
+  const call = node?.type === 'AwaitExpression' ? node.argument : node;
+  if (call?.type !== 'CallExpression' || (call.callee.name !== 'require' && call.callee.type !== 'Import')) return null;
+  return stringOf(call.arguments[0]);
+}
+
 /**
- * The names whose value a `test` declaration is built from: the head of
- * `base.extend(...)`, or the arguments of `mergeTests(a, b)`. Names inside an
- * `extend` body are helpers the fixtures use, and say nothing about the runner.
+ * The names a `test` value is built from: the head of `base.extend(...)`, or the
+ * arguments of `mergeTests(a, b)`. Names inside an `extend` body are helpers the
+ * fixtures use, and say nothing about the runner.
  */
-function sourcesOfDeclaration(stripped, name) {
-  const escaped = name.replaceAll('$', String.raw`\$`);
-  const declaration = new RegExp(
-    String.raw`(?<![\w$.])(?:const|let|var)\s+${escaped}(?![\w$])[^=;]*=(?![=>])\s*(?:await\s+)?([\w$]+)\s*(\()?`,
-  ).exec(stripped);
-  if (!declaration) return [];
-  if (!declaration[2]) return [declaration[1]];
-  const from = declaration.index + declaration[0].length;
-  const close = stripped.indexOf(')', from);
-  return [...stripped.slice(from, close === -1 ? from : close).matchAll(/(?:^|,)\s*([\w$]+)/g)].map((match) => match[1]);
+function sourcesOf(node) {
+  switch (node?.type) {
+    case 'Identifier': {
+      return [node.name];
+    }
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSNonNullExpression': {
+      return sourcesOf(node.expression);
+    }
+    case 'MemberExpression': {
+      return sourcesOf(node.object);
+    }
+    case 'CallExpression': {
+      return node.callee.type === 'MemberExpression' ? sourcesOf(node.callee) : node.arguments.flatMap((argument) => sourcesOf(argument));
+    }
+    default: {
+      return [];
+    }
+  }
+}
+
+/**
+ * What a module binds and exports at its top level:
+ * - `imports`: local name to `{ specifier, name }`
+ * - `values`: local name to the names its initializer is built from
+ * - `exports`: exported name to `{ specifier, name }` or `{ local }`
+ * - `stars`: the specifiers of `export * from`
+ */
+function describeModule(program) {
+  const module = { imports: new Map(), values: new Map(), exports: new Map(), stars: [] };
+  const declare = (declaration, exported) => {
+    if (declaration?.type !== 'VariableDeclaration') return;
+    for (const { id, init } of declaration.declarations) {
+      const specifier = loadedModule(init);
+      if (id.type === 'Identifier') {
+        if (specifier === null) module.values.set(id.name, sourcesOf(init));
+        else module.imports.set(id.name, { specifier, name: '*' });
+        if (exported) module.exports.set(id.name, { local: id.name });
+      } else if (id.type === 'ObjectPattern' && specifier !== null) {
+        for (const { key, value } of id.properties) {
+          if (value?.type === 'Identifier') module.imports.set(value.name, { specifier, name: nameOf(key) });
+        }
+      }
+    }
+  };
+  for (const node of program.body) {
+    // `import type` and `export type` are erased, so they say nothing about the runner.
+    if (node.importKind === 'type' || node.exportKind === 'type') continue;
+    switch (node.type) {
+      case 'ImportDeclaration': {
+        for (const item of node.specifiers) {
+          if (item.importKind === 'type') continue;
+          const name = { ImportDefaultSpecifier: 'default', ImportNamespaceSpecifier: '*' }[item.type] ?? nameOf(item.imported);
+          module.imports.set(item.local.name, { specifier: node.source.value, name });
+        }
+        break;
+      }
+      case 'ExportAllDeclaration': {
+        module.stars.push(node.source.value);
+        break;
+      }
+      case 'ExportNamedDeclaration': {
+        declare(node.declaration, true);
+        for (const item of node.specifiers) {
+          if (item.exportKind === 'type') continue;
+          const name = item.type === 'ExportNamespaceSpecifier' ? '*' : nameOf(item.local);
+          module.exports.set(nameOf(item.exported), node.source ? { specifier: node.source.value, name } : { local: name });
+        }
+        break;
+      }
+      case 'ExportDefaultDeclaration': {
+        module.values.set('*default*', sourcesOf(node.declaration));
+        module.exports.set('default', { local: '*default*' });
+        break;
+      }
+      default: {
+        declare(node, false);
+      }
+    }
+  }
+  return module;
+}
+
+/** Every value a config gives to a `testDir` property, null for one that is computed. */
+function testDirsOf(program) {
+  const found = [];
+  const visit = (node) => {
+    if (node.type === 'ObjectProperty' && !node.computed && nameOf(node.key) === 'testDir') found.push(stringOf(node.value));
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) if (typeof child?.type === 'string') visit(child);
+    }
+  };
+  visit(program);
+  return found;
 }
 
 /**
@@ -100,24 +213,18 @@ function createSurfaceDetector(projectRoot) {
   const root = path.resolve(projectRoot);
   const modules = new Map();
   const configs = new Map();
+  const surfaces = new Map();
 
-  /** A module's stripped text and run-time imports, or null when it cannot be read. */
   function moduleOf(file) {
     if (!modules.has(file)) {
-      const source = readText(file);
-      let parsed = null;
-      if (source !== null) {
-        const stripped = stripNoise(source, 'js', file);
-        parsed = { stripped, imports: moduleImports(stripped, stripComments(source, 'js', 'keep', file)) };
-      }
-      modules.set(file, parsed);
+      const program = parseSource(file);
+      modules.set(file, program && describeModule(program));
     }
     return modules.get(file);
   }
 
   /** The runner behind `name` as exported by the module `specifier` names from `fromFile`. */
-  function runnerOfImport(fromFile, specifier, name, seen) {
-    if (specifier === null) return null;
+  function runnerOfImport(fromFile, { specifier, name }, seen) {
     if (NATIVE_PACKAGES.has(specifier)) return 'native';
     if (WEB_PACKAGES.has(specifier)) return 'web';
     if (OTHER_RUNNERS.has(specifier)) return 'other';
@@ -127,68 +234,45 @@ function createSurfaceDetector(projectRoot) {
   }
 
   function runnerOfExport(file, name, seen) {
-    const key = `${file}\0${name}`;
-    if (seen.has(key) || seen.size >= MAX_HOPS * 4) return null;
+    const module = moduleOf(file);
+    const key = `${file}\0export\0${name}`;
+    if (!module || seen.has(key)) return null;
     seen.add(key);
-    const parsed = moduleOf(file);
-    if (!parsed) return null;
-    const reexports = parsed.imports.filter(({ keyword }) => keyword === 'export');
-    for (const { specifier, names } of reexports) {
-      const match = names.find(({ local }) => local === name);
-      if (match) return runnerOfImport(file, specifier, match.imported, seen);
-    }
-    // `export { device as test }` renames a local binding on the way out.
-    const renamed = new RegExp(String.raw`(?<![\w$.])export\s*\{[^}]*?([\w$]+)\s+as\s+${name.replaceAll('$', String.raw`\$`)}\s*[,}]`).exec(
-      parsed.stripped,
-    );
-    const byDefault = name === 'default' ? /(?<![\w$.])export\s+default\s+([\w$]+)/.exec(parsed.stripped) : null;
-    const local = runnerOfBinding(file, (byDefault ?? renamed)?.[1] ?? name, seen);
+    const exported = module.exports.get(name);
+    if (exported?.specifier) return runnerOfImport(file, exported, seen);
+    // CommonJS exports are not tracked, so an unexported name is looked up as a local one.
+    const local = runnerOfBinding(file, exported?.local ?? name, seen);
     if (local) return local;
-    for (const { specifier, names } of reexports) {
-      if (!names.some(({ imported, local: alias }) => imported === '*' && alias === '*')) continue;
-      const runner = runnerOfImport(file, specifier, name, seen);
+    for (const specifier of module.stars) {
+      const runner = runnerOfImport(file, { specifier, name }, seen);
       if (runner) return runner;
     }
     return null;
   }
 
-  /** The runner behind a name inside one module: an import, or a declaration built from other names. */
+  /** The runner behind a name inside one module: an import, or a value built from other names. */
   function runnerOfBinding(file, name, seen) {
-    const { stripped, imports } = moduleOf(file);
-    for (const { keyword, specifier, names } of imports) {
-      if (keyword === 'export') continue;
-      const match = names.find(({ local }) => local === name);
-      if (match) return runnerOfImport(file, specifier, match.imported, seen);
-    }
+    const module = moduleOf(file);
+    const imported = module.imports.get(name);
+    if (imported) return runnerOfImport(file, imported, seen);
     const key = `${file}\0local\0${name}`;
     if (seen.has(key)) return null;
     seen.add(key);
-    const runners = new Set(sourcesOfDeclaration(stripped, name).map((source) => runnerOfBinding(file, source, seen)));
-    // `mergeTests(device, api)` runs on the device whatever its other parts are.
-    return ['native', 'web', 'other'].find((runner) => runners.has(runner)) ?? null;
+    return strongest(new Set((module.values.get(name) ?? []).map((source) => runnerOfBinding(file, source, seen))));
   }
 
   /** The directories a config collects tests from, or none when it computes them. */
   function testRootsOf(configPath) {
     if (!configs.has(configPath)) {
-      const source = readText(configPath);
-      let roots = [];
-      if (source !== null) {
-        const stripped = stripNoise(source, 'js', configPath);
-        const code = stripComments(source, 'js', 'keep', configPath);
-        const literals = [...stripped.matchAll(/(?<![\w$.])testDir(?![\w$])\s*:?/g)].map((match) => {
-          const value = /\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`$\n]*)`)/y;
-          value.lastIndex = match.index + match[0].length;
-          const found = value.exec(code);
-          return found ? (found[1] ?? found[2] ?? found[3]) : null;
-        });
-        // No `testDir` at all means the config's own directory. A computed one is unknown,
-        // and guessing "everything below" would claim specs the config never collects.
-        roots = (literals.length > 0 ? literals.filter((literal) => literal !== null) : ['.']).map((testDir) =>
-          path.resolve(path.dirname(configPath), testDir),
-        );
-      }
-      configs.set(configPath, roots);
+      const program = parseSource(configPath);
+      const testDirs = program ? testDirsOf(program) : [];
+      // No `testDir` at all means the config's own directory. A computed one is unknown,
+      // and guessing "everything below" would claim specs the config never collects.
+      const known = program && testDirs.length === 0 ? ['.'] : testDirs.filter((testDir) => testDir !== null);
+      configs.set(
+        configPath,
+        known.map((testDir) => path.resolve(path.dirname(configPath), testDir)),
+      );
     }
     return configs.get(configPath);
   }
@@ -197,33 +281,26 @@ function createSurfaceDetector(projectRoot) {
   function claimDepth(file, configNames) {
     let deepest = -1;
     for (let directory = path.dirname(file); isInside(root, directory); directory = path.dirname(directory)) {
-      for (const name of configNames) {
-        for (const testRoot of testRootsOf(path.join(directory, name))) {
-          if (isInside(testRoot, file)) deepest = Math.max(deepest, testRoot.split(path.sep).filter(Boolean).length);
-        }
+      for (const testRoot of configNames.flatMap((name) => testRootsOf(path.join(directory, name)))) {
+        if (isInside(testRoot, file)) deepest = Math.max(deepest, testRoot.split(path.sep).filter(Boolean).length);
       }
       if (directory === path.dirname(directory)) break;
     }
     return deepest;
   }
 
-  function surfaceOf(filePath) {
+  function detect(filePath) {
     if (!SCRIPT_PATTERN.test(filePath)) return 'other';
     const file = path.resolve(root, filePath);
-    const parsed = moduleOf(file);
-    if (!parsed) return 'other';
-    const suppliers = parsed.imports
-      .filter(({ keyword }) => keyword !== 'export')
-      .flatMap(({ specifier, names }) =>
-        names
-          .filter(({ imported, local }) => imported === 'test' || local === 'test' || (imported === '*' && NATIVE_PACKAGES.has(specifier)))
-          .map(({ imported }) => ({ specifier, name: imported })),
-      );
+    const module = moduleOf(file);
+    if (!module) return 'other';
+    const suppliers = [...module.imports].filter(
+      ([local, { specifier, name }]) => name === 'test' || local === 'test' || (name === '*' && NATIVE_PACKAGES.has(specifier)),
+    );
     // Neither Playwright nor Mobilewright has a global `test`, so a spec that never
     // imports one runs somewhere else.
     if (suppliers.length === 0) return 'other';
-    const runners = new Set(suppliers.map(({ specifier, name }) => runnerOfImport(file, specifier, name, new Set())));
-    const known = ['native', 'web', 'other'].find((runner) => runners.has(runner));
+    const known = strongest(new Set(suppliers.map(([, imported]) => runnerOfImport(file, imported, new Set()))));
     if (known) return known;
     const native = claimDepth(file, NATIVE_CONFIG_NAMES);
     const web = claimDepth(file, WEB_CONFIG_NAMES);
@@ -231,12 +308,11 @@ function createSurfaceDetector(projectRoot) {
     return native > web ? 'native' : 'web';
   }
 
-  const surfaces = new Map();
-  const cached = (filePath) => {
-    if (!surfaces.has(filePath)) surfaces.set(filePath, surfaceOf(filePath));
+  function surfaceOf(filePath) {
+    if (!surfaces.has(filePath)) surfaces.set(filePath, detect(filePath));
     return surfaces.get(filePath);
-  };
-  return { surfaceOf: cached, isMobilewrightTest: (filePath) => cached(filePath) === 'native' };
+  }
+  return { surfaceOf, isMobilewrightTest: (filePath) => surfaceOf(filePath) === 'native' };
 }
 
 /**
@@ -246,6 +322,7 @@ function createSurfaceDetector(projectRoot) {
  *
  * @param {string} projectRoot - Repository root.
  * @param {string[]} files - Repo-relative paths of the repository's files.
+ * @returns {boolean}
  */
 function usesMobilewright(projectRoot, files) {
   const configNames = new Set(NATIVE_CONFIG_NAMES);

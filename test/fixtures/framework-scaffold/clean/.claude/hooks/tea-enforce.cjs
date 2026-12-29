@@ -2099,7 +2099,6 @@ module.exports = {
   stripNoise,
   stripComments,
   commentIndex,
-  moduleImports,
   integrityWarning,
   scanContent,
   scanFile,
