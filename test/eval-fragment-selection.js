@@ -458,7 +458,7 @@ function mustLoadApplicabilityProblems(suiteDir, item, selectionContext, fragmen
       hasPositiveRepoFact(item, 'pact_broker');
     if (!contractRelevant) problems.push(`${fragment} requires repository evidence that contract testing is relevant`);
   }
-  if (MOBILE_FRAGMENTS.has(fragment) && stack !== 'mobile' && !hasPositiveRepoFact(item, 'mobilewright.config.ts')) {
+  if (MOBILE_FRAGMENTS.has(fragment) && stack !== 'mobile' && !hasPositiveRepoFact(item, 'mobilewright.config.')) {
     problems.push(`${fragment} requires a mobile stack or a Mobilewright suite`);
   }
   if (fragment === 'playwright-cli.md') {

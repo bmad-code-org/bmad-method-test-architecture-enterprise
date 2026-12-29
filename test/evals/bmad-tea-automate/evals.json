@@ -114,6 +114,9 @@
           "mobile-ci-device-lab.md",
           "test-levels-framework.md",
           "test-priorities-matrix.md",
+          "data-factories.md",
+          "selective-testing.md",
+          "ci-burn-in.md",
           "test-quality.md"
         ],
         "mustNotLoad": ["network-first.md", "playwright-config.md", "intercept-network-call.md", "selector-resilience.md"]

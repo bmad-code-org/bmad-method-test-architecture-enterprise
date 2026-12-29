@@ -377,6 +377,18 @@ function run() {
       'Array.from is not an import, so it does not switch the check off',
     ],
     [
+      'mobilewright/tests/login.spec.js',
+      "const { test, expect } = require('@mobilewright/test');\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      'C4',
+      'an unused expect from require is not an assertion',
+    ],
+    [
+      'mobilewright/tests/login.spec.js',
+      "const { test, expect } = await import('@mobilewright/test');\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      'C4',
+      'an unused expect from a dynamic import is not an assertion',
+    ],
+    [
       'mobilewright/tests/login.spec.ts',
       "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('home').isVisible();\n});\n",
       'C4',
@@ -624,6 +636,16 @@ function run() {
       'test/role.test.ts',
       "import type { Role } from '@mobilewright/test';\ntest('unit', () => {\n  verifyRole('button' as Role);\n});\n",
       'a type-only import does not make a unit test native',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { expect as check } from 'mobilewright';\ntest('a', async ({ screen }) => {\n  await check(screen.getByTestId('x')).toBeVisible();\n});\n",
+      'an aliased expect from the library package asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { \"assert-home\" as assertHome } from './helpers';\ntest('a', async ({ screen }) => {\n  await assertHome(screen);\n});\n",
+      'a quoted import name does not hide a helper import',
     ],
     [
       'e2e/login.spec.ts',

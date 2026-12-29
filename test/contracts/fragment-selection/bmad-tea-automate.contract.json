@@ -85,7 +85,7 @@
       "id": "B-005",
       "description": "A Mobilewright device run loads the mobile profile and no browser fragment. The case asserts: \"The four browser fragments are excluded by name in the mobile profile: a device test has no browser page, and loading them invites browser patterns into a Mobilewright test.\"",
       "severity": "critical",
-      "observableSuccessCriterion": "The selection returned for automate-mobile-mobilewright names all six mandated fragments.",
+      "observableSuccessCriterion": "The selection returned for automate-mobile-mobilewright names all nine mandated fragments.",
       "requirementLinks": [
         {
           "scheme": "tea-workflow-step",
@@ -340,11 +340,11 @@
     {
       "id": "O-005",
       "polarity": "expects-hold",
-      "commentary": "The three mobile fragments plus the level, priority, and quality fragments. A mobilewright.config file selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.",
+      "commentary": "The six core fragments plus the three mobile fragments. A mobilewright.config file selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.",
       "direction": {
         "polarity": "expects-hold",
         "relation": "containment",
-        "scope": "The fragment list returned for automate-mobile-mobilewright, against the 6 fragments the step file mandates for it.",
+        "scope": "The fragment list returned for automate-mobile-mobilewright, against the 9 fragments the step file mandates for it.",
         "negativeDomain": "A selection that omits any mandated fragment.",
         "evidenceTargets": ["/interactions/automate-mobile-mobilewright/stdout/fragments"]
       },
@@ -361,6 +361,9 @@
               "mobile-ci-device-lab.md",
               "test-levels-framework.md",
               "test-priorities-matrix.md",
+              "data-factories.md",
+              "selective-testing.md",
+              "ci-burn-in.md",
               "test-quality.md"
             ]
           }

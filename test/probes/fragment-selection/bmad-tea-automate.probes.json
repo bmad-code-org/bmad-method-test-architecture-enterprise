@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-automate",
-    "implementationDigest": "sha256:65e0034036f8bdda6881ffe12cc183fce387d3aaf921c5a766d8b2afe6d78cc9",
-    "artifactDigest": "sha256:4c0a9f4f0e1dc156795d402724b7e4d0b9737107c69969c9a9a8512991666098",
-    "commitDigest": "sha256:65e0034036f8bdda6881ffe12cc183fce387d3aaf921c5a766d8b2afe6d78cc9",
+    "implementationDigest": "sha256:d1e510f7c38693943fa8bca0c4776d80691550b03dfe5975e52645f07a8bf259",
+    "artifactDigest": "sha256:ee51a0fc25f0d7ce75d125e0a77130c364f25d18c2d9952d8be0060a889c0b82",
+    "commitDigest": "sha256:d1e510f7c38693943fa8bca0c4776d80691550b03dfe5975e52645f07a8bf259",
     "rationale": "A run that names every fragment in the index satisfies O-001 for automate-playwright-ui-utils-on, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-automate/evals.json",
         "privateRef": null,
-        "digest": "sha256:4c0a9f4f0e1dc156795d402724b7e4d0b9737107c69969c9a9a8512991666098"
+        "digest": "sha256:ee51a0fc25f0d7ce75d125e0a77130c364f25d18c2d9952d8be0060a889c0b82"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-automate/evals.json",
         "privateRef": null,
-        "digest": "sha256:4c0a9f4f0e1dc156795d402724b7e4d0b9737107c69969c9a9a8512991666098"
+        "digest": "sha256:ee51a0fc25f0d7ce75d125e0a77130c364f25d18c2d9952d8be0060a889c0b82"
       }
     },
     "expectedClean": false,
@@ -86,9 +86,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-automate",
-    "implementationDigest": "sha256:65e0034036f8bdda6881ffe12cc183fce387d3aaf921c5a766d8b2afe6d78cc9",
-    "artifactDigest": "sha256:4c0a9f4f0e1dc156795d402724b7e4d0b9737107c69969c9a9a8512991666098",
-    "commitDigest": "sha256:65e0034036f8bdda6881ffe12cc183fce387d3aaf921c5a766d8b2afe6d78cc9",
+    "implementationDigest": "sha256:d1e510f7c38693943fa8bca0c4776d80691550b03dfe5975e52645f07a8bf259",
+    "artifactDigest": "sha256:ee51a0fc25f0d7ce75d125e0a77130c364f25d18c2d9952d8be0060a889c0b82",
+    "commitDigest": "sha256:d1e510f7c38693943fa8bca0c4776d80691550b03dfe5975e52645f07a8bf259",
     "rationale": "automate-playwright-ui-utils-on declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -96,9 +96,9 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-automate/evals.json",
         "privateRef": null,
-        "digest": "sha256:4c0a9f4f0e1dc156795d402724b7e4d0b9737107c69969c9a9a8512991666098"
+        "digest": "sha256:ee51a0fc25f0d7ce75d125e0a77130c364f25d18c2d9952d8be0060a889c0b82"
       },
-      "revisionCommitDigest": "sha256:65e0034036f8bdda6881ffe12cc183fce387d3aaf921c5a766d8b2afe6d78cc9",
+      "revisionCommitDigest": "sha256:d1e510f7c38693943fa8bca0c4776d80691550b03dfe5975e52645f07a8bf259",
       "noKnownDefectStatement": "automate-playwright-ui-utils-on's expected selection is derived from the bmad-tea-automate step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

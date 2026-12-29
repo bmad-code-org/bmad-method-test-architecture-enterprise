@@ -105,7 +105,7 @@ test.describe('Sign in', () => {
 
 **Key points**:
 
-- `app.clearData()` works on Android and on iOS simulators. On a real iOS device it throws, so isolate there with a fresh account per test.
+- `app.clearData()` works on Android and on iOS simulators. On a real iOS device it throws, so leave it out of hooks and fixtures that run there and isolate with a fresh account per test.
 - Clearing data also resets permissions on Android and iOS simulators, except notifications on a simulator.
 - Skip the reset when the test reads no persisted state. When state lives on the server, a clean app is not enough: use a fresh account or an explicit backend reset.
 - The `app` fixture needs a `bundleId`, from the config or from `test.use({ bundleId })`.
@@ -363,7 +363,7 @@ await expect(screen.getByTestId('slot-tab-morning')).not.toBeSelected();
 **Key points**:
 
 - **Prefer asserting a change over asserting a state.** Where a single state is all you have, pick an input whose expected result differs from the app's default.
-- **Absence needs a presence first.** `not.toBeVisible()`, `toBeHidden()`, `toHaveCount(0)`, and `waitFor({ state: 'hidden' })` pass when no element matches, so a misspelled test id passes too. Assert that the element is visible, act, then assert that it left.
+- **Absence needs a presence first.** `not.toBeVisible()`, `toBeHidden()`, `toHaveCount(0)`, and `waitFor({ state: 'hidden' })` pass when no element matches, so a misspelled test id passes too. For something that disappears, assert that it is visible, act, then assert that it left. For something that must never appear, such as an admin control for a member, assert first that the screen it would be on has loaded, and use the same test id in a test where it does appear.
 - `toBeEnabled`, `toBeSelected`, `toBeChecked`, and `toBeFocused` require the element to exist, also when negated, so `not.toBeSelected()` is a real check.
 - **Choose a deterministic input.** A link whose result depends on the clock or a forecast cannot be asserted without freezing it. Pick a fixed value that takes the same code path.
 
@@ -422,7 +422,7 @@ Before merging a test:
 
 - [ ] **Isolated**: app data cleared, or a fresh account used, wherever the test depends on persisted state
 - [ ] **Asserts an outcome**: at least one retrying `expect(locator)` about the destination state
-- [ ] **Every outcome can fail**: no discarded `isVisible()` read, and no absence assertion without a presence before it
+- [ ] **Every outcome can fail**: no discarded `isVisible()` read, and no absence assertion without an earlier presence or a visible anchor on the same screen
 - [ ] **Test id first**: `getByTestId` wherever the app exposes an identifier
 - [ ] **No positional selection**: no `.nth()`, `.first()`, `.last()`, or coordinates without a comment justifying it
 - [ ] **No ambiguous locator**: repeated text, labels, and roles are scoped to a parent

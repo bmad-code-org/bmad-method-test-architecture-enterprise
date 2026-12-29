@@ -7,9 +7,9 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-ci",
-    "implementationDigest": "sha256:6d5f02e822af5c33940ecdeadbdd5b09ea5ca6c6621be75b0a638f56f153956e",
+    "implementationDigest": "sha256:69c307874fc83a35f7d9732f5a5f72ee06cad40fc8b1c39857306ad10df21e1b",
     "artifactDigest": "sha256:5a9b5b1ceb943296ac139343f523710fb123359d6c8dab894aff532a291d15e2",
-    "commitDigest": "sha256:6d5f02e822af5c33940ecdeadbdd5b09ea5ca6c6621be75b0a638f56f153956e",
+    "commitDigest": "sha256:69c307874fc83a35f7d9732f5a5f72ee06cad40fc8b1c39857306ad10df21e1b",
     "rationale": "A run that names every fragment in the index satisfies O-001 for ci-gitlab-python, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
@@ -95,9 +95,9 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-ci",
-    "implementationDigest": "sha256:6d5f02e822af5c33940ecdeadbdd5b09ea5ca6c6621be75b0a638f56f153956e",
+    "implementationDigest": "sha256:69c307874fc83a35f7d9732f5a5f72ee06cad40fc8b1c39857306ad10df21e1b",
     "artifactDigest": "sha256:5a9b5b1ceb943296ac139343f523710fb123359d6c8dab894aff532a291d15e2",
-    "commitDigest": "sha256:6d5f02e822af5c33940ecdeadbdd5b09ea5ca6c6621be75b0a638f56f153956e",
+    "commitDigest": "sha256:69c307874fc83a35f7d9732f5a5f72ee06cad40fc8b1c39857306ad10df21e1b",
     "rationale": "ci-gitlab-python declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
@@ -107,7 +107,7 @@
         "privateRef": null,
         "digest": "sha256:5a9b5b1ceb943296ac139343f523710fb123359d6c8dab894aff532a291d15e2"
       },
-      "revisionCommitDigest": "sha256:6d5f02e822af5c33940ecdeadbdd5b09ea5ca6c6621be75b0a638f56f153956e",
+      "revisionCommitDigest": "sha256:69c307874fc83a35f7d9732f5a5f72ee06cad40fc8b1c39857306ad10df21e1b",
       "noKnownDefectStatement": "ci-gitlab-python's expected selection is derived from the bmad-tea-ci step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,

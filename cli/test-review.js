@@ -1179,9 +1179,9 @@ async function runReview(session) {
   // A web Playwright spec and a Mobilewright spec look alike, and only one of them
   // opens the mobile rows, so the CLI settles it and tells the agent. The answer can be
   // an empty list; null means the repository does not use Mobilewright.
-  const mobilewrightFiles = usesMobilewright(projectRoot, listGitTrackedFiles(projectRoot) ?? changedTestFiles)
-    ? changedTestFiles.filter(createSurfaceDetector(projectRoot).isMobilewrightTest)
-    : null;
+  const deviceSpecs = changedTestFiles.filter(createSurfaceDetector(projectRoot).isMobilewrightTest);
+  const mobilewrightFiles =
+    deviceSpecs.length > 0 || usesMobilewright(projectRoot, listGitTrackedFiles(projectRoot) ?? []) ? deviceSpecs : null;
 
   // Fail closed on hostile paths before they reach the prompt (or anywhere
   // else). Context paths travel in their own delimited block and get the same

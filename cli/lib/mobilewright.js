@@ -5,7 +5,7 @@
  * repository can hold both, so neither the filename nor the locators decide it.
  * Two facts do, in this order:
  *
- * 1. Where the spec's `test` comes from. The binding is followed through the
+ * 1. Where the function that registers the tests comes from. The binding is followed through the
  *    project's own fixture modules, one export at a time: a suite with merged
  *    fixtures never names the package in the spec, and a shared barrel can export a
  *    web `test` next to a device helper.
@@ -27,7 +27,7 @@ const CONFIG_EXTENSIONS = SCRIPT_EXTENSIONS.filter((extension) => !extension.end
 const NATIVE_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `mobilewright.config${extension}`);
 const WEB_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `playwright.config${extension}`);
 
-const NATIVE_PACKAGES = new Set(['@mobilewright/test', 'mobilewright']);
+const NATIVE_PACKAGES = new Set(['@mobilewright/test']);
 const WEB_PACKAGES = new Set(['@playwright/test', 'playwright/test']);
 // Runners whose tests can sit under a Mobilewright config without belonging to it.
 const OTHER_RUNNERS = new Set(['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test', 'cypress', '@cypress/react']);
@@ -101,14 +101,15 @@ function loadedModule(node) {
 }
 
 /**
- * The names a `test` value is built from: the head of `base.extend(...)`, or the
- * arguments of `mergeTests(a, b)`. Names inside an `extend` body are helpers the
+ * The bindings a `test` value comes from, as `{ local, member }`, or `{ specifier, name }`
+ * for an inline `require('x').test`. `base.extend(...)` comes from `base` and
+ * `mergeTests(a, b)` from its arguments. Names inside an `extend` body are helpers the
  * fixtures use, and say nothing about the runner.
  */
 function sourcesOf(node) {
   switch (node?.type) {
     case 'Identifier': {
-      return [node.name];
+      return [{ local: node.name }];
     }
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
@@ -116,10 +117,16 @@ function sourcesOf(node) {
       return sourcesOf(node.expression);
     }
     case 'MemberExpression': {
+      const specifier = loadedModule(node.object);
+      if (specifier !== null) return [{ specifier, name: nameOf(node.property) }];
+      if (node.object.type === 'Identifier') return [{ local: node.object.name, member: nameOf(node.property) }];
       return sourcesOf(node.object);
     }
     case 'CallExpression': {
-      return node.callee.type === 'MemberExpression' ? sourcesOf(node.callee) : node.arguments.flatMap((argument) => sourcesOf(argument));
+      const specifier = loadedModule(node);
+      if (specifier !== null) return [{ specifier, name: '*' }];
+      if (node.callee.type === 'MemberExpression' && nameOf(node.callee.property) === 'extend') return sourcesOf(node.callee.object);
+      return node.arguments.flatMap((argument) => sourcesOf(argument));
     }
     default: {
       return [];
@@ -127,17 +134,45 @@ function sourcesOf(node) {
   }
 }
 
+/** Call `visit` on every node under `node`, itself included. */
+function walk(node, visit) {
+  visit(node);
+  for (const value of Object.values(node)) {
+    for (const child of Array.isArray(value) ? value : [value]) if (typeof child?.type === 'string') walk(child, visit);
+  }
+}
+
+/**
+ * The functions a spec registers tests with: the callee of every call that ends in a
+ * function, such as `test('title', async () => {})`, `deviceTest.only(...)` or
+ * `mw.test(...)`. A call on something that is not a module binding resolves to nothing
+ * later, so `page.route(url, handler)` does no harm here.
+ */
+function registrarsOf(program) {
+  const found = [];
+  walk(program, (node) => {
+    if (node.type !== 'CallExpression' || node.arguments.length < 2) return;
+    if (!/^(?:Arrow)?FunctionExpression$/.test(node.arguments.at(-1).type)) return;
+    found.push(...sourcesOf(node.callee));
+  });
+  return found;
+}
+
 /**
  * What a module binds and exports at its top level:
  * - `imports`: local name to `{ specifier, name }`
- * - `values`: local name to the names its initializer is built from
+ * - `values`: local name to the bindings its initializer comes from
  * - `exports`: exported name to `{ specifier, name }` or `{ local }`
  * - `stars`: the specifiers of `export * from`
  */
 function describeModule(program) {
-  const module = { imports: new Map(), values: new Map(), exports: new Map(), stars: [] };
+  const module = { imports: new Map(), values: new Map(), exports: new Map(), stars: [], registrars: registrarsOf(program) };
+  const exportValue = (name, node) => {
+    const local = `*${name}*`;
+    module.values.set(local, sourcesOf(node));
+    module.exports.set(name, { local });
+  };
   const declare = (declaration, exported) => {
-    if (declaration?.type !== 'VariableDeclaration') return;
     for (const { id, init } of declaration.declarations) {
       const specifier = loadedModule(init);
       if (id.type === 'Identifier') {
@@ -149,6 +184,25 @@ function describeModule(program) {
           if (value?.type === 'Identifier') module.imports.set(value.name, { specifier, name: nameOf(key) });
         }
       }
+    }
+  };
+  /** `module.exports = { test }`, `module.exports = require('x')` and `exports.test = value`. */
+  const exportCommonJs = ({ left, right }) => {
+    if (left.type !== 'MemberExpression') return;
+    const isWhole = left.object.name === 'module' && nameOf(left.property) === 'exports';
+    if (!isWhole) {
+      const onExports =
+        left.object.name === 'exports' ||
+        (left.object.type === 'MemberExpression' && left.object.object.name === 'module' && nameOf(left.object.property) === 'exports');
+      if (onExports) exportValue(nameOf(left.property), right);
+      return;
+    }
+    const whole = loadedModule(right);
+    if (whole !== null) module.stars.push(whole);
+    for (const property of right.type === 'ObjectExpression' ? right.properties : []) {
+      const spread = property.type === 'SpreadElement' ? loadedModule(property.argument) : null;
+      if (spread !== null) module.stars.push(spread);
+      else if (property.type === 'ObjectProperty') exportValue(nameOf(property.key), property.value);
     }
   };
   for (const node of program.body) {
@@ -163,12 +217,17 @@ function describeModule(program) {
         }
         break;
       }
+      case 'TSImportEqualsDeclaration': {
+        const specifier = stringOf(node.moduleReference.expression);
+        if (specifier !== null) module.imports.set(node.id.name, { specifier, name: '*' });
+        break;
+      }
       case 'ExportAllDeclaration': {
         module.stars.push(node.source.value);
         break;
       }
       case 'ExportNamedDeclaration': {
-        declare(node.declaration, true);
+        if (node.declaration?.type === 'VariableDeclaration') declare(node.declaration, true);
         for (const item of node.specifiers) {
           if (item.exportKind === 'type') continue;
           const name = item.type === 'ExportNamespaceSpecifier' ? '*' : nameOf(item.local);
@@ -177,12 +236,19 @@ function describeModule(program) {
         break;
       }
       case 'ExportDefaultDeclaration': {
-        module.values.set('*default*', sourcesOf(node.declaration));
-        module.exports.set('default', { local: '*default*' });
+        exportValue('default', node.declaration);
+        break;
+      }
+      case 'VariableDeclaration': {
+        declare(node, false);
+        break;
+      }
+      case 'ExpressionStatement': {
+        if (node.expression.type === 'AssignmentExpression') exportCommonJs(node.expression);
         break;
       }
       default: {
-        declare(node, false);
+        break;
       }
     }
   }
@@ -192,13 +258,9 @@ function describeModule(program) {
 /** Every value a config gives to a `testDir` property, null for one that is computed. */
 function testDirsOf(program) {
   const found = [];
-  const visit = (node) => {
+  walk(program, (node) => {
     if (node.type === 'ObjectProperty' && !node.computed && nameOf(node.key) === 'testDir') found.push(stringOf(node.value));
-    for (const value of Object.values(node)) {
-      for (const child of Array.isArray(value) ? value : [value]) if (typeof child?.type === 'string') visit(child);
-    }
-  };
-  visit(program);
+  });
   return found;
 }
 
@@ -240,8 +302,7 @@ function createSurfaceDetector(projectRoot) {
     seen.add(key);
     const exported = module.exports.get(name);
     if (exported?.specifier) return runnerOfImport(file, exported, seen);
-    // CommonJS exports are not tracked, so an unexported name is looked up as a local one.
-    const local = runnerOfBinding(file, exported?.local ?? name, seen);
+    const local = exported ? runnerOfSource(file, { local: exported.local }, seen) : null;
     if (local) return local;
     for (const specifier of module.stars) {
       const runner = runnerOfImport(file, { specifier, name }, seen);
@@ -250,15 +311,18 @@ function createSurfaceDetector(projectRoot) {
     return null;
   }
 
-  /** The runner behind a name inside one module: an import, or a value built from other names. */
-  function runnerOfBinding(file, name, seen) {
+  /** The runner behind a binding inside one module: an import, or a value that comes from others. */
+  function runnerOfSource(file, source, seen) {
+    if (source.specifier !== undefined) return runnerOfImport(file, source, seen);
     const module = moduleOf(file);
-    const imported = module.imports.get(name);
-    if (imported) return runnerOfImport(file, imported, seen);
-    const key = `${file}\0local\0${name}`;
+    const imported = module.imports.get(source.local);
+    // `mw.test` names an export of the namespace `mw`; on any other import it is a property of the value.
+    if (imported)
+      return runnerOfImport(file, imported.name === '*' && source.member ? { ...imported, name: source.member } : imported, seen);
+    const key = `${file}\0local\0${source.local}`;
     if (seen.has(key)) return null;
     seen.add(key);
-    return strongest(new Set((module.values.get(name) ?? []).map((source) => runnerOfBinding(file, source, seen))));
+    return strongest(new Set((module.values.get(source.local) ?? []).map((origin) => runnerOfSource(file, origin, seen))));
   }
 
   /** The directories a config collects tests from, or none when it computes them. */
@@ -294,14 +358,11 @@ function createSurfaceDetector(projectRoot) {
     const file = path.resolve(root, filePath);
     const module = moduleOf(file);
     if (!module) return 'other';
-    const suppliers = [...module.imports].filter(
-      ([local, { specifier, name }]) => name === 'test' || local === 'test' || (name === '*' && NATIVE_PACKAGES.has(specifier)),
-    );
-    // Neither Playwright nor Mobilewright has a global `test`, so a spec that never
-    // imports one runs somewhere else.
-    if (suppliers.length === 0) return 'other';
-    const known = strongest(new Set(suppliers.map(([, imported]) => runnerOfImport(file, imported, new Set()))));
+    const known = strongest(new Set(module.registrars.map((source) => runnerOfSource(file, source, new Set()))));
     if (known) return known;
+    // Neither Playwright nor Mobilewright has a global `test`, so a spec that registers
+    // its tests with a global runs somewhere else.
+    if (!module.registrars.some(({ local }) => module.imports.has(local) || module.values.has(local))) return 'other';
     const native = claimDepth(file, NATIVE_CONFIG_NAMES);
     const web = claimDepth(file, WEB_CONFIG_NAMES);
     if (native === -1 && web === -1) return 'other';

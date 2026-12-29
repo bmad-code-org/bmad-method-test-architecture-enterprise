@@ -81,7 +81,7 @@ Every generated test must satisfy the `mobilewright-tests.md` checklist:
 - No `.nth()`, `.first()`, `.last()`, and no coordinates (row M8)
 - `scrollIntoViewIfNeeded()` before acting on or asserting anything that can sit below the fold
 - Waits are `expect(locator)` with an explicit `timeout` where the default is too short, never a sleep
-- At least one `expect(locator)` on the destination state, and it must be able to fail: no discarded `isVisible()`, and no absence assertion without a presence assertion before it (row C7)
+- At least one `expect(locator)` on the destination state, and it must be able to fail: no discarded `isVisible()`, and no absence assertion without an earlier presence or a visible anchor on the same screen (row C7)
 - Platform differences branch on the `platform` fixture. `screen.goBack()` is for Android; on iOS tap the app's own control
 - `process.env` for every credential, never a literal, and `{ mask: true }` on every secret `fill()` (row H9)
 - One user journey per test, shared setup in a fixture under `{mobilewright_root}/support/`

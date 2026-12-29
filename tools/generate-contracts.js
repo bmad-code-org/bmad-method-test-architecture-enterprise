@@ -992,9 +992,9 @@ const FRAGMENT_SELECTION = [
         risks: ['browser-fragment-in-a-mobile-run'],
         assertionId: 'browser-fragments-excluded',
         lead: 'A Mobilewright device run loads the mobile profile and no browser fragment.',
-        successLead: 'The selection returned for automate-mobile-mobilewright names all six mandated fragments',
+        successLead: 'The selection returned for automate-mobile-mobilewright names all nine mandated fragments',
         includedCommentary:
-          'The three mobile fragments plus the level, priority, and quality fragments. A mobilewright.config file selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.',
+          'The six core fragments plus the three mobile fragments. A mobilewright.config file selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.',
         excludedCommentary: 'A device flow has no DOM and no request interceptor, so the four browser fragments are excluded by name.',
       },
       'automate-pact-consumer': {

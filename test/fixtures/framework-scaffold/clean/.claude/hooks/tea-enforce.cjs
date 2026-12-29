@@ -1378,9 +1378,9 @@ const RULES = [
     matchFile(strippedSource, context) {
       const imports = moduleImports(strippedSource, context.code);
       const runner = imports.filter(({ specifier }) => specifier === '@mobilewright/test').flatMap(({ names }) => names);
-      const localNames = (imported) => runner.filter((name) => name.imported === imported).map((name) => name.local);
-      const testNames = localNames('test');
+      const testNames = runner.filter(({ imported }) => imported === 'test').map(({ local }) => local);
       if (testNames.length === 0) return false;
+      const expectNames = imports.flatMap(({ names }) => names.filter(({ imported }) => imported === 'expect').map(({ local }) => local));
       // Every other module could hold the assertion: a helper, `node:assert`, or an import
       // whose path is computed.
       const cannotAssert = /^(?:mobilewright|@mobilewright\/[\w-]+|node:(?!assert|test)[\w/]+)$/;
@@ -1394,7 +1394,7 @@ const RULES = [
       if (!new RegExp(String.raw`${testCall}\s*(?:\.\s*only\s*)?\(`).test(body)) return false;
       if (new RegExp(String.raw`${testCall}\s*\.\s*fail\b`).test(body)) return false;
       // Any use of `expect` counts, whatever its shape: `expect.soft.poll<T>(...)` asserts too.
-      return !new RegExp(String.raw`${anyOf(['expect', 'assert', 'throw', ...localNames('expect')])}|\.\s*waitFor(?:Event)?\b`).test(body);
+      return !new RegExp(String.raw`${anyOf(['expect', 'assert', 'throw', ...expectNames])}|\.\s*waitFor(?:Event)?\b`).test(body);
     },
   },
   {
@@ -1561,22 +1561,21 @@ function moduleImports(stripped, code) {
     call.lastIndex = after;
     if (keyword !== 'export' && call.test(stripped)) {
       const argument = stringAt(code, call.lastIndex);
-      const target = /(?:const|let|var)\s+([\w$\s{},:]+?)\s*=\s*(?:await\s+)?$/.exec(
-        stripped.slice(Math.max(0, match.index - 500), match.index),
-      );
+      const windowStart = Math.max(0, match.index - 500);
+      const target = /(?:const|let|var)\s+([\w$\s{},:]+?)\s*=\s*(?:await\s+)?$/.exec(stripped.slice(windowStart, match.index));
       imports.push({
         keyword,
         specifier: argument ? argument.value : null,
         names: target ? importedNames(target[1]) : [],
-        start: match.index,
+        start: target ? windowStart + target.index : match.index,
         end: argument ? argument.end : call.lastIndex,
       });
       continue;
     }
     if (keyword === 'require') continue;
-    // A clause holds names, braces, commas and stars. Anything else, such as the `=` of
-    // `export const a = 1`, means this is a declaration.
-    const clauseText = /[\w$*\s{},]*/y;
+    // A clause holds names, commas, stars and one braced list, which may quote a name.
+    // Anything else, such as the `=` of `export const a = 1`, means this is a declaration.
+    const clauseText = /(?:[\w$*\s,]|\{[^}]*\})*/y;
     clauseText.lastIndex = after;
     let [clause] = clauseText.exec(code);
     const source = stringAt(code, after + clause.length);

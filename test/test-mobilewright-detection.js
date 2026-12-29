@@ -14,6 +14,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
+// Git hooks export repository-local GIT_* variables, and GIT_INDEX_FILE would send the
+// `git add` below to the caller's index.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('GIT_')) delete process.env[name];
+}
+
 const { createSurfaceDetector, usesMobilewright } = require('../cli/lib/mobilewright');
 const { computeConventionBaseline } = require('../cli/lib/convention-baseline');
 
@@ -235,6 +241,45 @@ test('a repository without Mobilewright is recognised from its file list', () =>
       assert.equal(usesMobilewright(root, ['mobile/mobilewright.config.mts']), true);
     },
   );
+});
+
+test('every way to reach the runner counts', () => {
+  const call = (name) => `${name}('a', async ({ screen }) => { await screen.getByTestId('x').tap(); });\n`;
+  const repo = {
+    'merge.ts':
+      "import * as pw from '@playwright/test';\nimport { test as device } from '@mobilewright/test';\nexport const test = pw.mergeTests(device);\n",
+    'named.ts': "import { test as base } from '@mobilewright/test';\nexport const deviceTest = base.extend({});\n",
+    'star.ts': "export * from '@mobilewright/test';\n",
+    'object.js': "const { test: base, expect } = require('@mobilewright/test');\nmodule.exports = { test: base.extend({}), expect };\n",
+    'property.js': "const mw = require('@mobilewright/test');\nexports.test = mw.test.extend({});\n",
+    'whole.js': "module.exports = require('@mobilewright/test');\n",
+    'spread.js': "module.exports = { ...require('@mobilewright/test') };\n",
+  };
+  const native = {
+    'namespace-merge.spec.ts': "import { test } from './merge';\n" + call('test'),
+    'other-name.spec.ts': "import { deviceTest } from './named';\n" + call('deviceTest.only'),
+    'namespace.spec.ts': "import * as mw from '@mobilewright/test';\n" + call('mw.test'),
+    'namespace-fixture.spec.ts': "import * as fixtures from './star';\n" + call('fixtures.test'),
+    'import-equals.spec.ts': "import mw = require('@mobilewright/test');\n" + call('mw.test'),
+    'object.spec.js': "const { test } = require('./object');\n" + call('test'),
+    'property.spec.js': "const { test } = require('./property');\n" + call('test'),
+    'whole.spec.js': "const { test } = require('./whole');\n" + call('test'),
+    'spread.spec.js': "const { test } = require('./spread');\n" + call('test'),
+    'inline.spec.js': "const test = require('@mobilewright/test').test.extend({});\n" + call('test'),
+  };
+  const web = {
+    'namespace.web.spec.ts': "import * as pw from '@playwright/test';\n" + call('pw.test'),
+    'library.web.spec.ts': "import { launch } from './named';\nimport { test } from '@playwright/test';\n" + call('test'),
+  };
+  const other = {
+    'library.test.ts': "import { ios } from 'mobilewright';\n" + call('test'),
+  };
+  withRepo({ ...repo, ...native, ...web, ...other }, (root) => {
+    const { surfaceOf } = createSurfaceDetector(root);
+    for (const [surface, files] of Object.entries({ native, web, other })) {
+      for (const file of Object.keys(files)) assert.equal(surfaceOf(file), surface, file);
+    }
+  });
 });
 
 test('import cycles end', () => {

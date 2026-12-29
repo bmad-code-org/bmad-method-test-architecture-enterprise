@@ -209,7 +209,7 @@ Create `{mobilewright_root}/mobilewright.config.ts` from Example 1 in `mobilewri
 - **reporter**: list, HTML, and JUnit, in the config
 - **workers**: 1, raised only to the number of booted devices
 
-Then keep the other runners out of the device suite: add `{mobilewright_root}/` to `testIgnore` in an existing `playwright.config.*`, to `testPathIgnorePatterns` in Jest, and to `test.exclude` in Vitest. Section 5 confirms the split once specs exist.
+Then keep the other runners out of the device suite: add `**/{mobilewright_root}/**` to `testIgnore` in an existing `playwright.config.*` and to `test.exclude` in Vitest, and `/{mobilewright_root}/` to `testPathIgnorePatterns` in Jest. Add to the lists that are there; in Vitest keep `configDefaults.exclude`. Section 5 confirms the split once specs exist.
 
 Also create the unit/component test config for the app's language (`jest.config.js` with the `react-native` preset, `vitest.config.ts`, or the platform-native equivalent). Per `mobile-test-strategy.md` the device suite is the smallest layer, so the unit config is not optional.
 
@@ -392,7 +392,7 @@ Create example tests in the idiomatic location for the detected language:
 
 Create `{mobilewright_root}/tests/example.spec.ts` demonstrating the patterns in `mobilewright-tests.md`:
 
-- App data cleared and the app relaunched in `beforeEach`
+- App data cleared and the app relaunched in `beforeEach`. When the suite targets a real iPhone, where `app.clearData()` throws, use a fresh account per test instead
 - `getByTestId` locators, never position or coordinates
 - Retrying assertions on a named condition instead of sleeps
 - An `expect(locator)` on the destination state, so the test proves something

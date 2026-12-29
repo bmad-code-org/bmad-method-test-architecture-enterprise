@@ -56,7 +56,7 @@ Use `{skill-root}/red/checklist.md` to validate:
 - Every skipped leaf has an adjacent comment explaining that its red scaffold awaits implementation; activation removes `.skip`, `@pytest.mark.skip` or `@Disabled` and the temporary reason before confirming RED with the scoped runner command
 - Preflight preserved supplied criterion ids and assigned stable, collision-free ids to unnamed criteria
 - Use the pytest function docstring or JUnit display name as the native title and retain it through activation. Every executable leaf title carries exactly one testable criterion ID from the persisted registry
-- Each testable criterion has exactly one red-phase leaf scaffold. With `halt`, this covers every declared criterion. With `skip-and-report`, each unusable criterion keeps its ID, text, and reason in the checklist and checkpoint.
+- Each testable criterion has exactly one red-phase leaf scaffold, or, on a mobile stack, a green-phase checklist entry that names its unit or component level. With `halt`, this covers every declared criterion. With `skip-and-report`, each unusable criterion keeps its ID, text, and reason in the checklist and checkpoint.
 - Secondary branches and journeys are checklist work for green-phase automation
 - The criterion-defining assertion is the first assertion that can fail and directly isolates the exact newly promised status, scalar, or property
 - API setup responses from unimplemented endpoints remain opaque before the criterion assertion

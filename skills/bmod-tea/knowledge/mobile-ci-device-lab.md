@@ -158,7 +158,7 @@ Read, in this order:
 - **One worker drives one device.** `workers` defaults to 1. Set it to the number of booted devices; an extra worker waits for a free device.
 - Without `fullyParallel: true`, the tests of one file stay on one worker, so a single large file uses one device whatever `workers` says.
 - **`--shard=1/3` splits the suite across machines.** Each machine boots its own devices. Use the `blob` reporter on the shards and `npx mobilewright merge-reports` to build one report.
-- **Tests on two devices share the backend.** Give each worker its own account, for example by indexing a list of accounts with `testInfo.parallelIndex`.
+- **Tests on two devices share the backend.** Give each worker its own account, for example by indexing a list of accounts with `testInfo.parallelIndex`. That index starts at 0 on every machine, so with `--shard` give each shard its own list.
 - **Choose the counts on measured wall clock**, not on per-test duration. More emulators on one host slow each test and can still finish the run sooner. Past that point they only cause timeouts.
 
 ## Anti-Patterns
