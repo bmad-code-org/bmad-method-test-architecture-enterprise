@@ -48,6 +48,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { isTestFile } = require('./changed-tests');
+const { isMobilewrightTest } = require('./mobilewright');
 
 // Same order as step-02-discover-tests.md §2b's "Conventions to measure" table and
 // criteria-registry.md's mapping table. Every consumer of this list (build-prompt,
@@ -276,6 +277,21 @@ function unavailable(reason) {
 }
 
 /**
+ * A filter that keeps the corpus on the surface under review.
+ *
+ * A repository can hold web Playwright specs and Mobilewright specs side by side, and
+ * they have different habits by nature: a device spec has no `page.route`, so sampling
+ * device specs for a web review would report the network-first convention as fading.
+ * A review set that holds both surfaces, or a repository with no Mobilewright spec,
+ * keeps the whole corpus.
+ */
+function sameSurface(projectRoot, reviewFiles) {
+  const native = reviewFiles.map((file) => isMobilewrightTest(projectRoot, file));
+  if (native.length === 0 || (native.includes(true) && native.includes(false))) return () => true;
+  return (file) => isMobilewrightTest(projectRoot, file) === native[0];
+}
+
+/**
  * Compute the convention baseline for a review run: the real corpus outside the
  * review set, ranked closest-first by directory distance, plus a mechanical
  * adoption scan over real file content.
@@ -307,7 +323,8 @@ function computeConventionBaseline({ projectRoot, reviewFiles, cap = MAX_SAMPLED
   }
 
   const reviewSet = new Set(reviewFiles.map((file) => file.replaceAll('\\', '/')));
-  const eligible = tracked.filter((file) => isTestFile(file) && isConventionCorpusFile(file) && !reviewSet.has(file));
+  const candidates = tracked.filter((file) => isTestFile(file) && isConventionCorpusFile(file) && !reviewSet.has(file));
+  const eligible = candidates.filter(sameSurface(projectRoot, reviewFiles));
   const corpusSize = eligible.length;
   if (corpusSize < MIN_CORPUS_TO_ATTEMPT) {
     return unavailable(
