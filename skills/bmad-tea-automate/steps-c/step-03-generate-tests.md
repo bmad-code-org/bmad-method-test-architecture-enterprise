@@ -86,6 +86,7 @@ function contextFor(suite) {
   const useNpmUtils = enabled && suite.runner === 'playwright' && suite.npmPlaywrightUtilsInstalled === true;
   return {
     ...subagentContext,
+    suite_id: suite.id,
     module: suite.module,
     features: suite.assignedCoverage,
     knowledge_fragments_loaded: suite.fragments,
@@ -226,7 +227,9 @@ Use the module, runner, active dependencies, recorded decline and eligible fragm
 Set `apiUtilsFragment` only for a compatible installed HTTP client.
 For multiple suites in one role, pass a list of scoped contexts to one worker.
 Process them separately and write a single combined result to that role's output path.
-Keep the file-to-suite map for aggregation.
+Assign each suite a unique, stable `suite.id` before dispatch. Reuse that ID across roles for the same suite.
+Pass the coordinator's `suiteContexts` map (suite ID to scoped context) to aggregation. Preserve it with the run state for Resume.
+Each worker copies its `suite_id` onto every generated file record and identifies each fixture need by its originating file.
 
 Dispatch pytest and Java JUnit HTTP tests to the API worker with the selected `api_utils_fragment` and existing runner.
 Keep UI workers separate and give them only UI criteria.

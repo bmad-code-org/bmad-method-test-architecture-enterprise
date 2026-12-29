@@ -152,6 +152,8 @@ Identify fixtures/helpers needed for backend tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixtureNeeds` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -159,6 +161,7 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
   "subagentType": "backend",
   "testsGenerated": [
     {
+      "suite_id": "backend",
       "file": "tests/unit/test_user_service.py",
       "content": "[full test file content]",
       "description": "Unit tests for UserService",
@@ -170,6 +173,7 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
       }
     },
     {
+      "suite_id": "backend",
       "file": "tests/integration/test_user_repository.py",
       "content": "[full test file content]",
       "description": "Integration tests for user database operations",
@@ -184,7 +188,11 @@ Write JSON to temp file: `/tmp/tea-automate-backend-tests-{run_key}-{{timestamp}
   "coverageSummary": {
     "totalTests": 15,
     "testLevels": ["unit", "integration", "contract"],
-    "fixtureNeeds": ["databaseFixture", "userFactory", "mockHttpClient"]
+    "fixtureNeeds": [
+      { "file": "tests/integration/test_user_repository.py", "name": "databaseFixture" },
+      { "file": "tests/integration/test_user_repository.py", "name": "userFactory" },
+      { "file": "tests/unit/test_user_service.py", "name": "mockHttpClient" }
+    ]
   },
   "status": "complete",
   "success": true,

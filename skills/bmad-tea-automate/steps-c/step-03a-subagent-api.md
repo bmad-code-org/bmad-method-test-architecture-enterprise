@@ -249,6 +249,8 @@ Identify fixtures needed for API tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixture_needs` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 Write JSON to temp file: `/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -257,6 +259,7 @@ Write JSON to temp file: `/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.js
   "subagent": "api-tests",
   "tests": [
     {
+      "suite_id": "web",
       "file": "tests/api/auth.spec.ts",
       "content": "[full TypeScript test file content]",
       "description": "API tests for authentication endpoints",
@@ -268,6 +271,7 @@ Write JSON to temp file: `/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.js
       }
     },
     {
+      "suite_id": "web",
       "file": "tests/api/checkout.spec.ts",
       "content": "[full TypeScript test file content]",
       "description": "API tests for checkout endpoints",
@@ -279,7 +283,11 @@ Write JSON to temp file: `/tmp/tea-automate-api-tests-{run_key}-{{timestamp}}.js
       }
     }
   ],
-  "fixture_needs": ["authToken", "userDataFactory", "productDataFactory"],
+  "fixture_needs": [
+    { "file": "tests/api/auth.spec.ts", "name": "authToken" },
+    { "file": "tests/api/checkout.spec.ts", "name": "userDataFactory" },
+    { "file": "tests/api/checkout.spec.ts", "name": "productDataFactory" }
+  ],
   "knowledge_fragments_used": ["playwright-utils-mandate", "api-request", "recurse", "log", "data-factories", "api-testing-patterns"],
   "playwright_utils_deviations": [],
   "pactjs_utils_deviations": [],

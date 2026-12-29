@@ -245,6 +245,8 @@ Identify fixtures needed for E2E tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixture_needs` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 The example assumes this worker owns both IDs. Include only assigned IDs in `acceptance_criteria_covered` and count the leaves actually generated.
 
 Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
@@ -259,6 +261,7 @@ Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
   ],
   "tests": [
     {
+      "suite_id": "web",
       "file": "tests/e2e/user-registration.spec.ts",
       "content": "[full TypeScript test file content with test.skip()]",
       "description": "ATDD E2E test scaffolds for user registration journey (RED PHASE)",
@@ -272,7 +275,7 @@ Write JSON to temp file: `/tmp/tea-atdd-e2e-tests-{run_key}-{{timestamp}}.json`
       }
     }
   ],
-  "fixture_needs": ["registrationPageMock"],
+  "fixture_needs": [{ "file": "tests/e2e/user-registration.spec.ts", "name": "registrationPageMock" }],
   "knowledge_fragments_used": ["fixture-architecture", "network-first", "selector-resilience"],
   "test_count": 2,
   "tdd_phase": "RED",

@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Keep API-only runs independent of browser workers. Mixed suites now use their own runner and dependency settings, and each red-phase acceptance criterion gets one test with runner-specific activation instructions.
+- Keep API-only runs independent of browser workers. Mixed suites now keep separate fixtures and runner settings. Each red-phase acceptance criterion gets one test with runner-specific activation instructions.
+- Preserve framework configuration when installing approved dependencies in parallel. Use the Python dependency group that the suite installs.
 
 ## [4.10.4] - 2026-12-28
 

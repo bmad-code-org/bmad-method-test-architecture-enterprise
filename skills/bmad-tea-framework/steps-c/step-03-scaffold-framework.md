@@ -425,7 +425,11 @@ For this step, treat these work units as parallelizable when `resolvedMode` is `
 - Worker B: fixtures + factories (section 4)
 - Worker C: sample tests + helpers (section 5)
 
-Worker B owns approved dependency changes. Worker C waits for B to confirm the dependency and fixture imports for its suite before generating samples, including after Resume.
+Serialize writes to each shared manifest and lockfile, including after Resume.
+Worker A saves the framework configuration first and hands off the file to B.
+Worker B waits for that handoff, rereads the current manifest (such as `pom.xml`, `build.gradle`, `pyproject.toml` or `package.json`), and adds approved dependencies while preserving A's configuration.
+B owns subsequent manifest edits for this step. Other workers send B any script changes.
+Worker C waits for B to confirm the dependency and fixture imports for its suite before generating samples.
 An unsuccessful install blocks completion. Keep the original client and report the failed install.
 Independent work can run concurrently.
 

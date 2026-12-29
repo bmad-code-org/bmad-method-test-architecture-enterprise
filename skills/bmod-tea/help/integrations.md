@@ -19,7 +19,7 @@ When the package is missing, TEA explains how typed requests, bounded waits and 
 Framework setup asks before installing it.
 Set `tea_use_playwright_utils = "false"` to skip this integration.
 
-- [Python](https://muratkeremozcan.github.io/playwright-utils-python/) requires Python 3.11+ for synchronous pytest API tests. Run `uv add --dev 'playwright-utils-python[pytest]'` or add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path.
+- [Python](https://muratkeremozcan.github.io/playwright-utils-python/) requires Python 3.11+ for synchronous pytest API tests. Use the dependency group the suite installs. For `uv sync --only-group test`, run `uv add --group test 'playwright-utils-python[pytest]'`. For pip, add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path.
 - [Java](https://muratkeremozcan.github.io/playwright-utils-java/) uses JDK 21+ and JUnit 6 for API tests. Add `io.github.muratkeremozcan:playwright-utils:0.1.0` in Maven test scope or Gradle `testImplementation`.
 - For JS/TS Playwright Test, run `npm install -D @seontechnologies/playwright-utils`, with `@playwright/test` 1.54.1 or later; `ajv` 8+ or `zod` 3+ for schema validation. `bmad-tea-framework` installs it. Once installed, TEA generates against these utilities by default and flags a hand-rolled equivalent that has no stated reason. Docs: <https://seontechnologies.github.io/playwright-utils/>
 

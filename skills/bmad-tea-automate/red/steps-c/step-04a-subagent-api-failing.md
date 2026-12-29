@@ -279,6 +279,8 @@ Identify fixtures needed for API tests:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixture_needs` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 The example assumes this worker owns both IDs. Include only assigned IDs in `acceptance_criteria_covered` and count the leaves actually generated.
 
 Write JSON to temp file: `/tmp/tea-atdd-api-tests-{run_key}-{{timestamp}}.json`
@@ -293,6 +295,7 @@ Write JSON to temp file: `/tmp/tea-atdd-api-tests-{run_key}-{{timestamp}}.json`
   ],
   "tests": [
     {
+      "suite_id": "web",
       "file": "tests/api/user-registration.spec.ts",
       "content": "[full TypeScript test file content with test.skip()]",
       "description": "ATDD API test scaffolds for user registration (RED PHASE)",
@@ -306,7 +309,7 @@ Write JSON to temp file: `/tmp/tea-atdd-api-tests-{run_key}-{{timestamp}}.json`
       }
     }
   ],
-  "fixture_needs": ["userDataFactory"],
+  "fixture_needs": [{ "file": "tests/api/user-registration.spec.ts", "name": "userDataFactory" }],
   "knowledge_fragments_used": [
     "api-request",
     "data-factories",

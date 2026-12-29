@@ -175,6 +175,61 @@ function main() {
       `fullstack reads only ${roles.join(', ')}`,
     );
   }
+  for (const source of ['aggregate', 'expandAggregate']) {
+    const tests = [
+      { file: 'tests/test_user.py', suite_id: 'py' },
+      { file: 'tests/test_signup.py', suite_id: 'py' },
+      { file: 'api/user.spec.ts', suite_id: 'web' },
+    ];
+    const inputs = {
+      suiteContexts: new Map([
+        ['py', {}],
+        ['web', {}],
+        ['device', {}],
+      ]),
+      apiTestsOutput: {
+        tests,
+        test_count: tests.length,
+        knowledge_fragments_used: [],
+        fixture_needs: tests.map(({ file }) => ({ file, name: 'userDataFactory' })),
+      },
+      e2eTestsOutput: { tests: [], test_count: 0, fixture_needs: [], knowledge_fragments_used: [] },
+      backendTestsOutput: null,
+      mobileTestsOutput: {
+        testsGenerated: [
+          { file: 'login.yaml', suite_id: 'device', level: 'subflow' },
+          { file: 'pay.yaml', suite_id: 'device', level: 'device-flow', priority_coverage: { P0: 1 } },
+        ],
+        coverageSummary: { deviceFlows: 1, unitTests: 0, componentTests: 0, fixtureNeeds: [{ file: 'pay.yaml', name: 'userDataFactory' }] },
+      },
+    };
+    const code = snippet(source, 'const suiteByFile');
+    const context = vm.createContext({ ...inputs, subagentContext: {}, detected_stack: 'mobile' });
+    const groups = vm.runInContext(code + '\nfixturesBySuite', context, { timeout: 1000 });
+    const suites = source === 'aggregate' ? ['py', 'web'] : ['py', 'web', 'device'];
+    assert(
+      groups.size === suites.length && suites.every((id) => groups.get(id)?.size === 1 && groups.get(id).has('userDataFactory')),
+      `${source} deduplicates a repeated fixture only within its own suite`,
+    );
+    if (source === 'expandAggregate') {
+      const summary = vm.runInContext(snippet(source, 'const mobileFiles') + '\nsummary', context, { timeout: 1000 });
+      assert(
+        summary.fixtures_created === 3 &&
+          summary.total_tests === 4 &&
+          summary.mobile_test_files === 1 &&
+          summary.priority_coverage.P0 === 1,
+        'mobile aggregation excludes shared subflows from coverage',
+      );
+    }
+    inputs.e2eTestsOutput.fixture_needs.push({ file: tests[0].file, name: 'userDataFactory' });
+    let rejected = false;
+    try {
+      vm.runInNewContext(code, inputs, { timeout: 1000 });
+    } catch (error) {
+      rejected = error.message.includes('Invalid fixture request');
+    }
+    assert(rejected, `${source} rejects a fixture assigned to another worker's file`);
+  }
   for (const role of ['api', 'e2e']) {
     const registry = [{ id: 'AC-1' }, { id: 'AC-2' }];
     const result = vm.runInNewContext(

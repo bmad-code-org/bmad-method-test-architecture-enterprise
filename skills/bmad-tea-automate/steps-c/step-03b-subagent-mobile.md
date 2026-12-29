@@ -102,6 +102,8 @@ Identify what the suite needs but do not create it yet:
 
 ## OUTPUT FORMAT
 
+Copy the dispatched `suite_id` onto each file record. Each `fixtureNeeds` entry pairs a fixture name with the exact file that needs it. Use an empty array when none are needed.
+
 Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}.json`
 
 ```json
@@ -110,6 +112,7 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
   "success": true,
   "testsGenerated": [
     {
+      "suite_id": "maestro",
       "file": "maestro/checkout-happy-path.yaml",
       "content": "[full flow content]",
       "level": "device-flow",
@@ -118,6 +121,7 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
       "priority_coverage": { "P0": 1, "P1": 0, "P2": 0, "P3": 0 }
     },
     {
+      "suite_id": "maestro",
       "file": "maestro/subflows/login.yaml",
       "content": "[full subflow content]",
       "level": "subflow",
@@ -125,6 +129,7 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
       "priority_coverage": { "P0": 0, "P1": 0, "P2": 0, "P3": 0 }
     },
     {
+      "suite_id": "cart-unit",
       "file": "src/features/cart/__tests__/cartTotals.test.ts",
       "content": "[full test file content]",
       "level": "unit",
@@ -137,7 +142,10 @@ Write JSON to temp file: `/tmp/tea-automate-mobile-tests-{run_key}-{{timestamp}}
     "subflows": 1,
     "unitTests": 1,
     "componentTests": 0,
-    "fixtureNeeds": ["test account provisioning per run", "backend seed for a saved card"]
+    "fixtureNeeds": [
+      { "file": "maestro/checkout-happy-path.yaml", "name": "test account provisioning per run" },
+      { "file": "maestro/checkout-happy-path.yaml", "name": "backend seed for a saved card" }
+    ]
   },
   "assumptions": ["checkout_submit_button accessibility id not found in source; flow needs the id added"]
 }

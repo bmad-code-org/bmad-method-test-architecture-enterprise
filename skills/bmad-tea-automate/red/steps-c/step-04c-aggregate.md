@@ -70,6 +70,26 @@ const e2eTestsOutput = JSON.parse(fs.readFileSync(e2eTestsPath, 'utf8'));
 - Reject any leaf outside its worker’s assigned IDs. A role with no assigned criteria must report zero tests and an empty test list.
 - Require both workers' `criterion_registry` to match Step 1's testable `criterionRegistry` exactly, including order, ids, `idSource`, and text
 
+**Validate fixture ownership before writing files.** Use the saved `suiteContexts` from dispatch. Stop on an unknown suite, a duplicate file path or a fixture without a matching file in the same output.
+
+```javascript
+const suiteByFile = new Map();
+const fixturesBySuite = new Map();
+for (const output of [apiTestsOutput, e2eTestsOutput].filter(Boolean)) {
+  const files = output.tests ?? output.testsGenerated;
+  const needs = output.fixture_needs ?? output.coverageSummary.fixtureNeeds;
+  for (const { file, suite_id } of files) {
+    if (!suiteContexts.has(suite_id) || suiteByFile.has(file)) throw new Error(`Invalid suite assignment for ${file}`);
+    suiteByFile.set(file, suite_id);
+    if (!fixturesBySuite.has(suite_id)) fixturesBySuite.set(suite_id, new Set());
+  }
+  for (const { file, name } of needs) {
+    if (!name || !files.some((test) => test.file === file)) throw new Error(`Invalid fixture request for ${file}`);
+    fixturesBySuite.get(suiteByFile.get(file)).add(name);
+  }
+}
+```
+
 ---
 
 ### 2. Verify TDD Red Phase Compliance
@@ -177,14 +197,7 @@ e2eTestsOutput.tests.forEach((test) => {
 
 ### 4. Aggregate Fixture Needs
 
-**Collect all fixture needs from both subagents:**
-
-```javascript
-const allFixtureNeeds = [...apiTestsOutput.fixture_needs, ...e2eTestsOutput.fixture_needs];
-
-// Remove duplicates
-const uniqueFixtures = [...new Set(allFixtureNeeds)];
-```
+For each entry in `fixturesBySuite`, use `suiteContexts.get(suiteId)` to select the runner and settings. Generate each name once within that suite.
 
 ---
 
@@ -193,7 +206,7 @@ const uniqueFixtures = [...new Set(allFixtureNeeds)];
 **Create fixtures needed by ATDD tests:**
 (Similar to automate workflow, but may be simpler for ATDD since feature not implemented)
 
-Group fixture needs by the originating file’s suite before deduplicating them. Apply each suite’s own worker settings independently.
+Use each file’s `suiteByFile` entry to apply its suite’s settings independently.
 For Python or Java API files, reuse the suite's pytest fixtures or JUnit extensions.
 Verify native imports and collect deviations from the API worker.
 Skip both TypeScript fixture templates for those files.
@@ -357,7 +370,7 @@ const summary = {
   e2e_tests: e2eTestsOutput.test_count,
   all_tests_skipped: true,
   expected_to_fail: true,
-  fixtures_created: uniqueFixtures.length,
+  fixtures_created: [...fixturesBySuite.values()].reduce((sum, names) => sum + names.size, 0),
   acceptance_criteria_covered: [
     ...apiTestsOutput.tests.flatMap((t) => t.acceptance_criteria_covered),
     ...e2eTestsOutput.tests.flatMap((t) => t.acceptance_criteria_covered),

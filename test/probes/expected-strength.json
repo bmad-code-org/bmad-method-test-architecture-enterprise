@@ -5296,7 +5296,7 @@
   },
   "fragment-selection/bmad-tea-framework": {
     "contractId": "tea-fragment-selection-framework",
-    "corpusDigest": "sha256:30e8a7defba526ba3c108218c6057d0a5186c6461c8a0fb69e7653330413f500",
+    "corpusDigest": "sha256:e6144ae44b2832dae674946c43ec372467cfaaa675bf37c5827311f6a2579d46",
     "probeCount": 2,
     "strength": {
       "defect": null,

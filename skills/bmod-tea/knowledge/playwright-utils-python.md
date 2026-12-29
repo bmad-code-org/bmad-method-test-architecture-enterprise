@@ -12,12 +12,15 @@ Playwright MCP or CLI can capture screenshots of that evidence.
 
 ## Install and run
 
+Use the dependency group the suite installs. For a suite using `uv sync --only-group test`, run the following commands. Substitute the project's active group for `test` in both commands.
+
 ```bash
-uv add --dev 'playwright-utils-python[pytest]'
+uv add --group test 'playwright-utils-python[pytest]'
+uv run --only-group test pytest
 ```
 
 For pip, add `playwright-utils-python[pytest]` to the suite's requirements file and run `python -m pip install -r requirements.txt` with that file's path.
-Use `uv run pytest` in a uv project.
+Run `python -m pytest` in that environment.
 Preview the burn-in CLI with `uvx --from 'playwright-utils-python[pytest]' playwright-utils-burn-in --help`.
 
 The distribution imports as `playwright_utils`. Pytest discovers its plugin automatically. Add the `schema` extra for JSON Schema and OpenAPI. Add the `files` extra for XLSX and PDF. CSV and ZIP readers are available in the base package.
