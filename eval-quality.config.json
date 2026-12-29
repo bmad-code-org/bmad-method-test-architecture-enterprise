@@ -1569,10 +1569,6 @@
           "reason": "a @seontechnologies/pactjs-utils export, not a TEA declaration"
         },
         {
-          "token": "clearState",
-          "reason": "a @seontechnologies/pactjs-utils export, not a TEA declaration"
-        },
-        {
           "token": "providerVersionNumber",
           "reason": "a @seontechnologies/pactjs-utils export, not a TEA declaration"
         },

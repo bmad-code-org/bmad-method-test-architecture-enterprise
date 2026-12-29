@@ -51,7 +51,7 @@ TEA writes the report to `{test_artifacts}/test-review/test-review-{run_key}.md`
 
 #### How the score is calculated
 
-Rubric 5.0 uses one deduction ledger:
+Rubric 5.1 uses one deduction ledger:
 
 1. Start at 100. Deduct 10 per Critical, 5 per High, 2 per Medium and 1 per Low finding.
 2. Add bonus points: five categories (comprehensive fixtures, data factories, network-first, perfect isolation, all test IDs), each worth 0 or 5, awarded only when the criterion holds in every reviewed file.

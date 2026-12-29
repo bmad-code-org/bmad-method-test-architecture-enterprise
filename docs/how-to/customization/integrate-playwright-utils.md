@@ -180,7 +180,8 @@ The entry-point rule is about **spec files**.
 The merged-fixtures module and the fixture files it merges import from `@playwright/test` directly, as [Step 3](#step-3-create-the-shared-fixture-module) shows; spec files import `test` from the module.
 
 **Scope.** The mandate covers JavaScript/TypeScript suites on the Playwright runner, browser and API alike.
-Cypress, Maestro flows, Pact/Vitest contract suites, and backend suites in pytest, JUnit, Go test, xUnit, or RSpec are untouched by it.
+Cypress, Mobilewright device tests, Pact/Vitest contract suites, and backend suites in pytest, JUnit, Go test, xUnit, or RSpec are untouched by it.
+Mobilewright runs on Playwright Test, so `recurse` and `log` work there and `apiRequest` works through a small wrapper; TEA treats them as optional on a device.
 
 <a id="framework-workflow"></a>
 

@@ -159,7 +159,7 @@ Seven rules block supported violations:
 - Tautological assertions such as `expect(value).toBe(value)`
 - Hard waits such as `waitForTimeout`
 - Test files above the configured line limit, which defaults to 1,000
-- Maestro flows with no assertion or destination-state wait that can fail
+- Mobilewright spec files that only tap and type: no assertion, no wait, and no helper import that could hold one
 - Pact config without `fileParallelism: false`
 - Pact settings that defeat serialization, such as concurrent execution, multiple workers, or disabled isolation
 

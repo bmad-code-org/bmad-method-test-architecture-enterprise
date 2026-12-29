@@ -27,7 +27,7 @@ flowchart TB
   CORE --> X{Execution target}
   X --> W[Web browser<br/>Playwright, Cypress]
   X --> A[HTTP service and contract<br/>Pact, API suites]
-  X --> M[Mobile native<br/>Maestro]
+  X --> M[Mobile native<br/>Mobilewright]
   X --> B[Backend unit and integration<br/>pytest, JUnit, Go test, xUnit, RSpec]
   X --> O[Your target<br/>desktop, embedded, data]
   W --> E[Evidence]
@@ -40,13 +40,13 @@ flowchart TB
 
 ## The two layers
 
-|                     | TEA Core                                                                         | Execution target                                                             |
-| ------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Question it answers | What must be verified, and is the evidence sufficient to ship?                   | How is it verified on this stack?                                            |
-| Changes when        | Risk appetite, compliance regime, or release policy changes                      | Language, framework, or platform changes                                     |
-| Stability           | Durable across a rewrite                                                         | Replaced by a rewrite                                                        |
-| Owned by            | TEA                                                                              | TEA for supported targets; you for the rest                                  |
-| Examples            | Risk scoring, P0-P3, level selection, NFR criteria, traceability, gate decisions | Playwright, Cypress, Maestro, pytest, JUnit, Go test, xUnit, RSpec, Pact, k6 |
+|                     | TEA Core                                                                         | Execution target                                                                  |
+| ------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Question it answers | What must be verified, and is the evidence sufficient to ship?                   | How is it verified on this stack?                                                 |
+| Changes when        | Risk appetite, compliance regime, or release policy changes                      | Language, framework, or platform changes                                          |
+| Stability           | Durable across a rewrite                                                         | Replaced by a rewrite                                                             |
+| Owned by            | TEA                                                                              | TEA for supported targets; you for the rest                                       |
+| Examples            | Risk scoring, P0-P3, level selection, NFR criteria, traceability, gate decisions | Playwright, Cypress, Mobilewright, pytest, JUnit, Go test, xUnit, RSpec, Pact, k6 |
 
 ## What TEA Core contains
 
@@ -86,12 +86,12 @@ It lists a format with no applicable criteria as unscorable and excludes it from
 
 [Execution Targets](/docs/reference/execution-targets.md) lists support and gaps per stack:
 
-| Tier           | What it means                                                                                                                                                                 | Targets                                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Full**       | Skill branching, scaffolding, knowledge fragments, and review criteria                                                                                                        | Web browser (Playwright, Cypress), mobile native (Maestro), HTTP and service tests, contract testing (Pact), component tests |
-| **Generation** | Detection, scaffolding, and test generation, with Playwright Utils HTTP API fragments for pytest and JUnit 6; no backend review criteria, generic applicable rows still score | pytest, JUnit 5/6 / TestNG, Go test, xUnit / NUnit / MSTest, RSpec / Minitest                                                |
-| **Evidence**   | TEA plans, requires, and audits the evidence; execution is your tooling                                                                                                       | Performance (k6, JMeter, Gatling), security scanning (ZAP, Burp, Snyk)                                                       |
-| **Core only**  | Risk, design, NFR, and traceability apply; execution is unassisted                                                                                                            | Desktop, embedded, data pipelines, mainframe                                                                                 |
+| Tier           | What it means                                                                                                                                                                 | Targets                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Full**       | Skill branching, scaffolding, knowledge fragments, and review criteria                                                                                                        | Web browser (Playwright, Cypress), mobile native (Mobilewright), HTTP and service tests, contract testing (Pact), component tests |
+| **Generation** | Detection, scaffolding, and test generation, with Playwright Utils HTTP API fragments for pytest and JUnit 6; no backend review criteria, generic applicable rows still score | pytest, JUnit 5/6 / TestNG, Go test, xUnit / NUnit / MSTest, RSpec / Minitest                                                     |
+| **Evidence**   | TEA plans, requires, and audits the evidence; execution is your tooling                                                                                                       | Performance (k6, JMeter, Gatling), security scanning (ZAP, Burp, Snyk)                                                            |
+| **Core only**  | Risk, design, NFR, and traceability apply; execution is unassisted                                                                                                            | Desktop, embedded, data pipelines, mainframe                                                                                      |
 
 ### The self-audit
 
@@ -114,7 +114,8 @@ Review scoring is partial, because most registry criteria are written against Ja
 Check generated tests against your project's conventions and runner behavior.
 
 **Mobile native (iOS, Android, React Native, Expo, Flutter).** Every layer applies.
-`mobile` is a first-class stack type: TEA detects it, scaffolds a Maestro suite alongside the app's own unit and component framework, generates flows through a dedicated worker, produces a two-tier device pipeline, and scores flows against mobile criteria rows in the review ledger.
+`mobile` is a first-class stack type: TEA detects it, scaffolds a Mobilewright suite alongside the app's own unit and component framework, generates device tests through a dedicated worker, produces a two-tier device pipeline, and scores device tests against mobile criteria rows in the review ledger.
+A repository can hold web Playwright and Mobilewright specs together; TEA reads each spec's imports and runner config to tell them apart.
 
 **Desktop, embedded, data pipelines, and anything else.** Risk scoring, test planning, NFR assessment, traceability, and gates apply.
 Execution is unassisted.
