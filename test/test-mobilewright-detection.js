@@ -110,12 +110,20 @@ test('the runner config decides when the imports do not', () => {
       'mobilewright.config.ts': "// testDir: './tests/e2e'\nexport default { testDir: './tests/device' };\n",
       'tests/device/a.spec.ts': aliased,
       'tests/e2e/a.spec.ts': aliased,
+      'tests/device/renamed.spec.ts': "import { test as onDevice } from '#fixtures';\nonDevice('a', async ({ screen }) => {});\n",
+      'tests/device/named.spec.ts': "import { deviceTest } from '#fixtures';\ndeviceTest('a', async ({ screen }) => {});\n",
+      'tests/device/namespace.spec.ts': "import * as fixtures from '#fixtures';\nfixtures.test('a', async ({ screen }) => {});\n",
+      'tests/device/helper.spec.ts': "import { build } from '#helpers';\ntest('a', () => { build('x'); });\n",
       'src/total.test.ts': aliased,
     },
     (root) => {
       assert.equal(isMobilewrightTest(root, 'tests/device/a.spec.ts'), true);
       assert.equal(isMobilewrightTest(root, 'tests/e2e/a.spec.ts'), false);
       assert.equal(isMobilewrightTest(root, 'src/total.test.ts'), false);
+      for (const file of ['renamed', 'named', 'namespace']) {
+        assert.equal(isMobilewrightTest(root, `tests/device/${file}.spec.ts`), true, `${file}: an aliased module keeps the config check`);
+      }
+      assert.equal(isMobilewrightTest(root, 'tests/device/helper.spec.ts'), false, 'an aliased helper is not a test function');
     },
   );
   withRepo(

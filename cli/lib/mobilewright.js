@@ -362,9 +362,15 @@ function createSurfaceDetector(projectRoot) {
     if (!module) return 'other';
     const known = strongest(new Set(module.calls.map((source) => runnerOfSource(file, source, new Set()))));
     if (known) return known;
-    // Neither Playwright nor Mobilewright has a global `test`, so a spec that registers
-    // its tests with a global runs somewhere else.
-    if (!module.calls.some(({ local, member }) => REGISTRARS.has(member ?? local) && module.imports.has(local))) return 'other';
+    // Neither Playwright nor Mobilewright has a global `test`, so a spec that imports no
+    // test function runs somewhere else. The trail has ended at a module this cannot
+    // read, so the exported name is all there is to go by: `test`, or one like `deviceTest`.
+    const importsTest = module.calls.some(({ local, member }) => {
+      const imported = module.imports.get(local);
+      const name = imported?.name === '*' ? member : imported?.name;
+      return name !== undefined && (REGISTRARS.has(name) || /test$/i.test(name));
+    });
+    if (!importsTest) return 'other';
     const native = claimDepth(file, NATIVE_CONFIG_NAMES);
     const web = claimDepth(file, WEB_CONFIG_NAMES);
     if (native === -1 && web === -1) return 'other';
