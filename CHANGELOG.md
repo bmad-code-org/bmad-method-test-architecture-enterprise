@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-30
+
 ### Removed
 
 - **Breaking:** TEA no longer supports Maestro. It does not detect, scaffold, generate, review, or build pipelines for Maestro flows, and the `maestro-flows` knowledge fragment and the `"maestro"` value of `test_framework` are gone. Existing flows keep running with your own commands; TEA leaves the files alone.
