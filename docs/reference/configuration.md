@@ -61,7 +61,7 @@ TEA 3.0 names every direct workflow `bmad-tea-*`. Use these command replacements
 
 The 3.0 package does not publish the old slash commands. The agent name `bmad-tea`, module name `bmod-tea`, menu codes, and existing `tea-*` CLI names remain.
 
-Use the 4.x migration tool in each existing project before invoking a workflow directly:
+Use the TEA 4 migration tool in each existing project before invoking a workflow directly:
 
 ```bash
 npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root . --check

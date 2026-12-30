@@ -27,10 +27,16 @@ const CONFIG_EXTENSIONS = SCRIPT_EXTENSIONS.filter((extension) => !extension.end
 const NATIVE_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `mobilewright.config${extension}`);
 const WEB_CONFIG_NAMES = CONFIG_EXTENSIONS.map((extension) => `playwright.config${extension}`);
 
-const NATIVE_PACKAGES = new Set(['@mobilewright/test']);
-const WEB_PACKAGES = new Set(['@playwright/test', 'playwright/test']);
-// Runners whose tests can sit under a Mobilewright config without belonging to it.
-const OTHER_RUNNERS = new Set(['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test', 'cypress', '@cypress/react']);
+// 'other' covers runners whose tests can sit under a Mobilewright config without belonging to it.
+const RUNNERS = new Map([
+  ['@mobilewright/test', 'native'],
+  ['@playwright/test', 'web'],
+  ['playwright/test', 'web'],
+  ...['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test'].map((name) => [name, 'other']),
+]);
+// The exports that register tests. `expect` or `mergeTests` from the same package says
+// nothing: a unit test can borrow them.
+const REGISTRARS = new Set(['test', 'it', 'describe', 'suite', 'default', '*']);
 
 // `mergeTests(device, api)` runs on the device whatever its other parts are.
 const strongest = (runners) => ['native', 'web', 'other'].find((runner) => runners.has(runner)) ?? null;
@@ -143,19 +149,17 @@ function walk(node, visit) {
 }
 
 /**
- * The functions a spec registers tests with: the callee of every call that ends in a
- * function, such as `test('title', async () => {})`, `deviceTest.only(...)` or
- * `mw.test(...)`. A call on something that is not a module binding resolves to nothing
- * later, so `page.route(url, handler)` does no harm here.
+ * Every distinct function a file calls, as `sourcesOf` names it: `test('title', body)`,
+ * `deviceTest.only(...)`, `mw.test(...)`. Which of them is a runner's `test` is settled
+ * when the binding is followed, so the shape of the call does not matter here.
  */
-function registrarsOf(program) {
-  const found = [];
+function calledFunctionsOf(program) {
+  const found = new Map();
   walk(program, (node) => {
-    if (node.type !== 'CallExpression' || node.arguments.length < 2) return;
-    if (!/^(?:Arrow)?FunctionExpression$/.test(node.arguments.at(-1).type)) return;
-    found.push(...sourcesOf(node.callee));
+    if (node.type !== 'CallExpression') return;
+    for (const source of sourcesOf(node.callee)) found.set(JSON.stringify(source), source);
   });
-  return found;
+  return [...found.values()];
 }
 
 /**
@@ -166,7 +170,7 @@ function registrarsOf(program) {
  * - `stars`: the specifiers of `export * from`
  */
 function describeModule(program) {
-  const module = { imports: new Map(), values: new Map(), exports: new Map(), stars: [], registrars: registrarsOf(program) };
+  const module = { imports: new Map(), values: new Map(), exports: new Map(), stars: [], calls: calledFunctionsOf(program) };
   const exportValue = (name, node) => {
     const local = `*${name}*`;
     module.values.set(local, sourcesOf(node));
@@ -287,9 +291,7 @@ function createSurfaceDetector(projectRoot) {
 
   /** The runner behind `name` as exported by the module `specifier` names from `fromFile`. */
   function runnerOfImport(fromFile, { specifier, name }, seen) {
-    if (NATIVE_PACKAGES.has(specifier)) return 'native';
-    if (WEB_PACKAGES.has(specifier)) return 'web';
-    if (OTHER_RUNNERS.has(specifier)) return 'other';
+    if (RUNNERS.has(specifier)) return REGISTRARS.has(name) ? RUNNERS.get(specifier) : null;
     if (!specifier.startsWith('.')) return null;
     const file = resolveRelative(fromFile, specifier);
     return file && isInside(root, file) ? runnerOfExport(file, name, seen) : null;
@@ -358,11 +360,11 @@ function createSurfaceDetector(projectRoot) {
     const file = path.resolve(root, filePath);
     const module = moduleOf(file);
     if (!module) return 'other';
-    const known = strongest(new Set(module.registrars.map((source) => runnerOfSource(file, source, new Set()))));
+    const known = strongest(new Set(module.calls.map((source) => runnerOfSource(file, source, new Set()))));
     if (known) return known;
     // Neither Playwright nor Mobilewright has a global `test`, so a spec that registers
     // its tests with a global runs somewhere else.
-    if (!module.registrars.some(({ local }) => module.imports.has(local) || module.values.has(local))) return 'other';
+    if (!module.calls.some(({ local, member }) => REGISTRARS.has(member ?? local) && module.imports.has(local))) return 'other';
     const native = claimDepth(file, NATIVE_CONFIG_NAMES);
     const web = claimDepth(file, WEB_CONFIG_NAMES);
     if (native === -1 && web === -1) return 'other';

@@ -258,6 +258,8 @@ test('every way to reach the runner counts', () => {
   const native = {
     'namespace-merge.spec.ts': "import { test } from './merge';\n" + call('test'),
     'other-name.spec.ts': "import { deviceTest } from './named';\n" + call('deviceTest.only'),
+    'named-callback.spec.ts': "import { test } from './star';\nconst checkout = async ({ screen }) => {};\ntest('checkout', checkout);\n",
+    'callback-only.spec.ts': "import { test } from './star';\nimport { checkout } from './journeys';\ntest.describe(checkout);\n",
     'namespace.spec.ts': "import * as mw from '@mobilewright/test';\n" + call('mw.test'),
     'namespace-fixture.spec.ts': "import * as fixtures from './star';\n" + call('fixtures.test'),
     'import-equals.spec.ts': "import mw = require('@mobilewright/test');\n" + call('mw.test'),
@@ -272,6 +274,8 @@ test('every way to reach the runner counts', () => {
     'library.web.spec.ts': "import { launch } from './named';\nimport { test } from '@playwright/test';\n" + call('test'),
   };
   const other = {
+    'borrowed-expect.test.ts':
+      "import { test } from 'vitest';\nimport { expect } from '@mobilewright/test';\ntest('a', () => { expect(1).toBe(1); });\n",
     'library.test.ts': "import { ios } from 'mobilewright';\n" + call('test'),
   };
   withRepo({ ...repo, ...native, ...web, ...other }, (root) => {
