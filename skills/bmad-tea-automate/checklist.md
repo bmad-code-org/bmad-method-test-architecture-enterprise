@@ -267,7 +267,7 @@ Before starting this workflow, verify:
 
 ### JS/TS Playwright Utils Mandate (flag enabled and npm package installed)
 
-Per `playwright-utils-mandate.md`. Skip this section entirely when the flag is false, and for Maestro, Cypress, and non-Playwright backend suites.
+Per `playwright-utils-mandate.md`. Skip this section entirely when the flag is false, and for Mobilewright, Cypress, and non-Playwright backend suites.
 
 - [ ] Every spec imports `test` from the project's merged fixtures, not from `@playwright/test`
 - [ ] `{test_dir}/support/merged-fixtures.ts` exists and composes with `mergeTests`

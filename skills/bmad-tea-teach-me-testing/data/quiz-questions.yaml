@@ -170,7 +170,7 @@ session-06-quality-trace:
   passing_score: 70
   questions:
     - id: q1-review-scoring
-      question: "How does rubric 5.0 calculate the test-review score?"
+      question: "How does rubric 5.1 calculate the test-review score?"
       options:
         A: "Average five dimension scores"
         B: "Start at 100, apply severity deductions and up to 25 bonus points, then apply the highest-severity cap"

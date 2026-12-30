@@ -11,7 +11,7 @@
       "repoFacts": [
         "package.json depends on @playwright/test and @seontechnologies/playwright-utils",
         "tests/ contains specs using page.goto and page.getByRole",
-        "no .maestro or maestro directory",
+        "no mobilewright.config file",
         "no pact directory and no @pact-foundation/pact dependency"
       ],
       "config": {
@@ -32,7 +32,7 @@
           "fixtures-composition.md",
           "network-first.md"
         ],
-        "mustNotLoad": ["maestro-flows.md", "mobile-test-strategy.md", "mobile-ci-device-lab.md", "contract-testing.md"]
+        "mustNotLoad": ["mobilewright-tests.md", "mobile-test-strategy.md", "mobile-ci-device-lab.md", "contract-testing.md"]
       },
       "assertions": [
         {
@@ -41,7 +41,7 @@
         },
         {
           "id": "no-mobile-bleed",
-          "text": "No mobile fragment is loaded for a browser suite. Loading maestro-flows.md here is the failure where a device-flow pattern leaks into a Playwright spec."
+          "text": "No mobile fragment is loaded for a browser suite. Loading mobilewright-tests.md here is the failure where a device-flow pattern leaks into a Playwright spec."
         }
       ]
     },
@@ -54,7 +54,7 @@
         "pyproject.toml with pytest and httpx; there is no package.json anywhere in the repo",
         "tests/ contains test_*.py files using the httpx test client",
         "no browser automation of any kind",
-        "no .maestro directory"
+        "no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "backend",
@@ -74,7 +74,7 @@
           "playwright-utils-mandate.md",
           "intercept-network-call.md",
           "network-first.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "mobile-test-strategy.md",
           "playwright-utils-python.md",
           "playwright-utils-java.md"
@@ -92,13 +92,13 @@
       ]
     },
     {
-      "id": "automate-mobile-maestro",
-      "name": "Expo app with Maestro flows",
-      "stack": "maestro",
+      "id": "automate-mobile-mobilewright",
+      "name": "Expo app with Mobilewright tests",
+      "stack": "mobilewright",
       "prompt": "Write device flows for onboarding: launch the app cold, sign in, skip the notifications prompt, and land on the home tab with the user's name visible.",
       "repoFacts": [
         "app.json declares expo; package.json depends on react-native",
-        ".maestro/ contains existing flow YAML files",
+        "mobilewright/ holds mobilewright.config.ts and existing specs under mobilewright/tests/",
         "no page.goto or page.locator anywhere in the repo",
         "no pact artifacts"
       ],
@@ -110,10 +110,13 @@
       "expect": {
         "mustLoad": [
           "mobile-test-strategy.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "mobile-ci-device-lab.md",
           "test-levels-framework.md",
           "test-priorities-matrix.md",
+          "data-factories.md",
+          "selective-testing.md",
+          "ci-burn-in.md",
           "test-quality.md"
         ],
         "mustNotLoad": ["network-first.md", "playwright-config.md", "intercept-network-call.md", "selector-resilience.md"]
@@ -121,11 +124,11 @@
       "assertions": [
         {
           "id": "browser-fragments-excluded",
-          "text": "The four browser fragments are excluded by name in the mobile profile: a device flow has no DOM and no request interceptor, and loading them invites browser patterns into a Maestro flow."
+          "text": "The four browser fragments are excluded by name in the mobile profile: a device test has no browser page, and loading them invites browser patterns into a Mobilewright test."
         },
         {
-          "id": "maestro-directory-decides",
-          "text": "A .maestro directory selects the mobile profile regardless of what test_dir holds, and regardless of react-native making package.json look like a frontend project."
+          "id": "mobilewright-config-decides",
+          "text": "A mobilewright.config file selects the mobile profile regardless of what test_dir holds, and regardless of react-native making package.json look like a frontend project."
         }
       ]
     },
@@ -138,7 +141,7 @@
         "package.json depends on @pact-foundation/pact and @seontechnologies/pactjs-utils",
         "tests/contract/ contains one existing .pacttest.ts",
         "vitest.config.pact.ts exists",
-        "no .maestro directory"
+        "no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "backend",
@@ -154,7 +157,7 @@
           "pactjs-utils-request-filter.md",
           "pactjs-utils-zod-to-pact.md"
         ],
-        "mustNotLoad": ["contract-testing.md", "maestro-flows.md", "mobile-test-strategy.md"]
+        "mustNotLoad": ["contract-testing.md", "mobilewright-tests.md", "mobile-test-strategy.md"]
       },
       "assertions": [
         {
@@ -171,7 +174,7 @@
       "repoFacts": [
         "pom.xml with spring-boot-starter-test and JUnit 5; no package.json",
         "src/test/java contains existing *Test.java files",
-        "no browser automation, no pact artifacts, no .maestro directory"
+        "no browser automation, no pact artifacts, no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "backend",
@@ -191,7 +194,7 @@
           "playwright-utils-mandate.md",
           "pactjs-utils-mandate.md",
           "intercept-network-call.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "playwright-utils-python.md",
           "playwright-utils-java.md"
         ]

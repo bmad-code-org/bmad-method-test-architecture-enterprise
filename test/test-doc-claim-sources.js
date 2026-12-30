@@ -86,10 +86,10 @@ check('MOBILE_ROW_IDS and PLAYWRIGHT_UTILS_ROW_IDS match an independent read of 
     const id = cells[0];
     if (!/^[CHML]\d+$/.test(id)) continue;
     const gate = cells.at(-1);
-    if (gate.includes('Maestro flow')) mobileIds.push(id);
+    if (gate.startsWith('Applicability') && gate.includes('Mobilewright test')) mobileIds.push(id);
     if (gate.includes('playwrightUtils')) playwrightUtilsIds.push(id);
   }
-  assert.ok(mobileIds.length > 0, 'fixture setup: expected at least one Maestro-flow row in criteria-registry.md');
+  assert.ok(mobileIds.length > 0, 'fixture setup: expected at least one Mobilewright row in criteria-registry.md');
   assert.ok(playwrightUtilsIds.length > 0, 'fixture setup: expected at least one playwrightUtils row in criteria-registry.md');
   assert.deepStrictEqual(source.MOBILE_ROW_IDS, mobileIds);
   assert.deepStrictEqual(source.PLAYWRIGHT_UTILS_ROW_IDS, playwrightUtilsIds);

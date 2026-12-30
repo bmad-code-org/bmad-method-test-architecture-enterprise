@@ -144,19 +144,22 @@ const MANIFEST = {
     severity: 'CRITICAL',
     teaches: [
       { fragment: 'test-quality.md', anchor: 'Explicit Assertions' },
-      { fragment: 'maestro-flows.md', anchor: 'assertion-bearing' },
+      { fragment: 'mobilewright-tests.md', anchor: 'assertion-bearing' },
     ],
   },
   C7: {
     severity: 'CRITICAL',
-    teaches: [{ fragment: 'maestro-flows.md', anchor: 'optional: true' }],
+    teaches: [
+      { fragment: 'mobilewright-tests.md', anchor: 'Absence needs a presence first' },
+      { fragment: 'mobilewright-tests.md', anchor: 'so it cannot fail' },
+    ],
   },
   H1: {
     severity: 'HIGH',
     teaches: [
       { fragment: 'test-quality.md', anchor: 'No Hard Waits' },
       { fragment: 'timing-debugging.md', anchor: 'Timing Anti-Patterns' },
-      { fragment: 'maestro-flows.md', anchor: 'extendedWaitUntil' },
+      { fragment: 'mobilewright-tests.md', anchor: 'Synchronization Without Sleeps' },
     ],
   },
   H3: {
@@ -170,7 +173,7 @@ const MANIFEST = {
     severity: 'HIGH',
     teaches: [
       { fragment: 'test-quality.md', anchor: 'Self-Cleaning' },
-      { fragment: 'maestro-flows.md', anchor: 'clearState' },
+      { fragment: 'mobilewright-tests.md', anchor: 'Relying on the relaunch for isolation' },
     ],
   },
   H5: {
@@ -192,8 +195,9 @@ const MANIFEST = {
   H9: {
     severity: 'HIGH',
     teaches: [
-      { fragment: 'maestro-flows.md', anchor: '${ENV_VAR}` sourced from the CI secret store' },
-      { fragment: 'maestro-flows.md', anchor: 'Hardcoded credential or PII' },
+      { fragment: 'mobilewright-tests.md', anchor: '`process.env` sourced from the CI secret store' },
+      { fragment: 'mobilewright-tests.md', anchor: 'Hardcoded credential or PII' },
+      { fragment: 'mobilewright-tests.md', anchor: 'The step title prints the typed text' },
     ],
   },
   M1: {
@@ -212,7 +216,7 @@ const MANIFEST = {
   },
   M8: {
     severity: 'MEDIUM',
-    teaches: [{ fragment: 'maestro-flows.md', anchor: 'No positional selection' }],
+    teaches: [{ fragment: 'mobilewright-tests.md', anchor: 'No positional selection' }],
   },
   M9: {
     severity: 'MEDIUM',
@@ -240,7 +244,7 @@ const MANIFEST = {
   },
   L8: {
     severity: 'LOW',
-    teaches: [{ fragment: 'maestro-flows.md', anchor: 'scoping container' }],
+    teaches: [{ fragment: 'mobilewright-tests.md', anchor: 'No strict mode.' }],
   },
   L9: {
     severity: 'LOW',

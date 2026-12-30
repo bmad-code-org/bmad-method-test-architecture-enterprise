@@ -34,7 +34,7 @@ function gitSha(projectRoot, ref) {
 // The rubric this CLI scores against: five bonus categories, a 25-point ceiling,
 // seven convention keys. A skill copy that declares another version asks for a
 // different report shape, so the CLI refuses it before any agent call.
-const RUBRIC_VERSION = '5.0';
+const RUBRIC_VERSION = '5.1';
 
 function skillRubricVersion(skillRoot) {
   try {

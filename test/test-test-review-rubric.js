@@ -139,7 +139,7 @@ section('test names are not scored', () => {
 // Reports from different rubrics are not comparable, so a change to what the
 // rubric scores must move the version. This digest covers the registry's row table
 // and the template's bonus ledger; the failure message says what to bump.
-const RUBRIC_DIGEST = '409f946c7a256346';
+const RUBRIC_DIGEST = '1cf1537f13f1d7b3';
 const rubricDigest = () => {
   const rows = registry
     .split('\n')
@@ -157,7 +157,7 @@ section('the rubric version', () => {
     `the registry rows and bonus ledger still match the rubric ${RUBRIC_VERSION} digest`,
     `digest is ${rubricDigest()}: if the rubric changed, bump rubric_version in workflow.yaml and RUBRIC_VERSION in cli/lib/review-provenance.js, then update RUBRIC_DIGEST`,
   );
-  assert(skillRubricVersion(skillRoot) === '5.0', 'the skill declares rubric 5.0 in workflow.yaml', skillRubricVersion(skillRoot));
+  assert(skillRubricVersion(skillRoot) === '5.1', 'the skill declares rubric 5.1 in workflow.yaml', skillRubricVersion(skillRoot));
   const provenance = buildReviewProvenance({
     projectRoot: repoRoot,
     skillRoot,
@@ -166,7 +166,7 @@ section('the rubric version', () => {
     modelIdentifier: null,
   });
   assert(
-    provenance.skillRubricVersion === '5.0' && provenance.sources.skillRubricVersion === 'workflow.yaml rubric_version',
+    provenance.skillRubricVersion === '5.1' && provenance.sources.skillRubricVersion === 'workflow.yaml rubric_version',
     'the verdict reports the rubric version and where it came from',
     provenance,
   );
@@ -190,6 +190,21 @@ section('the rubric version', () => {
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
+});
+
+section('every row has a worker', () => {
+  // The coordinator dispatches four workers, and each evaluates "exactly these rows and
+  // no others". A row in no table is a rule no run can apply.
+  const stepsDir = path.join(skillRoot, 'steps-c');
+  const idsIn = (text) => [...text.matchAll(/^\| ([A-Z]\d+) /gm)].map((match) => match[1]);
+  const owners = new Set(
+    fs
+      .readdirSync(stepsDir)
+      .filter((name) => /^step-03[a-e]-/.test(name))
+      .flatMap((name) => idsIn(read(stepsDir, name))),
+  );
+  const unowned = idsIn(registry).filter((id) => !owners.has(id));
+  assert(unowned.length === 0, 'no registry row is missing from the worker tables', unowned);
 });
 
 section('H3: a branch that cannot hide a wrong result', () => {

@@ -183,19 +183,19 @@ Delivery-side testing for asynchronous, eventually-consistent webhook flows usin
 
 ### Mobile Native
 
-Maestro device flows and guidance on selecting device-level tests.
-Loaded when `test_stack_type` is `mobile` or when the review set contains a Maestro flow (`.yaml`/`.yml` under `maestro/` or `.maestro/`, or `*.flow.yaml` or `*.flow.yml`).
+Mobilewright device tests and guidance on selecting device-level tests.
+Loaded when `test_stack_type` is `mobile` or when the review set contains a Mobilewright test: a spec whose `test` comes from `@mobilewright/test`, directly or through the suite's fixtures.
 
 | Fragment                                                                                                                                                      | Tier        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Key Topics                                                      |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | [mobile-test-strategy](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/mobile-test-strategy.md) | specialized | Mobile test level framework, what belongs in a device flow, mobile risk categories, device matrix with a gate profile matching local, CI shape, no live third-party flag evaluation in the run path                                                                                                                                                                                                                                                              | Levels, risk, device matrix, permissions, lifecycle             |
-| [maestro-flows](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/maestro-flows.md)               | specialized | Flow structure, selector hierarchy, `clearState` isolation, synchronization without sleeps, subflow composition, command semantics that differ by platform, `text:` selectors as whole-element regex, taps that report COMPLETED without being handled, visible meaning inside the viewport, checking that the action caused a transition                                                                                                                        | Maestro, selectors, isolation, regex selectors, anti-patterns   |
+| [mobilewright-tests](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/mobilewright-tests.md)     | specialized | What carries over from web Playwright and what does not, configuration, app-data isolation, locator hierarchy without strict mode, retrying assertions, explicit scrolling, fixtures, dialogs and permissions, network interception by version, checking that the action caused a transition                                                                                                                                                                     | Mobilewright, locators, isolation, scrolling, anti-patterns     |
 | [mobile-ci-device-lab](https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/mobile-ci-device-lab.md) | specialized | Build artifact selection including why a debug-variant development build does not solve it, dev-server manifest signing in non-interactive CI, one device profile across local and CI, native modules that degrade silently in a shell, deep links reachable through the shell's routed URL form, emulator snapshot caching, repairing locally created AVDs, per-device identity for sharded runs, runner version pinning, artifact layout and failure diagnosis | Build artifact, emulator, caching, pinning, sharding, artifacts |
 
-**Used in:** `framework`, `automate` expand mode, `automate` red mode, `test-design`, `test-review`, `framework` CI phase (when `test_stack_type` is `mobile` or a Maestro flow is present)
+**Used in:** `framework`, `automate` expand mode, `automate` red mode, `test-design`, `test-review`, `framework` CI phase (when `test_stack_type` is `mobile` or a Mobilewright test is present)
 
 Mobile loading rules exclude browser fragments such as `network-first`, `playwright-config`, `intercept-network-call`, and `selector-resilience`.
-Maestro flows use device selectors and synchronization.
+Mobilewright tests locate elements through the native accessibility tree.
 
 ---
 
@@ -277,7 +277,7 @@ The framework and test-review steps define closed sets: a tier label alone canno
 
 Library branches use `tea_use_playwright_utils`, `tea_use_pactjs_utils`, and package checks.
 Pact broker tools depend on `tea_pact_mcp` and session tool availability.
-Browser branches use `tea_browser_automation`; mobile branches load Maestro guidance.
+Browser branches use `tea_browser_automation`; mobile branches load Mobilewright guidance.
 See [TEA Configuration](/docs/reference/configuration.md).
 
 ---

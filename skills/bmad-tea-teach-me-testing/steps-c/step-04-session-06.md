@@ -66,7 +66,7 @@ Set session-06-quality-trace `status: 'in-progress'`.
 
 **Purpose:** Audit test quality with 0-100 scoring
 
-#### Rubric 5.0: criteria and severity scoring
+#### Rubric 5.1: criteria and severity scoring
 
 The review applies the 35 rows in the test-review criteria registry. Each finding names its row, evidence, and fixed severity.
 Start at 100 and deduct for every finding:
@@ -135,7 +135,7 @@ Example: one HIGH finding deducts 5 points. The raw score is 95, and the HIGH ca
 
 ### 6. Quiz (3 questions)
 
-**Q1:** "How does rubric 5.0 calculate the test-review score?
+**Q1:** "How does rubric 5.1 calculate the test-review score?
 A) Average five dimension scores
 B) Start at 100, apply severity deductions and up to 25 bonus points, then apply the highest-severity cap
 C) Count the number of tests

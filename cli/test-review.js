@@ -77,7 +77,8 @@ const {
   firstThatAgrees,
   renderPullRequestGate,
 } = require('./lib/report-presentation');
-const { computeConventionBaseline } = require('./lib/convention-baseline');
+const { computeConventionBaseline, listGitTrackedFiles } = require('./lib/convention-baseline');
+const { createSurfaceDetector, usesMobilewright } = require('./lib/mobilewright');
 const { loadRegistryRowSeverities } = require('./lib/registry-rows');
 const { runAgent } = require('./lib/run-agent');
 const { neutralizeWorkflowCommands } = require('./lib/safe-log');
@@ -1175,6 +1176,12 @@ async function runReview(session) {
   // tell whether a registry row attached, so it names them to the agent rather
   // than letting a zero-violation run publish 100/Approve over an unread format.
   const forcedUnscorableCandidates = getForcedUnscorableCandidates(changedTestFiles);
+  // A web Playwright spec and a Mobilewright spec look alike, and only one of them
+  // opens the mobile rows, so the CLI settles it and tells the agent. The answer can be
+  // an empty list; null means the repository does not use Mobilewright.
+  const deviceSpecs = changedTestFiles.filter(createSurfaceDetector(projectRoot).isMobilewrightTest);
+  const mobilewrightFiles =
+    deviceSpecs.length > 0 || usesMobilewright(projectRoot, listGitTrackedFiles(projectRoot) ?? []) ? deviceSpecs : null;
 
   // Fail closed on hostile paths before they reach the prompt (or anywhere
   // else). Context paths travel in their own delimited block and get the same
@@ -1221,7 +1228,7 @@ async function runReview(session) {
       reviewProvenance,
     };
     // The worst case for a silent scope cap: a diff whose ONLY test change is a
-    // Maestro flow or a .feature file skips with "no changed test files", which
+    // .robot suite or a .feature file skips with "no changed test files", which
     // reads as "this PR touched no tests" when it plainly did.
     if (unscorableTestArtifacts.length > 0) {
       skipped.unscorableTestArtifacts = unscorableTestArtifacts;
@@ -1303,6 +1310,7 @@ async function runReview(session) {
       focus: options.focus,
       unscorableTestArtifacts,
       forcedUnscorableCandidates,
+      mobilewrightFiles,
       conventionBaseline,
       runId,
     });
@@ -1485,6 +1493,7 @@ async function runReview(session) {
       focus: options.focus,
       unscorableTestArtifacts,
       forcedUnscorableCandidates,
+      mobilewrightFiles,
       conventionBaseline,
       runId: randomUUID(),
     });

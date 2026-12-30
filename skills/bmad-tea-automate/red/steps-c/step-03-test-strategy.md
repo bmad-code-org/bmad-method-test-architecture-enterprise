@@ -65,6 +65,12 @@ Choose the best level per scenario based on `{detected_stack}`:
 - **API/Contract** for endpoint validation, request/response schemas, and Pact contracts
 - **No E2E** for pure backend projects (no browser-based testing needed)
 
+**If {detected_stack} is `mobile`:**
+
+- **Device test** (Mobilewright) only where the risk is in the integration of app, OS, and backend, per `mobile-test-strategy.md`
+- **Component or unit** in the app's own framework for rendering, validation, formatting, and state
+- **API/Contract** for the app's HTTP boundary
+
 ---
 
 ## 3. Prioritize Tests

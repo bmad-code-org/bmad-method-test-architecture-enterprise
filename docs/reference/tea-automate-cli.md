@@ -126,6 +126,8 @@ Passing expand and verified red outcomes require a supported report for every fi
 | Vitest     | [`tea-unit-check --mode expand`](#tea-unit-check) report                               | [`tea-unit-check --mode red`](#tea-unit-check) report |
 | Jest       | `tea-unit-check --mode expand` report, or `jest --json --testLocationInResults` output | [`tea-unit-check --mode red`](#tea-unit-check) report |
 
+Mobilewright writes Playwright's JSON format, so a passing expand run on a device is verified the same way. `tea-atdd-red-check` does not run Mobilewright, so a red run with device scaffolds stays unverified.
+
 Vitest's JSON reporter omits unhandled errors, so a raw Vitest JSON file cannot show a clean run; `tea-unit-check` records the process outcome beside it.
 The CLI detects Vitest and Jest before the agent runs, from `package.json` dependencies, a `vitest.config.*` or `jest.config.*` file, a `vite.config.*` file when Vitest is declared, a `jest` key in `package.json`, or a workspace root's dependencies.
 Vitest and Jest evidence is accepted only for a detected runner, so a runner the agent adds during the run does not count.

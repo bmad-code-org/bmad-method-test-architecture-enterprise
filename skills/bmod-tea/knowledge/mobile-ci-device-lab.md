@@ -8,7 +8,7 @@ Before a single flow is written, decide **which artifact the flows run against**
 
 **The Problem**: Mobile CI failures are usually attributed to "flaky emulators." Most of them are not. They are a launch path that only exists in CI, a snapshot that silently never restores, a runner version eight releases from local, or a diagnosis read off the wrong artifact. Teams then add retries, which converts a reproducible configuration defect into an intermittent one.
 
-**The Solution**: Ship the app as a build artifact so the launch path in CI is the launch path users get. Make the emulator boot from a cached snapshot and prove that it did. Pin the runner version and assert the resolved version. Read the failure out of the hierarchy dump instead of the screenshot.
+**The Solution**: Ship the app as a build artifact so the launch path in CI is the launch path users get. Make the emulator boot from a cached snapshot and prove that it did. Pin the runner version and assert the resolved version. Read the failure from the failing step and the accessibility tree before forming a theory.
 
 **Why This Matters**:
 
@@ -19,11 +19,11 @@ Before a single flow is written, decide **which artifact the flows run against**
 
 ## The Build Artifact Decision
 
-| Artifact                                               | What it proves                                       | What it costs                                                                     | Use for                        |
-| ------------------------------------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------ |
-| **Release-shaped build** (unsigned APK, simulator IPA) | The binary users get, including all native modules   | A build step per change, or a cached build keyed on native inputs                 | The default for every CI suite |
-| **Development build / dev client**                     | The app with dev tooling, all native modules present | A build step, plus a dev server when the JS bundle is served rather than embedded | Local iteration, debug flows   |
-| **Prebuilt development shell (for example Expo Go)**   | That the JS runs inside someone else's container     | A live dev server, a manifest exchange, and a launch through a third-party app    | Manual smoke work only         |
+| Artifact                                                        | What it proves                                       | What it costs                                                                     | Use for                        |
+| --------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------ |
+| **Release-shaped build** (unsigned APK, zipped simulator build) | The binary users get, including all native modules   | A build step per change, or a cached build keyed on native inputs                 | The default for every CI suite |
+| **Development build / dev client**                              | The app with dev tooling, all native modules present | A build step, plus a dev server when the JS bundle is served rather than embedded | Local iteration, debug flows   |
+| **Prebuilt development shell (for example Expo Go)**            | That the JS runs inside someone else's container     | A live dev server, a manifest exchange, and a launch through a third-party app    | Manual smoke work only         |
 
 **Rule**: the prebuilt shell is the wrong artifact for E2E. It cannot load your native modules, so for any flow touching notifications, OAuth, maps, in-app purchases, or any feature that hands an API key to native code, **a pass in the shell does not prove the native implementation ran**. It proves that whatever the app did in the shell's absence of that module did not throw. Where the module has a fallback path, the flow is exercising the fallback, and the native behavior stays unverified no matter how green the run is. Require evidence that the native path itself was exercised before counting such a flow as coverage, which in practice means running it against a real build.
 
@@ -31,7 +31,7 @@ Before a single flow is written, decide **which artifact the flows run against**
 
 **"Absent" is not always the shape it takes, and the other shape is worse.** Some SDKs detect the shell and degrade instead of failing. One in-app-purchase SDK logs `Expo Go app detected. Using RevenueCat in Browser Mode.` and keeps working through a different code path. Nothing errors, the flow proceeds, and what the suite proves is that the fallback path works in a container users never run. A hard `undefined` at least announces itself; a silent degradation gives you a green flow covering the wrong implementation. When a flow touches a native module in a shell, check the device log for what the module decided to do rather than assuming it did nothing.
 
-Expo's own CI tutorial builds a dedicated EAS profile for this (`e2e-test`, with `withoutCredentials: true`, Android `buildType: "apk"`, and iOS `simulator: true`) and runs Maestro against those builds. It never runs the flows through Expo Go. See <https://docs.expo.dev/tutorial/cicd/e2e-tests/> and <https://expo.dev/blog/expo-go-vs-development-builds>.
+Mobilewright drives an installed app by bundle ID, so it needs a build of your app: an APK, or an iOS simulator build. Expo's own CI tutorial builds a dedicated EAS profile for this (`e2e-test`, with `withoutCredentials: true`, Android `buildType: "apk"`, and iOS `simulator: true`) and runs its device tests against those builds, never through Expo Go. See <https://docs.expo.dev/tutorial/cicd/e2e-tests/> and <https://expo.dev/blog/expo-go-vs-development-builds>.
 
 The cost of getting this wrong is measurable in flow source. In one audit, about 120 of 195 lines in a single launch subflow existed solely to fight the development shell (dev-server readiness, manifest retries, a third-party app's own UI), and most of the defects fixed that week would not have existed against a compiled build. Workarounds for a wrong artifact do not stay in the harness; they migrate into the flows and become the suite.
 
@@ -124,33 +124,42 @@ fi
 
 Then reconcile across the booted set: **a duplicate key is a hard error, never a warning.** A warning here becomes a shared account, and a shared account becomes a suite that cannot fail for the right reason.
 
-## Version Drift and Artifact Layout
+## Version Drift
 
-- **Pin the runner and assert what resolved.** Package-manager and `curl | bash` installers both float. Set an explicit version variable, and assert the reported version in CI. Checking that the binary exists does not catch drift; one project ran eight releases apart between local and CI without noticing.
-- **Do not hardcode the artifact layout.** Older Maestro versions wrote a flat run directory: `commands-(Flow Name).json` and `screenshot-<status>-<epoch>-(Flow Name).png` side by side. Newer versions write a directory per flow: `<timestamp>/<Flow Name>/commands.json`, plus `screen-hierarchy/step-NNN-<command>-<target>.json`, `screenshots/`, and `logs/`. The change landed somewhere between those, so pin nothing to a version and glob nothing flat. Resolve the newest run directory and walk it.
-- **The per-step hierarchy files are the upgrade worth having.** `screen-hierarchy/step-NNN-*.json` makes each step's view tree separately addressable, which is a strictly better diagnostic surface than one blob per flow: you can read what was on screen at the step before the failure, not only at the failure.
-- **Or take the layout out of the equation.** `maestro test --test-output-dir <dir>` writes `manifest.json`, `commands.json`, and `logs/` directly into a directory you name, and `--flatten-debug-output` writes without per-run subfolders or timestamps. Both are in `maestro test --help` on 2.8.0. Naming the directory beats globbing for the newest one, and it survives the next layout change.
-- **Upload the hierarchy dump, always.** It is the artifact people forget and the one that identifies a selector break.
+- **Let the lockfile pin the runner.** `mobilewright`, `@mobilewright/test`, and `@playwright/test` are npm packages, so `npm ci` gives local and CI the same versions. An `npx mobilewright` that finds no local install downloads whatever is newest; run it from the package that declares it.
+- **Keep `mobilewright` and `@mobilewright/test` on the same version**, and check the `@playwright/test` peer range (`>=1.63.0` on Mobilewright 1.5). When the web suite must stay on an older Playwright, give the device suite its own `package.json`.
+- **Upgrade as its own change.** The device agent, locator matching, and dialog detection live in the package, so an upgrade can move results with no app change.
+- **The rest of the toolchain still floats.** Pin the emulator system image, the Xcode version, and the runner image, and print `npx mobilewright doctor` at the start of the job so the log records what resolved.
+
+## The Device Is Ready Before the Test Starts
+
+Mobilewright does not boot a device. It picks one that is online and matches `platform`, `deviceType`, `deviceName`, or `deviceId`, and fails when there is none.
+
+- Boot first, then wait for the OS to finish: on Android, poll `adb shell getprop sys.boot_completed` until it returns `1`; on iOS, `xcrun simctl bootstatus <udid> -b` blocks until the simulator is up.
+- `npx mobilewright devices` lists what the runner can see. Run it before the tests and fail the job when the expected device is missing.
+- A system dialog over the app (an ANR prompt on a slow first boot, a crash prompt) makes every locator miss. When the first test of a cold boot fails and the rest pass, look at the failure screenshot for one before reading the app's code. Establish what put it there before blaming the app or the runner.
 
 ## Diagnosing a Failed Run
 
 Read, in this order:
 
-1. **`commands.json`** for the run: each step carries its own status, so it names the exact step that failed rather than the flow.
-2. **The hierarchy dump captured at failure** (`screen-hierarchy/`, and the error's embedded hierarchy root): this is what was actually on screen, which is the single highest-value artifact in the run.
-3. **Device logs** for the app's own errors.
-4. **The screenshot, last and with suspicion.** It is captured after teardown, so it frequently shows the launcher rather than the failing screen. Diagnosing from it produces confident wrong answers.
+1. **The failing step** in the HTML report. Every locator action and assertion is its own step, so the report names the call that failed and the locator it used.
+2. **The accessibility tree**, attached as `view-tree-on-failure` when the config sets `viewTree: 'on-failure'`. It is off by default. It shows what the locator could have matched.
+3. **The screenshot**, attached as `screenshot-on-failure`. It is taken when the test ends, before the device is released.
+4. **Device logs** for the app's own errors: `adb logcat -d`, or `xcrun simctl spawn <udid> log show`. Mobilewright does not collect them; capture them in the job.
+5. **`DEBUG=mw:*`** on a rerun, when the failure is in the connection to the device.
 
-**Check present-but-off-screen before anything else.** When a step fails on "not visible", find the id in that step's `screen-hierarchy` entry. Present with bounds outside the screen is a scroll problem in the flow; absent is a defect in the app. This one lookup separates the two most common causes of a red run and costs seconds. Skipping it is how an investigation spends hours building plausible mechanisms for a feature that was working the whole time.
+**Check present-but-off-screen before anything else.** When a step fails on "not visible", find the id in the attached tree. Present with bounds outside the screen is a missing scroll in the test; absent is a defect in the app, or a list that has not rendered the row yet. This one lookup separates the most common causes of a red run and costs seconds.
 
-**Count root causes, not red flows.** One serial run failed with `Maestro Android driver did not start up in time`, and three further flows then failed in one to two seconds each with no artifacts written. Four red flows, one defect. A flow that failed in seconds and wrote nothing did not run; treat it as could-not-measure and diagnose the first failure, because a defect count inflated by a cascade sends the investigation at four subsystems instead of one.
+**Count root causes, not red tests.** When the device goes away, every later test on that worker fails too, quickly and with no useful screenshot. That is one failure. A test that never reached the device did not run; treat it as could-not-measure and diagnose the first failure.
 
 ## Parallelism
 
-- `--shard-split N` divides the suite across N already-booted devices. `--shard-all N` runs the whole suite on each. Boot the devices first; neither flag provisions them.
-- `--udid` (aliased `--device`) takes a comma-separated list on **both** platforms, so a single `--shard-split` invocation drives Android emulator serials and iOS simulator UDIDs through the same code path. One sharding implementation covers both.
-- **Run one Maestro process per machine.** Two concurrent single-shard processes on one host have been observed to collide on the driver connection, failing with `Failed to connect to /127.0.0.1:7001` and `only one gesture can be performed at a time`. Drive every attached device from a single process with `--shard-split`. **There is no per-process driver port to escape with**: `--driver-host-port` is absent from both `maestro --help` and `maestro test --help` on 2.8.0. A handover note claiming an earlier release added it did not survive the check, which is `evidence-integrity.md`'s verify-the-property rule applied to a flag someone else told you about.
-- **Choose the shard count on measured wall clock, not on per-flow duration.** Same suite, same 14-core / 48 GB host, same day: **four emulators finished in 21.1 minutes, two in 27.3.** Four does oversubscribe the host, with load average around 20 and per-flow times stretching from roughly 40 seconds to several minutes, and the total is still shorter. Wall clock is what gates a pull request, so the per-flow number tempts you to the wrong conclusion. Serial for comparison was roughly 1.5 to 2 hours.
+- **One worker drives one device.** `workers` defaults to 1. Set it to the number of booted devices; an extra worker waits for a free device.
+- Without `fullyParallel: true`, the tests of one file stay on one worker, so a single large file uses one device whatever `workers` says.
+- **`--shard=1/3` splits the suite across machines.** Each machine boots its own devices. Use the `blob` reporter on the shards and `npx mobilewright merge-reports` to build one report.
+- **Tests on two devices share the backend.** Give each worker its own account, for example by indexing a list of accounts with `testInfo.parallelIndex`. That index starts at 0 on every machine, so with `--shard` give each shard its own list.
+- **Choose the counts on measured wall clock**, not on per-test duration. More emulators on one host slow each test and can still finish the run sooner. Past that point they only cause timeouts.
 
 ## Anti-Patterns
 
@@ -162,19 +171,18 @@ Read, in this order:
 | Signed-manifest path left intact in CI                             | The certificate fetch needs an account session; non-interactive CI cannot answer the prompt                                            | Supply `EXPO_TOKEN`, or serve the manifest `--offline`, on every path                 |
 | Local and CI on different device profiles                          | A shorter screen pushes content below the fold, producing "not visible" failures that reproduce only in CI and read as product defects | Pin one profile for both; extra profiles run nightly, not at the gate                 |
 | Native module assumed absent in a development shell                | Some SDKs detect the shell and degrade silently, so the flow covers a fallback path users never run                                    | Read the device log for what the module decided; prefer a real build                  |
-| "Not visible" diagnosed before the hierarchy is read               | Present-but-off-screen and genuinely-absent are different bugs behind the same message                                                 | Look for the id and its bounds in that step's `screen-hierarchy` first                |
+| "Not visible" diagnosed before the hierarchy is read               | Present-but-off-screen and genuinely-absent are different bugs behind the same message                                                 | Look for the id and its bounds in the attached accessibility tree first               |
 | AVD used as the creation tool produced it                          | `target=android-0`, GPU off, keyboard off: acceleration silently drops or boot never completes                                         | Repair the `.ini` and `config.ini`, then read the values back                         |
 | Android device identity read rather than written                   | Every emulator reports the product model, so parallel shards share one map key and one account                                         | Write `device_name` / `bluetooth_name` per device and hard-fail duplicates            |
 | Shard count chosen from per-flow duration                          | Oversubscription stretches each flow while still shortening the run                                                                    | Choose on measured wall clock, which is what gates the PR                             |
-| Every red flow counted as its own defect                           | A driver timeout cascades into fast, artifact-less failures                                                                            | Diagnose the first failure; artifact-less seconds-long failures are could-not-measure |
+| Every red flow counted as its own defect                           | A lost device fails every later test on that worker                                                                                    | Diagnose the first failure; tests that never reached the device are could-not-measure |
 | Multi-line `script:` in the emulator action                        | Each line is a separate `sh -c`; `set -e` and every variable are lost                                                                  | One line invoking a real script file                                                  |
 | Hardware inputs on both the create and the test step               | `config.ini` is re-appended every run; the snapshot is rejected at boot                                                                | Pass them on the creation step only, or not at all                                    |
 | Cache key without an image version component                       | Runner-image bump silently invalidates the snapshot; permanent cold boots                                                              | Key on API level, target, arch, and image version                                     |
 | Combined cache step for the AVD                                    | Saves only on success, so the run that built the snapshot never stores it                                                              | Split `cache/restore` and `cache/save`                                                |
 | ATD image under a UI driver                                        | SystemUI, launcher, and IME are stripped; hardware rendering is off                                                                    | Use a standard system image                                                           |
-| Floating runner install                                            | Local and CI drift apart silently; behavior differs with no version in the logs                                                        | Pin the version and assert the resolved version                                       |
-| Flat artifact glob                                                 | Breaks on the run-directory layout change                                                                                              | Resolve the newest run directory and walk it                                          |
-| Diagnosing from the failure screenshot                             | Taken after teardown; usually shows the launcher                                                                                       | Read the per-step status and the hierarchy dump                                       |
+| Runner fetched by a bare `npx`                                     | Downloads the newest version, so local and CI drift apart silently                                                                     | Declare it in `package.json`, install with `npm ci`                                   |
+| Test job starts while the device is still booting                  | Locators miss against a half-started OS or a system dialog, and the first test fails                                                   | Wait for boot completion, then check `npx mobilewright devices`                       |
 | Host-side reachability check standing in for the device            | Different network namespace; proves nothing about the guest                                                                            | Prove it from the device, or forward the port over the debug bridge                   |
 | Device-side connect used to verify an `adb reverse` forward        | The mapping itself answers, so the check passes with nothing behind it                                                                 | Accept a socket in the host process and assert the accept happened                    |
 | Retries added over a configuration defect                          | Converts a reproducible failure into an intermittent one                                                                               | Fix the configuration; keep retries for genuinely nondeterministic steps              |
@@ -184,7 +192,8 @@ Read, in this order:
 - [ ] **Artifact decided first**: flows run against a release-shaped or development build, never a prebuilt development shell
 - [ ] **Release variant confirmed**: the installed artifact embeds the JS bundle and launches with no packager running
 - [ ] **No `__DEV__`-gated test affordance**: E2E switches ride an `EXPO_PUBLIC_` variable and gate nothing that must stay secret
-- [ ] **Runner version pinned and asserted**: CI fails if the resolved version is not the pinned one
+- [ ] **Runner version from the lockfile**: `npm ci` installs `mobilewright` and `@mobilewright/test` on one version
+- [ ] **Device booted and listed** by `npx mobilewright devices` before the test step
 - [ ] **Emulator script is one line**: any real logic lives in a checked-in script file
 - [ ] **Snapshot restore proven**: boot time recorded, and a rejected snapshot fails the job rather than passing slowly
 - [ ] **Hardware inputs on the creation step only**
@@ -194,15 +203,15 @@ Read, in this order:
 - [ ] **One device profile across local and CI**, compared on density-independent height rather than pixel resolution
 - [ ] **Locally created AVDs asserted after creation**: `target`, GPU, and keyboard read back rather than assumed written
 - [ ] **Per-device identity written and proven unique** before any sharded run, with a duplicate failing the job
-- [ ] **Artifacts uploaded**: per-step statuses, hierarchy dumps, screenshots, and device logs, resolved by run directory or written to a named output directory
+- [ ] **Artifacts uploaded**: `mobilewright-report/`, `test-results/`, and device logs, with `viewTree: 'on-failure'` set in the config
 - [ ] **Dev-server path, if used, is explicitly temporary**: port forwarded over the debug bridge, manifest health-checked with every header the client sends, signing resolved for a non-interactive session, and error bodies logged
-- [ ] **Sharding matches the booted device count**, driven by one runner process per machine
-- [ ] **Shard count justified by measured wall clock**, not by per-flow duration
+- [ ] **`workers` matches the booted device count** on each machine
+- [ ] **Worker and shard counts justified by measured wall clock**, not by per-test duration
 
 ## Integration Points
 
 - **Used in workflows**: `*ci` (pipeline shape, caching, artifacts), `*framework` (scaffolding the device suite and its scripts), `*automate` (flows must not encode harness workarounds), `*nfr-assess` (boot and run duration as evidence)
-- **Related fragments**: `mobile-test-strategy.md` (what belongs on a device at all), `maestro-flows.md` (flow-level quality and command semantics), `evidence-integrity.md` (three-state diagnostics and hollow green, which is where most of these defects hide), `ci-burn-in.md` (burn-in and sharding mechanics)
-- **Tools**: `maestro test`, `adb`, `avdmanager`, `emulator`, `reactivecircus/android-emulator-runner`, EAS or the platform build toolchain
+- **Related fragments**: `mobile-test-strategy.md` (what belongs on a device at all), `mobilewright-tests.md` (test-level quality and API semantics), `evidence-integrity.md` (three-state diagnostics and hollow green, which is where most of these defects hide), `ci-burn-in.md` (burn-in and sharding mechanics)
+- **Tools**: `mobilewright test`, `mobilewright doctor`, `adb`, `avdmanager`, `emulator`, `reactivecircus/android-emulator-runner`, EAS or the platform build toolchain
 
-_Source: Maestro 2.8.0 CLI help and documentation; Expo app-config, local-build, and environment-variable documentation; `@expo/cli` code-signing source; `reactivecircus/android-emulator-runner` source and issue tracker; defects, measurements, and timings from live Maestro device-lab investigations on hosted runners and an Apple Silicon host_
+_Source: Mobilewright 1.5.0 and 1.6.0 documentation, types, and package source; Expo app-config, local-build, and environment-variable documentation; `@expo/cli` code-signing source; `reactivecircus/android-emulator-runner` source and issue tracker; defects and measurements from live device-lab investigations on hosted runners and an Apple Silicon host_

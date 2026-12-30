@@ -24,7 +24,7 @@
     "playwright",
     "cypress",
     "mobile",
-    "maestro"
+    "mobilewright"
   ],
   "plugins": [
     {

@@ -80,13 +80,13 @@ Use CLI to explore the application and identify testable pages/flows:
 **Source & Screen Analysis (no browser exploration; `playwright-cli` cannot drive a native app):**
 
 - Map the navigation graph: screens, routes, tab structure, modal presentation
-- Extract accessibility identifiers from source (`testID` in React Native, `accessibilityIdentifier` on iOS, `android:id` / `resource-id` on Android, `Semantics` in Flutter). These are the selectors flows will use, so a screen with none is a testability finding, not a flow to improvise around.
+- Extract accessibility identifiers from source (`testID` in React Native, `accessibilityIdentifier` on iOS, `android:id` / `resource-id` on Android, `Semantics` in Flutter). `getByTestId` reads these, so a screen with none is a testability finding to report before writing a test for it.
 - Identify OS-integration points: permission requests, deep links, push handlers, background and foreground hooks, biometric prompts
 - Identify local persistence: keychain, secure storage, local database, and what an upgrade migrates
 - Map the app's HTTP boundary for subagent A
-- Check for existing `maestro/` flows and read them for repo conventions before generating alongside them
+- Read the existing Mobilewright config, fixtures, and two or three specs for repo conventions before generating alongside them. Take the specs from the config's `testDir`; web Playwright specs in the same repository are a different suite with different fixtures
 
-**If `maestro studio` is available and a simulator is booted**, it may be used to confirm element identifiers interactively. Never assume a device is available; when it is not, work from source and record unresolved identifiers as assumptions rather than guessing them.
+**If a simulator, emulator, or device is online**, `npx mobilewright inspect` may be used to confirm element identifiers against the running app. Never assume a device is available; when it is not, work from source and record unresolved identifiers as assumptions rather than guessing them.
 
 ---
 

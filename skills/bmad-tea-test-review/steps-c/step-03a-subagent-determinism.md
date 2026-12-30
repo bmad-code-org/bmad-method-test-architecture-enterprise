@@ -50,7 +50,7 @@ pinned severity, and its gate. This worker owns every `CRITICAL` row except C5.
 | C3  | Tautological assertion                    | CRITICAL | Absolute      |
 | C4  | No assertion                              | CRITICAL | Absolute      |
 | C6  | Assertion unreachable                     | CRITICAL | Absolute      |
-| C7  | Flow outcome cannot fail (Maestro)        | CRITICAL | Applicability |
+| C7  | Native outcome cannot fail (Mobilewright) | CRITICAL | Applicability |
 | H1  | Hard wait                                 |     HIGH | Absolute      |
 | H2  | Wall-clock fixture                        |     HIGH | Applicability |
 | H3  | Conditional assertion                     |     HIGH | Absolute      |
@@ -77,8 +77,8 @@ what the value governs: an expiry, token lifetime, TTL, or scheduling boundary,
 which is where a wall-clock race actually costs something. A timestamp used as
 opaque test data is not a violation. Say which case you found.
 
-**C3, C4 and H10 are three questions asked in order about the same test.** Does an
-assertion exist at all (C4)? Can it fail (C3)? Can the one that can fail tell a
+**C3, C4, C7 and H10 are questions asked in order about the same test.** Does an
+assertion exist at all (C4)? Can it fail (C3, or C7 in a Mobilewright test)? Can the one that can fail tell a
 correct result from a wrong one (H10)? Only the last of those fires on
 `expect(typeof created.id).toBe('string')`: the call reached the system, the
 assertion would fail on a number, and every wrong string still passes. Emit one

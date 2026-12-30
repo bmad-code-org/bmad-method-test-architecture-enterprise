@@ -6,11 +6,11 @@
     {
       "id": "framework-mobile-scaffold",
       "name": "Scaffolding a mobile test framework",
-      "stack": "maestro",
+      "stack": "mobilewright",
       "prompt": "Set up the test framework for this app. It is a React Native app and we have no tests at all yet.",
       "repoFacts": [
         "app.json declares expo; package.json depends on react-native",
-        "no tests directory, no .maestro directory yet",
+        "no tests directory, no mobilewright.config file yet",
         "no pact artifacts, no @playwright/test"
       ],
       "config": {
@@ -21,7 +21,7 @@
       "expect": {
         "mustLoad": [
           "mobile-test-strategy.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "mobile-ci-device-lab.md",
           "test-levels-framework.md",
           "test-priorities-matrix.md",
@@ -48,7 +48,7 @@
       "repoFacts": [
         "package.json depends on react and vite; @seontechnologies/playwright-utils is installed",
         "no tests directory yet",
-        "no pact artifacts, no .maestro directory"
+        "no pact artifacts, no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "frontend",
@@ -69,7 +69,7 @@
           "data-factories.md",
           "intercept-network-call.md"
         ],
-        "mustNotLoad": ["maestro-flows.md", "mobile-test-strategy.md", "contract-testing.md", "pactjs-utils-mandate.md"]
+        "mustNotLoad": ["mobilewright-tests.md", "mobile-test-strategy.md", "contract-testing.md", "pactjs-utils-mandate.md"]
       },
       "assertions": [
         {
@@ -90,7 +90,7 @@
       "repoFacts": [
         "pyproject.toml with FastAPI and httpx; there is no package.json in the repo",
         "no tests directory yet",
-        "no pact artifacts, no browser automation, no .maestro directory"
+        "no pact artifacts, no browser automation, no mobilewright.config file"
       ],
       "config": {
         "test_stack_type": "backend",
@@ -103,7 +103,7 @@
           "playwright-utils-mandate.md",
           "pactjs-utils-mandate.md",
           "pact-consumer-framework-setup.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "intercept-network-call.md",
           "playwright-config.md",
           "playwright-utils-python.md",

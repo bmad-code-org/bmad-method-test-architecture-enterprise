@@ -192,10 +192,10 @@ knowledge_fragments:
       github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/timing-debugging.md"
       description: "Race condition fixes"
 
-    - name: "maestro-flows"
-      path: "{tea-knowledge}/maestro-flows.md"
-      github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/maestro-flows.md"
-      description: "Declarative mobile flow structure, selector hierarchy (id > text > scoped text), clearState"
+    - name: "mobilewright-tests"
+      path: "{tea-knowledge}/mobilewright-tests.md"
+      github: "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise/blob/main/skills/bmod-tea/knowledge/mobilewright-tests.md"
+      description: "Native mobile tests on Playwright Test: locators, isolation, scrolling, fixtures"
 
     - name: "mobile-test-strategy"
       path: "{tea-knowledge}/mobile-test-strategy.md"

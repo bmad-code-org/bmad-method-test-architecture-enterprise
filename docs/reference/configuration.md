@@ -61,7 +61,7 @@ TEA 3.0 names every direct workflow `bmad-tea-*`. Use these command replacements
 
 The 3.0 package does not publish the old slash commands. The agent name `bmad-tea`, module name `bmod-tea`, menu codes, and existing `tea-*` CLI names remain.
 
-Use the 4.x migration tool in each existing project before invoking a workflow directly:
+Use the TEA 4 migration tool in each existing project before invoking a workflow directly:
 
 ```bash
 npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root . --check
@@ -409,13 +409,13 @@ Controls CI pipeline generation and framework selection.
 
 **Type:** `string` · **Default:** `"auto"` · **Options:** `"auto"` | `"frontend"` | `"backend"` | `"fullstack"` | `"mobile"`
 
-| Stack type  | Behavior                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto`      | Auto-detect from project manifests (`playwright.config.*`, `jest.config.*`, `pyproject.toml`, `go.mod`, `pubspec.yaml`, and similar)  |
-| `frontend`  | Browser-based tests (Playwright/Cypress), browser install in CI, burn-in enabled                                                      |
-| `backend`   | API/unit tests (pytest, JUnit, Go test, Jest/Vitest), no browser install, burn-in skipped by default                                  |
-| `fullstack` | Both frontend and backend tests, full CI pipeline                                                                                     |
-| `mobile`    | Native app: Maestro device flows plus the app's unit/component suite, no browser install, burn-in enabled and scoped to changed flows |
+| Stack type  | Behavior                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`      | Auto-detect from project manifests (`playwright.config.*`, `mobilewright.config.*`, `jest.config.*`, `pyproject.toml`, `go.mod`, `pubspec.yaml`, and similar) |
+| `frontend`  | Browser-based tests (Playwright/Cypress), browser install in CI, burn-in enabled                                                                              |
+| `backend`   | API/unit tests (pytest, JUnit, Go test, Jest/Vitest), no browser install, burn-in skipped by default                                                          |
+| `fullstack` | Both frontend and backend tests, full CI pipeline                                                                                                             |
+| `mobile`    | Native app: Mobilewright device tests plus the app's unit/component suite, no browser install, burn-in enabled and scoped to changed specs                    |
 
 Detection checks mobile first: a React Native or Expo project carries `package.json` with react and would otherwise misdetect as `frontend`.
 
@@ -440,7 +440,7 @@ Detected or configured test framework preference.
 
 **Type:** `string` · **Default:** `"auto"`
 
-**Options:** `"auto"` | `"playwright"` | `"cypress"` | `"jest"` | `"vitest"` | `"pytest"` | `"junit"` | `"go-test"` | `"dotnet-test"` | `"rspec"` | `"maestro"` | `"other"`
+**Options:** `"auto"` | `"playwright"` | `"cypress"` | `"jest"` | `"vitest"` | `"pytest"` | `"junit"` | `"go-test"` | `"dotnet-test"` | `"rspec"` | `"mobilewright"` | `"other"`
 
 Controls which framework patterns TEA uses for code generation.
 With `"auto"`, TEA detects from project configuration files and manifests.

@@ -34,7 +34,7 @@ Execution support begins with the Generation tier.
 | Consumer-driven contracts  | Pact (PactJS)                                            | Consumer and provider verification, message contracts for async and Kafka boundaries, broker and PactFlow integration, determinism configuration.       |
 | Component tests            | Testing Library, Cypress component, Playwright component | Red-green-refactor loop, checks of observable interactions.                                                                                             |
 | Webhook and async delivery | Provider-agnostic (WireMock, MockServer, Mockoon)        | Polling, template matching, timeout diagnostics.                                                                                                        |
-| Mobile native              | Maestro (iOS, Android, React Native, Expo, Flutter)      | `mobile` stack detection, Maestro suite scaffolding, a dedicated generation worker, two-tier device CI, and mobile rows in the review ledger.           |
+| Mobile native              | Mobilewright (iOS, Android, React Native, Expo, Flutter) | `mobile` stack detection, Mobilewright suite scaffolding, a dedicated generation worker, two-tier device CI, and mobile rows in the review ledger.      |
 
 ## Generation support
 
@@ -75,16 +75,16 @@ Each category's status is declared in the audit's gate artifact, under `audited_
 TEA has no execution support for these.
 Risk, design, NFR planning, traceability, and gating all apply.
 
-| Target                                                 | Status                                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Mobile native via Appium, XCUITest, Espresso, or Detox | No scaffolding and no review criteria. TEA scaffolds Maestro for mobile; configure these as `other`. |
-| Desktop applications (Electron, WinAppDriver, Tauri)   | No support.                                                                                          |
-| Embedded, firmware, hardware-in-the-loop               | No support.                                                                                          |
-| Mainframe and legacy (COBOL, AS/400)                   | No support.                                                                                          |
-| Data pipelines (dbt, Airflow, Great Expectations, ETL) | No pipeline scaffolding or review criteria. Contract patterns cover service calls.                   |
+| Target                                                          | Status                                                                                                    |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Mobile native via Appium, Maestro, XCUITest, Espresso, or Detox | No scaffolding and no review criteria. TEA scaffolds Mobilewright for mobile; configure these as `other`. |
+| Desktop applications (Electron, WinAppDriver, Tauri)            | No support.                                                                                               |
+| Embedded, firmware, hardware-in-the-loop                        | No support.                                                                                               |
+| Mainframe and legacy (COBOL, AS/400)                            | No support.                                                                                               |
+| Data pipelines (dbt, Airflow, Great Expectations, ETL)          | No pipeline scaffolding or review criteria. Contract patterns cover service calls.                        |
 
 Mobile _web_ uses the web browser target with device emulation.
-Playwright emulates browser size and device settings; native device coverage uses the Maestro target above.
+Playwright emulates browser size and device settings; native device coverage uses the Mobilewright target above.
 
 ## AI and agent evaluation
 

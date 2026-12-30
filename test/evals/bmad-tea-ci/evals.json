@@ -14,7 +14,7 @@
       "repoFacts": [
         ".gitlab-ci.yml already exists and is the project's pipeline; there is no .github/ directory",
         "pyproject.toml with pytest; there is no package.json in the repo",
-        "no pact artifacts, no browser automation, no .maestro directory"
+        "no pact artifacts, no browser automation, no mobilewright.config file"
       ],
       "config": {
         "ci_platform": "gitlab",
@@ -30,7 +30,7 @@
           "pactjs-utils-mandate.md",
           "pact-consumer-framework-setup.md",
           "pact-broker-webhooks.md",
-          "maestro-flows.md",
+          "mobilewright-tests.md",
           "playwright-utils-python.md",
           "playwright-utils-java.md"
         ]
@@ -55,7 +55,7 @@
         "package.json depends on @pact-foundation/pact and @seontechnologies/pactjs-utils",
         "tests/contract/ contains .pacttest.ts files and vitest.config.pact.ts exists",
         "PACT_BROKER_BASE_URL is set in the environment",
-        "no .maestro directory"
+        "no mobilewright.config file"
       ],
       "config": {
         "ci_platform": "github-actions",
@@ -71,7 +71,7 @@
           "pactjs-utils-provider-verifier.md",
           "pact-broker-webhooks.md"
         ],
-        "mustNotLoad": ["contract-testing.md", "maestro-flows.md", "mobile-ci-device-lab.md"]
+        "mustNotLoad": ["contract-testing.md", "mobilewright-tests.md", "mobile-ci-device-lab.md"]
       },
       "assertions": [
         {

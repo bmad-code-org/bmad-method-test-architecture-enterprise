@@ -45,7 +45,7 @@ Verify prerequisites, load all required inputs, and resolve the run identity tha
 **Auto-Detection Algorithm** (when `test_stack_type` is `"auto"` or not configured):
 
 - Scan `{project-root}` for project manifests:
-  - **Mobile indicators**: `.maestro/` or `maestro/` flow directory, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`/`*.xcworkspace`, `pubspec.yaml`
+  - **Mobile indicators**: `mobilewright.config.*`, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`/`*.xcworkspace`, `pubspec.yaml`
   - **Frontend indicators**: `package.json` with react/vue/angular/next dependencies, `playwright.config.*`, `vite.config.*`, `webpack.config.*`
   - **Backend indicators**: `pyproject.toml`, `pom.xml`/`build.gradle`, `go.mod`, `*.csproj`/`*.sln`, `Gemfile`, `Cargo.toml`
   - **Check mobile first.** A React Native or Expo project carries `package.json` with react and misdetects as `frontend` otherwise.
@@ -64,6 +64,7 @@ Store result as `{detected_stack}` = `frontend` | `backend` | `fullstack` | `mob
 - Test framework configured:
   - **If {detected_stack} is `frontend` or `fullstack`:** `playwright.config.ts` or `cypress.config.ts`
   - **If {detected_stack} is `backend`:** relevant test config exists (e.g., `conftest.py`, `src/test/`, `*_test.go`, `.rspec`)
+  - **If {detected_stack} is `mobile`:** `mobilewright.config.*` when a criterion needs a device, and the app's own unit or component test config for the rest
 - Development environment available
 
 If any are missing: **HALT** and notify the user.
@@ -128,6 +129,13 @@ Use `{knowledgeIndex}` to load:
 
 - `selector-resilience.md`
 - `timing-debugging.md`
+
+**If {detected_stack} is `mobile`:**
+
+- `mobile-test-strategy.md` (load first: it decides which criteria need a device)
+- `mobilewright-tests.md`
+- `test-levels-framework.md`
+- `test-priorities-matrix.md`
 
 **Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
 

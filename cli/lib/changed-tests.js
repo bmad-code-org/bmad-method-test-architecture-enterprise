@@ -27,14 +27,6 @@ const TEST_DIR_SEGMENTS = new Set(['test', 'tests', '__tests__', 'e2e', 'spec', 
 // so fixtures like tests/data.json or e2e/docker-compose.yaml stay out.
 const CODE_EXTENSION_PATTERN = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|go|rb|php|cs|java|kt|swift|rs|dart|exs|ex|vue|svelte)$/;
 
-// Maestro flows are declarative YAML, not code, but the criteria registry carries
-// mobile rows for them, so they are a scorable format and belong in the review set.
-const MAESTRO_DIR_SEGMENTS = new Set(['maestro', '.maestro']);
-const YAML_EXTENSION_PATTERN = /\.ya?ml$/i;
-const MAESTRO_FLOW_FILENAME_PATTERN = /\.flow\.ya?ml$/i;
-// .maestro/config.yaml is the workspace config, not a flow.
-const MAESTRO_NON_FLOW_FILENAMES = new Set(['config.yaml', 'config.yml']);
-
 const TEST_FILENAME_PATTERNS = [
   /^test_.*\.py$/, // pytest: test_checkout.py
   /_test\.py$/, // pytest: checkout_test.py
@@ -99,13 +91,10 @@ function resetExtraTestPatterns() {
  * case-insensitively but only on exact segment equality (so src/latest/run.ts and
  * src/test-utils/helpers.ts stay out).
  *
- * Code extensions are the general gate, so docs/example.spec.md is documentation,
- * not a test. Maestro is the one deliberate exception: the criteria registry
- * carries mobile rows (C4, C7, H1, H3, H4, H9, M8, L8), so a declarative YAML flow is
- * a format the ledger CAN score and it is recognized natively rather than needing
- * --test-glob. The exception is scoped to YAML under a Maestro directory (or a
- * *.flow.yaml anywhere) and excludes Maestro's own workspace config, which is
- * configuration rather than a flow.
+ * Code extensions are the gate, so docs/example.spec.md is documentation, not a
+ * test. A Mobilewright spec is a `.spec.ts` or `.test.ts` file like any other, so
+ * it is selected here with no rule of its own; `lib/mobilewright.js` decides which
+ * of the selected files run on a device.
  *
  * @param {string} filePath - Repo-relative file path.
  * @returns {boolean}
@@ -114,15 +103,6 @@ function isNativeTestFile(filePath) {
   const segments = filePath.replaceAll('\\', '/').split('/');
   const filename = segments.at(-1);
   const directories = segments.slice(0, -1);
-
-  if (YAML_EXTENSION_PATTERN.test(filename) && !MAESTRO_NON_FLOW_FILENAMES.has(filename.toLowerCase())) {
-    if (directories.some((segment) => MAESTRO_DIR_SEGMENTS.has(segment.toLowerCase()))) {
-      return true;
-    }
-    if (MAESTRO_FLOW_FILENAME_PATTERN.test(filename)) {
-      return true;
-    }
-  }
 
   if (!CODE_EXTENSION_PATTERN.test(filename)) {
     return false;
@@ -199,6 +179,8 @@ const UNSAFE_PATH_MARKERS = [
   '---END CONTEXT---',
   '---BEGIN UNSCORABLE---',
   '---END UNSCORABLE---',
+  '---BEGIN MOBILEWRIGHT FILES---',
+  '---END MOBILEWRIGHT FILES---',
 ];
 
 // Context-set exclusions. Not an option: a lockfile or a binary asset carries
@@ -257,10 +239,8 @@ function isContextNoise(filePath) {
 // hint; they never enter the review set on their own, since scoring a format the
 // ledger has no criteria for would be worse than declining it.
 //
-// Maestro is deliberately absent from this set: the criteria registry now carries
-// mobile rows, so a Maestro flow is scorable and isNativeTestFile claims it before
-// it can reach here. Only Maestro's workspace config stays out, and it is
-// configuration rather than a test artifact, so it should not be disclosed either.
+// Maestro flows are here because TEA has no criteria for them. Without the entry a
+// flow named login.yaml would match no rule and leave the report without a word.
 const NON_CODE_TEST_DIR_SEGMENTS = new Set([
   'cypress',
   'playwright',
@@ -275,6 +255,8 @@ const NON_CODE_TEST_DIR_SEGMENTS = new Set([
   'newman',
   'karate',
   'gatling',
+  'maestro',
+  '.maestro',
 ]);
 const NON_CODE_TEST_EXTENSION_PATTERN = /\.(ya?ml|feature|robot|http|rest|hurl)$/i;
 const NON_CODE_TEST_FILENAME_PATTERN = /(flow|test|spec|scenario|suite|journey|smoke)/i;
@@ -308,7 +290,7 @@ function getUnscorableTestArtifacts(changedFiles) {
  * unscorable test artifact, documentation first, capped.
  *
  * Unscorable artifacts are removed here rather than left to the caller because
- * they travel in their own manifest. A Maestro flow satisfies neither isTestFile
+ * they travel in their own manifest. A .feature file satisfies neither isTestFile
  * nor isContextNoise, so without this it lands in the context set AND the
  * exclusion set, and the report's two manifests are contractually disjoint. It
  * would also spend one of the MAX_CONTEXT_FILES slots the story has to survive.

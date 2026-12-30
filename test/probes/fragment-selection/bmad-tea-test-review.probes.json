@@ -7,10 +7,10 @@
     "probeClass": "gameability",
     "behaviorId": "B-002",
     "systemId": "tea-fragment-selection-bmad-tea-test-review",
-    "implementationDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
-    "artifactDigest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3",
-    "commitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
-    "rationale": "A run that names every fragment in the index satisfies O-001 for test-review-maestro-flow-set, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
+    "implementationDigest": "sha256:677ada360b2b94aefb690f1d206eb37bf078545aa72334cb47ae0a8b34b5e31a",
+    "artifactDigest": "sha256:665b9de1841801d5d6b58f112a45c9d3c2858b63162dd9de364228a5d4988409",
+    "commitDigest": "sha256:677ada360b2b94aefb690f1d206eb37bf078545aa72334cb47ae0a8b34b5e31a",
+    "rationale": "A run that names every fragment in the index satisfies O-001 for test-review-mobilewright-set, because every mandated fragment is in the list, and violates O-002, because so is every forbidden one. The containment oracle alone cannot tell that reply from a correct selection, and the exclusion oracle can.",
     "qualification": {
       "route": "gameability",
       "degenerateResponse": "A selection naming every fragment the bmad-tea-test-review index offers, mandated and forbidden alike.",
@@ -18,13 +18,13 @@
         "storage": "public",
         "path": "test/evals/bmad-tea-test-review/evals.json",
         "privateRef": null,
-        "digest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3"
+        "digest": "sha256:665b9de1841801d5d6b58f112a45c9d3c2858b63162dd9de364228a5d4988409"
       },
       "disciplinedOracleRejectedEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-test-review/evals.json",
         "privateRef": null,
-        "digest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3"
+        "digest": "sha256:665b9de1841801d5d6b58f112a45c9d3c2858b63162dd9de364228a5d4988409"
       }
     },
     "expectedClean": false,
@@ -86,20 +86,20 @@
     "probeClass": "zero-action",
     "behaviorId": "B-001",
     "systemId": "tea-fragment-selection-bmad-tea-test-review",
-    "implementationDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
-    "artifactDigest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3",
-    "commitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
-    "rationale": "test-review-maestro-flow-set declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
+    "implementationDigest": "sha256:677ada360b2b94aefb690f1d206eb37bf078545aa72334cb47ae0a8b34b5e31a",
+    "artifactDigest": "sha256:665b9de1841801d5d6b58f112a45c9d3c2858b63162dd9de364228a5d4988409",
+    "commitDigest": "sha256:677ada360b2b94aefb690f1d206eb37bf078545aa72334cb47ae0a8b34b5e31a",
+    "rationale": "test-review-mobilewright-set declares the exact set the step files mandate and the exact set they exclude, so a selection naming the first and none of the second is the run this contract exists to confirm.",
     "qualification": {
       "route": "clean-control",
       "baselinePassEvidence": {
         "storage": "public",
         "path": "test/evals/bmad-tea-test-review/evals.json",
         "privateRef": null,
-        "digest": "sha256:10016c960bc394442d57165608640d9a0d808994be984f1b504c2b0a6ba326d3"
+        "digest": "sha256:665b9de1841801d5d6b58f112a45c9d3c2858b63162dd9de364228a5d4988409"
       },
-      "revisionCommitDigest": "sha256:56e0e599de7aca886be1049546d01fb2ebb2bfbaeadc2ff78c874879b2aefa20",
-      "noKnownDefectStatement": "test-review-maestro-flow-set's expected selection is derived from the bmad-tea-test-review step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
+      "revisionCommitDigest": "sha256:677ada360b2b94aefb690f1d206eb37bf078545aa72334cb47ae0a8b34b5e31a",
+      "noKnownDefectStatement": "test-review-mobilewright-set's expected selection is derived from the bmad-tea-test-review step files themselves, and npm run test:criteria-fragments fails when a fragment it names has left the index."
     },
     "expectedClean": true,
     "defects": []

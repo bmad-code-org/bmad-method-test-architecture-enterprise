@@ -25,58 +25,39 @@ A suite lies in two ways. A test that **cannot fail** reports coverage it does n
 
 **Implementation**:
 
-```yaml
-# ❌ Shape 1: an optional assertion downstream of a command that is a no-op here.
-# `back` is Android and Web only; on iOS it does nothing and still reports COMPLETED.
-# The assertion then cannot fail either, because `optional: true` swallows the miss.
-# Neither half can go red, and this pair asserted a Home-screen label from a screen
-# the flow never visits.
-- back
-- assertVisible:
-    text: 'Home'
-    optional: true
+```typescript
+// ❌ Shape 1: the state is read and the answer is thrown away.
+// `isVisible()` returns false and the test carries on, so nothing here can go red.
+await screen.getByTestId('nav-back').tap();
+await screen.getByTestId('home-screen').isVisible();
 
-# ✅ Falsifiable: branch the platform, then assert without an escape hatch
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - back
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: 'nav_back_button'
-- assertVisible:
-    id: 'home_screen_root'
+// ✅ Falsifiable: assert the destination
+await screen.getByTestId('nav-back').tap();
+await expect(screen.getByTestId('home-screen')).toBeVisible();
 ```
 
 ```yaml
 # ❌ Shape 2: the job that runs the tests cannot turn the build red
-- name: E2E flows
+- name: E2E tests
   continue-on-error: true
-  run: maestro test maestro/
+  run: npx mobilewright test
 
 # ✅ continue-on-error belongs on artifact collection, never on the test step
-- name: E2E flows
-  run: maestro test maestro/
+- name: E2E tests
+  run: npx mobilewright test
 - name: Upload artifacts
   if: always()
   uses: actions/upload-artifact@v4
 ```
 
 ```yaml
-# ❌ Shape 3: the manifest names 3 of the 18 flows in the directory.
+# ❌ Shape 3: the job names 3 of the 18 spec files in the directory.
 # The suite is green because fifteen files never ran.
-flows:
-  - login.yaml
-  - checkout.yaml
-  - profile.yaml
+- run: npx mobilewright test login.spec.ts checkout.spec.ts profile.spec.ts
 
-# ✅ Include by pattern, exclude by exception, and assert the executed count
-flows:
-  - '*.yaml'
+# ✅ Let the config collect by pattern, exclude by exception, and compare the
+# executed count with what `npx mobilewright test --list` reports
+- run: npx mobilewright test
 ```
 
 **Shape 4** has no snippet, because the step looks correct: an assertion passes on iOS because the element is still in the hierarchy behind a presented modal, and fails on Android where the modal replaces the hierarchy. Same assertion, different meaning per platform. Any assertion whose truth depends on how a platform composes its view tree needs its own per-platform expectation, not one shared line.

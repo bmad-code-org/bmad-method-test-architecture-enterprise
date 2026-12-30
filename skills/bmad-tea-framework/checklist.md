@@ -199,7 +199,7 @@ Before starting the workflow:
 
 ### JS/TS Playwright Utils Scaffold (when enabled and installed)
 
-Per `playwright-utils-mandate.md`. Skip for Maestro, Cypress, and non-Playwright backend stacks.
+Per `playwright-utils-mandate.md`. Skip for Mobilewright, Cypress, and non-Playwright backend stacks.
 
 - [ ] `@seontechnologies/playwright-utils` installed and present in `package.json` devDependencies
 - [ ] `{test_dir}/support/merged-fixtures.ts` created, composing with `mergeTests` and re-exporting `expect` and `log`

@@ -29,7 +29,7 @@
  *   2. On an Edit it sees the new fragment only, so a violation split across two
  *      edits passes, and a violation already sitting in the untouched part of the
  *      file is never looked at.
- *   3. A whole-file rule (H5's 1000-line ceiling, C4's "this flow asserts nothing
+ *   3. A whole-file rule (H5's 1000-line ceiling, C4's "this file asserts nothing
  *      anywhere") cannot be decided from a fragment at all.
  *
  * So: `--pre` is the fast block on the write about to land. For an Edit or
@@ -56,9 +56,11 @@
  * A rule fires only when its gate is open, which here means: the file matches one
  * of the project's configured test globs, and the rule declares the file's
  * language kind. `.tea/enforce-config.json` is written by the `framework` workflow
- * from the stack it actually detected, so a repo with no Maestro flows has no
- * Maestro glob and the Maestro rows cannot fire, and a repo with no pact config
- * has no pact glob and H6/H8 cannot fire. A closed gate is not a violation. This
+ * from the stack it actually detected, so a repo with no pact config has no pact
+ * glob and H6/H8 cannot fire. Web Playwright and Mobilewright specs share a
+ * filename shape, so a glob cannot separate them: the mobile half of C4 reads the
+ * file's imports and stays shut on any spec that does not import
+ * `@mobilewright/test`. A closed gate is not a violation. This
  * is the same discipline the criteria registry applies, and the defect that
  * unconditional rules produce is documented in DESIGN-CRITERIA-REGISTRY.md.
  *
@@ -110,8 +112,6 @@ const DEFAULT_CONFIG = {
     '**/*Tests.java',
     '**/*IT.java',
     '**/*{Test,Tests,IT}.kt',
-    '.maestro/**/*.{yaml,yml}',
-    'maestro/**/*.{yaml,yml}',
   ],
   pactConfigGlobs: ['**/vitest.config.pact.{ts,js,mts,mjs,cts,cjs}', '**/vitest.pact.config.{ts,js,mts,mjs,cts,cjs}'],
   /**
@@ -264,8 +264,6 @@ const EXTENSION_KIND = {
   '.java': 'java',
   '.kt': 'java',
   '.go': 'go',
-  '.yaml': 'maestro',
-  '.yml': 'maestro',
 };
 
 function kindForPath(relativePath, config) {
@@ -460,35 +458,6 @@ function stripPython(source, literals) {
   return out;
 }
 
-function stripYaml(source) {
-  return source
-    .split('\n')
-    .map((line) => {
-      let out = '';
-      let quote = null;
-      for (let index = 0; index < line.length; index += 1) {
-        const character = line[index];
-        if (quote) {
-          out += ' ';
-          if (character === quote) quote = null;
-          continue;
-        }
-        if (character === '"' || character === "'") {
-          quote = character;
-          out += ' ';
-          continue;
-        }
-        if (character === '#' && (index === 0 || /\s/.test(line[index - 1]))) {
-          out += blank(line.length - index);
-          break;
-        }
-        out += character;
-      }
-      return out;
-    })
-    .join('\n');
-}
-
 function stripNoise(source, kind, relativePath = '') {
   switch (kind) {
     case 'js':
@@ -499,9 +468,6 @@ function stripNoise(source, kind, relativePath = '') {
     }
     case 'py': {
       return stripPython(source);
-    }
-    case 'maestro': {
-      return stripYaml(source);
     }
     default: {
       return source;
@@ -532,7 +498,6 @@ function stripComments(source, kind, mode, relativePath = '') {
       return stripPython(source, mode);
     }
     default: {
-      // Maestro YAML has no C3 and no kept view; callers use the stripped text.
       return null;
     }
   }
@@ -665,7 +630,7 @@ const SKIP_TOKEN = /\.skip|\.fixme|\.Skip|xit|xdescribe|test\.todo|@(?:[\w.]+\.)
  * Where this line's comment starts, or -1.
  *
  * String-aware, and the marker set is scoped by language. Both halves matter: a
- * `#` is a comment in Python and YAML and is an ordinary character in JavaScript,
+ * `#` is a comment in Python and is an ordinary character in JavaScript,
  * and a marker inside a string literal is not a comment in any of them. Reading a
  * raw line for `#` treats `test.skip("renders # hashtag", ...)` as documented and
  * silences the row, which is the raw-versus-stripped defect this whole file was
@@ -675,7 +640,7 @@ const SKIP_TOKEN = /\.skip|\.fixme|\.Skip|xit|xdescribe|test\.todo|@(?:[\w.]+\.)
  * so by the time it has run there is nothing left to find.
  */
 function commentIndex(line, kind) {
-  const markers = kind === 'py' || kind === 'maestro' ? ['#'] : ['//', '/*'];
+  const markers = kind === 'py' ? ['#'] : ['//', '/*'];
   let quote = null;
   for (let index = 0; index < line.length; index += 1) {
     const character = line[index];
@@ -1395,28 +1360,41 @@ const RULES = [
   },
   {
     id: 'C4',
-    title: 'Flow asserts nothing',
+    title: 'Device test file asserts nothing',
     severity: 'CRITICAL',
     gate: 'Absolute',
     action: 'block',
-    // Only the Maestro half of C4 is mechanical. In a JS/Python/Java suite an
-    // assertion can live behind a helper, a custom matcher, or a page object, and
-    // "this body contains zero assertions" is exactly the judgment `test-review`
-    // exists to make. A Maestro flow has a closed vocabulary, so the absence of
-    // every assertion verb in the whole file is decidable by reading it.
-    partial: 'Maestro flows only; the general "test body has no assertion" case stays with test-review.',
+    // An assertion can live behind a helper, a custom matcher, or a page object, and
+    // "this body contains zero assertions" is the judgment `test-review` exists to
+    // make. One case needs no judgment: a Mobilewright spec that imports nothing but
+    // the runner has nowhere to hide an assertion, so a file with no `expect`, no
+    // `waitFor` and no explicit failure passes as long as the taps land. A spec that
+    // imports a project helper or merged fixtures stays with `test-review`.
+    partial:
+      'Mobilewright specs whose only imports are the runner and Node built-ins; the general "test body has no assertion" case stays with test-review.',
     scope: 'file',
-    kinds: ['maestro'],
-    fix: 'Add `assertVisible`, `assertNotVisible`, `assertTrue`, or `extendedWaitUntil` on the destination state. A flow that only taps passes as long as the taps land.',
+    kinds: ['js'],
+    fix: 'Assert the state the journey ends in, for example `await expect(screen.getByTestId("home")).toBeVisible()`. A test that only taps passes as long as the taps land.',
     matchFile(strippedSource, context) {
-      // Reusable Maestro fixtures live in the documented subflows directory.
-      // Other rules, including hard waits, still apply to these files.
-      if (/(?:^|\/)subflows\//.test(context.relativePath.replaceAll('\\', '/'))) return false;
-      if (!/^\s*(?:-\s*)?(?:appId|tags)\s*:/m.test(strippedSource) && !/^\s*-\s*(?:launchApp|tapOn|inputText)\b/m.test(strippedSource)) {
-        // Not a Maestro flow, just a YAML file that happened to match a glob.
-        return false;
-      }
-      return !/\b(?:assertVisible|assertNotVisible|assertTrue|extendedWaitUntil)\b/.test(strippedSource);
+      const imports = moduleImports(strippedSource, context.code);
+      const runner = imports.filter(({ specifier }) => specifier === '@mobilewright/test').flatMap(({ names }) => names);
+      const testNames = runner.filter(({ imported }) => imported === 'test').map(({ local }) => local);
+      if (testNames.length === 0) return false;
+      const expectNames = imports.flatMap(({ names }) => names.filter(({ imported }) => imported === 'expect').map(({ local }) => local));
+      // Every other module could hold the assertion: a helper, `node:assert`, or an import
+      // whose path is computed.
+      const cannotAssert = /^(?:mobilewright|@mobilewright\/[\w-]+|node:(?!assert|test)[\w/]+)$/;
+      if (!imports.every(({ specifier }) => specifier !== null && cannotAssert.test(specifier))) return false;
+
+      let body = strippedSource;
+      for (const { start, end } of imports) body = body.slice(0, start) + blank(end - start) + body.slice(end);
+      const anyOf = (names) => `(?<![\\w$.])(?:${names.map((name) => name.replaceAll('$', String.raw`\$`)).join('|')})(?![\\w$])`;
+      // A file with only skipped tests is C1's subject, and `test.fail` expects a failure.
+      const testCall = anyOf(testNames);
+      if (!new RegExp(String.raw`${testCall}\s*(?:\.\s*only\s*)?\(`).test(body)) return false;
+      if (new RegExp(String.raw`${testCall}\s*\.\s*fail\b`).test(body)) return false;
+      // Any use of `expect` counts, whatever its shape: `expect.soft.poll<T>(...)` asserts too.
+      return !new RegExp(String.raw`${anyOf(['expect', 'assert', 'throw', ...expectNames])}|\.\s*waitFor(?:Event)?\b`).test(body);
     },
   },
   {
@@ -1426,8 +1404,8 @@ const RULES = [
     gate: 'Absolute',
     action: 'block',
     scope: 'source',
-    kinds: ['js', 'py', 'java', 'go', 'maestro'],
-    fix: 'Wait on a web-first assertion, an explicit readiness signal, `cy.wait("@alias")`, or `extendedWaitUntil` in a Maestro flow.',
+    kinds: ['js', 'py', 'java', 'go'],
+    fix: 'Wait on a web-first assertion, an explicit readiness signal, or `cy.wait("@alias")`. Mobilewright: `await expect(locator).toBeVisible({ timeout })` on the state you are waiting for.',
     matchSource(source, context) {
       const patterns = {
         js: [/\bwaitForTimeout\s*\(/g, /\bcy\.wait\s*\(\s*\d/g],
@@ -1442,7 +1420,6 @@ const RULES = [
         // `case <-time.After(d):`, a timeout guard, and the line does not start with
         // the receive.
         go: [/\btime\.Sleep\s*\(/g, /(?:^|[;{])[ \t]*<-[ \t]*time\.After\s*\(/gm],
-        maestro: [/^[ \t]*-[ \t]*sleep[ \t]*:/gm],
       };
       return [
         ...patterns[context.kind].flatMap((pattern) =>
@@ -1466,7 +1443,7 @@ const RULES = [
     gate: 'Absolute',
     action: 'block',
     scope: 'file',
-    kinds: ['js', 'py', 'java', 'go', 'maestro'],
+    kinds: ['js', 'py', 'java', 'go'],
     fix: 'Split the file along its subjects. Past 1000 lines nobody reads the whole thing before adding to it.',
     matchFile(strippedSource, context) {
       const limit = context.config.maxFileLines || DEFAULT_CONFIG.maxFileLines;
@@ -1541,6 +1518,78 @@ const DEFERRED = {
 // Scanning
 // ---------------------------------------------------------------------------
 
+/** The quoted string that starts at or after `from` in the kept view, or null when the next token is not one. */
+function stringAt(code, from) {
+  const match = /\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`$\n]*)`)/y;
+  match.lastIndex = from;
+  const found = match.exec(code);
+  return found ? { value: found[1] ?? found[2] ?? found[3], end: match.lastIndex } : null;
+}
+
+/** `{ a, b as c, type D }`, `x`, `* as y` and `{ a: b }` as `{ imported, local }` pairs, type-only names left out. */
+function importedNames(clause) {
+  const names = [];
+  const braces = /\{([^}]*)\}/.exec(clause);
+  for (const part of (braces ? braces[1] : '').split(',')) {
+    const name = /^\s*(?!type\s+[\w$])([\w$]+)(?:(?:\s+as\s+|\s*:\s*)([\w$]+))?\s*$/.exec(part);
+    if (name) names.push({ imported: name[1], local: name[2] ?? name[1] });
+  }
+  const rest = braces ? clause.replace(braces[0], '') : clause;
+  const star = /\*(?:\s*as\s+([\w$]+))?/.exec(rest);
+  if (star) names.push({ imported: '*', local: star[1] ?? '*' });
+  const byDefault = /^\s*([\w$]+)\s*(?:,|$)/.exec(rest);
+  if (byDefault) names.push({ imported: 'default', local: byDefault[1] });
+  return names;
+}
+
+/**
+ * The modules a JavaScript or TypeScript file loads at run time, in source order, as
+ * `{ keyword, specifier, names, start, end }`. `specifier` is null for an `import()` or
+ * `require()` whose argument is not a plain string. `import type` is erased by the
+ * compiler and left out.
+ *
+ * Keywords are found on the stripped view, so an import written inside a comment, a
+ * string or a regex does not count. The specifier is read from the kept view at the
+ * same offset.
+ */
+function moduleImports(stripped, code) {
+  const imports = [];
+  for (const match of stripped.matchAll(/(?<![\w$.])(import|export|require)(?![\w$])/g)) {
+    const keyword = match[1];
+    const after = match.index + keyword.length;
+    const call = /\s*\(/y;
+    call.lastIndex = after;
+    if (keyword !== 'export' && call.test(stripped)) {
+      const argument = stringAt(code, call.lastIndex);
+      const windowStart = Math.max(0, match.index - 500);
+      const target = /(?:const|let|var)\s+([\w$\s{},:]+?)\s*=\s*(?:await\s+)?$/.exec(stripped.slice(windowStart, match.index));
+      imports.push({
+        keyword,
+        specifier: argument ? argument.value : null,
+        names: target ? importedNames(target[1]) : [],
+        start: target ? windowStart + target.index : match.index,
+        end: argument ? argument.end : call.lastIndex,
+      });
+      continue;
+    }
+    if (keyword === 'require') continue;
+    // A clause holds names, commas, stars and one braced list, which may quote a name.
+    // Anything else, such as the `=` of `export const a = 1`, means this is a declaration.
+    const clauseText = /(?:[\w$*\s,]|\{[^}]*\})*/y;
+    clauseText.lastIndex = after;
+    let [clause] = clauseText.exec(code);
+    const source = stringAt(code, after + clause.length);
+    if (!source) continue;
+    if (clause.trim() !== '') {
+      if (!/(?:^|[\s}*])from\s*$/.test(clause)) continue;
+      clause = clause.replace(/from\s*$/, '');
+      if (/^\s*type(?:\s+[\w$*{]|\s*\{)/.test(clause)) continue;
+    } else if (keyword === 'export') continue;
+    imports.push({ keyword, specifier: source.value, names: importedNames(clause), start: match.index, end: source.end });
+  }
+  return imports;
+}
+
 function activeRules(config) {
   const disabled = new Set(config.disabledRules || []);
   return RULES.filter((rule) => !disabled.has(rule.id));
@@ -1569,7 +1618,7 @@ function lineAt(lineStarts, offset) {
  *
  * `fragmentOnly` is true when the content is an Edit's new string rather than the
  * whole file. File-scope rules are skipped there: a fragment cannot answer "does
- * this file exceed 1000 lines" or "does this flow assert anywhere", and answering
+ * this file exceed 1000 lines" or "does this file assert anywhere", and answering
  * it from a fragment is how a hook produces confident nonsense.
  */
 function scanContent(relativePath, source, config, options) {
@@ -1596,9 +1645,14 @@ function scanContent(relativePath, source, config, options) {
   for (const rule of activeRules(settings)) {
     if (!rule.kinds.includes(kind)) continue;
 
+    views ??= {
+      code: stripComments(source, kind, 'keep', relativePath) ?? stripped,
+      mask: stripComments(source, kind, 'mask', relativePath) ?? '',
+    };
+
     if (rule.scope === 'file') {
       if (fragmentOnly) continue;
-      const context = { kind, config: settings, lineCount, relativePath };
+      const context = { kind, config: settings, lineCount, relativePath, code: views.code };
       if (rule.matchFile(stripped, context)) {
         findings.push({
           rule,
@@ -1611,10 +1665,6 @@ function scanContent(relativePath, source, config, options) {
       continue;
     }
 
-    views ??= {
-      code: stripComments(source, kind, 'keep', relativePath) ?? stripped,
-      mask: stripComments(source, kind, 'mask', relativePath) ?? '',
-    };
     keptLines ??= views.code.split('\n');
     // What a violation IS, independent of where it sits and of the comments and
     // layout around it: the code it spans, literals intact, whitespace outside
@@ -1857,9 +1907,9 @@ function scanRoots(globs) {
   }
   // A root that contains another root makes the inner one redundant. `.` contains
   // everything, so when it is present it is the only root worth walking. Keeping
-  // the others alongside it would walk `.maestro` and `maestro` a second time and
-  // report every finding in them twice, since `'.maestro'.startsWith('./')` is
-  // false and a prefix test alone never catches this case.
+  // the others alongside it would walk `tests` a second time and report every
+  // finding in it twice, since `'tests'.startsWith('./')` is false and a prefix
+  // test alone never catches this case.
   const list = [...roots];
   if (list.includes('.')) return ['.'];
   return list.filter((root) => !list.some((other) => other !== root && root.startsWith(`${other}/`)));

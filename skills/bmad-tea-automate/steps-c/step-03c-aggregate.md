@@ -86,7 +86,7 @@ if (runMobile) {
 }
 ```
 
-The mobile payload uses the backend shape (`testsGenerated`, `coverageSummary.fixtureNeeds`) plus a per-file `level`. When counting tests, exclude entries whose `level` is `subflow`: a shared sequence is setup, not coverage, and counting it inflates the reported number.
+The mobile payload uses the backend shape (`testsGenerated`, `coverageSummary.fixtureNeeds`) plus a per-file `level`. When counting tests, exclude entries whose `level` is `support`: a shared fixture is setup, not coverage, and counting it inflates the reported number.
 
 **Verify all launched subagents succeeded:**
 
@@ -140,7 +140,7 @@ if (e2eTestsOutput) {
 }
 ```
 
-**Write backend and mobile files for the launched workers, including shared subflows:**
+**Write backend and mobile files for the launched workers, including shared support files:**
 
 ```javascript
 for (const output of [backendTestsOutput, mobileTestsOutput].filter(Boolean)) {
@@ -343,7 +343,7 @@ Apply the same pass to Pact artifacts when `use_pactjs_utils` is `true`: a hand-
 **Aggregate test counts (based on `{detected_stack}`):**
 
 ```javascript
-const mobileFiles = mobileTestsOutput?.testsGenerated.filter((test) => test.level !== 'subflow') ?? [];
+const mobileFiles = mobileTestsOutput?.testsGenerated.filter((test) => test.level !== 'support') ?? [];
 const otherFiles = [...(backendTestsOutput?.testsGenerated ?? []), ...mobileFiles];
 const mobileCoverage = mobileTestsOutput?.coverageSummary;
 const mobileCount = mobileCoverage ? mobileCoverage.deviceFlows + mobileCoverage.unitTests + mobileCoverage.componentTests : 0;

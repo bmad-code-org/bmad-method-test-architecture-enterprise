@@ -136,7 +136,7 @@ Set session-07-advanced `status: 'in-progress'` (only first time).
 #### 6. Mobile (3 fragments)
 
 - mobile-test-strategy.md - Level framework for device suites
-- maestro-flows.md - Declarative flow authoring and selectors
+- mobilewright-tests.md - Native mobile tests on Playwright Test
 - mobile-ci-device-lab.md - Simulators, emulators, device profiles in CI
 
 #### 7. Webhooks (7 fragments)

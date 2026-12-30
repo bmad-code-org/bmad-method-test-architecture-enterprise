@@ -14,7 +14,7 @@ For setup, see [Setup Test Framework](/docs/how-to/workflows/setup-test-framewor
 
 :::note[Scope]
 TEA's risk, design, NFR, traceability, and gate skills are stack-neutral and apply to any system under test.
-Execution support varies by stack: browsers, HTTP services, contracts, and mobile native (Maestro) are covered end to end, while other stacks are covered at shallower tiers.
+Execution support varies by stack: browsers, HTTP services, contracts, and mobile native (Mobilewright) are covered end to end, while other stacks are covered at shallower tiers.
 [Verification Architecture](/docs/explanation/verification-architecture.md) explains the split; [Execution Targets](/docs/reference/execution-targets.md) publishes the per-target matrix and the known gaps.
 :::
 

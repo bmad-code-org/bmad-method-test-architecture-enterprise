@@ -75,7 +75,7 @@ await runBurnIn({
 
 The pipeline step then calls that script rather than composing a `--grep` by hand. `--only-changed` treats a config or type-definition edit as a reason to run the whole suite; the utility's skip patterns and percentage control are the reason the flag exists. This is a RECOMMENDED-level utility per the mandate: it needs a config file and a script, so scaffold both. If the user declines, keep the plain `npx playwright test` loop and say in the summary that burn-in selection stayed unfiltered.
 
-Skip this for Cypress, Maestro, and non-Playwright backend suites; those keep the `ci-burn-in.md` shape.
+Skip this for Cypress, Mobilewright, and non-Playwright backend suites; those keep the `ci-burn-in.md` shape.
 
 **Stack-conditional burn-in:**
 
@@ -83,7 +83,7 @@ Use the contract's observed test surfaces. A frontend/mobile application with on
 
 - **Frontend or Fullstack with an observed browser surface** (`test_stack_type` is `frontend` or `fullstack`): Enable burn-in by default. Burn-in targets UI flakiness (race conditions, selector instability, timing issues).
 - **Backend only** (`test_stack_type` is `backend`): Skip burn-in by default. Recommend affected-test repetition for intermittent API failures. If the user explicitly requests burn-in for backend, honor that override.
-- **Mobile with declared device flows** (`test_stack_type` is `mobile`): Enable burn-in by default, and scope it to new and changed Maestro flows only. Device flows are the most flake-prone level in any suite (emulator boot, app install, animation timing, real network), so a new flow that has not survived repeated runs is not evidence. Never burn in the whole flow suite on a PR: run the changed flows N times on the primary target, and leave the full matrix to the nightly job.
+- **Mobile with declared device flows** (`test_stack_type` is `mobile`): Enable burn-in by default, and scope it to new and changed Mobilewright specs only. Device tests are the most flake-prone level in any suite (emulator boot, app install, animation timing, real network), so a new test that has not survived repeated runs is not evidence. Never burn in the whole device suite on a PR: run the changed specs with `npx mobilewright test <files> --repeat-each=<N> --retries=0` on the primary target, and leave the full matrix to the nightly job. Mobilewright has no `--only-changed`, so take the list from `git diff --name-only --diff-filter=d <base>...HEAD`, with the pull request's base ref fetched first, limited to the Mobilewright config's `testDir`. In a repository that also has web Playwright specs, that directory filter is what separates the two: both are `*.spec.ts`. When the filtered list is empty, skip the step, because `mobilewright test` with no file argument runs the whole suite. A change to the shared support files or the config affects every spec; run the P0 set once for it.
 
 **The gate must be able to fail.** `continue-on-error` belongs on artifact collection and never on a step that runs tests, and a runner manifest that names a subset of the discovered test files is a silent coverage hole rather than a configuration choice. Reconcile the executed count against the discovered count in the job, so a suite that quietly stopped running most of itself fails instead of passing faster.
 

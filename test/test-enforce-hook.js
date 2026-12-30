@@ -15,8 +15,8 @@
  * 2. BEHAVIOR. The hook blocks writes. A false positive there is worse than a
  *    missed violation, because it teaches the user to remove the hook. The cases
  *    below are mostly negative for that reason: a doc example in a comment, a
- *    `cy.wait('@alias')`, a `test.skip` with a documented reason, a Maestro rule
- *    on a repo with no Maestro glob.
+ *    `cy.wait('@alias')`, a `test.skip` with a documented reason, the device-spec
+ *    rule on a web Playwright spec in the same repo.
  *
  * Usage: node test/test-enforce-hook.js
  */
@@ -352,8 +352,48 @@ function run() {
     ['pkg/a_test.go', 'func TestX(t *testing.T) {\n\tt.SkipNow()\n}\n', 'C1', 'Go t.SkipNow()'],
     ['pkg/a_test.go', 'func (s *Suite) TestX() {\n\ts.T().Skip()\n}\n', 'C1', 'Go s.T().Skip() through a suite'],
     ['pkg/a_test.go', 'func TestX(t *testing.T) {\n\tt.Skip("")\n}\n', 'C1', 'Go t.Skip("") with an empty reason'],
-    ['.maestro/login.yaml', 'appId: com.example\n---\n- launchApp\n- sleep: 3000\n- assertVisible: "Home"\n', 'H1', 'Maestro sleep step'],
-    ['.maestro/login.yaml', 'appId: com.example\n---\n- launchApp\n- tapOn: "Login"\n', 'C4', 'Maestro flow that asserts nothing'],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { sleep } from '@mobilewright/core';\nimport { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await sleep(3000);\n  await expect(screen.getByTestId('home')).toBeVisible();\n});\n",
+      'H1',
+      'Mobilewright test that sleeps',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('login').tap();\n});\n",
+      'C4',
+      'Mobilewright spec that asserts nothing',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  // await expect(screen.getByTestId('home')).toBeVisible();\n  await screen.getByText('expect(this)').tap();\n});\n",
+      'C4',
+      'an unused expect import, a commented assertion and a string do not count as assertions',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await screen.getByLabel('Name').fill(Array.from('abc').join(''));\n});\n",
+      'C4',
+      'Array.from is not an import, so it does not switch the check off',
+    ],
+    [
+      'mobilewright/tests/login.spec.js',
+      "const { test, expect } = require('@mobilewright/test');\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      'C4',
+      'an unused expect from require is not an assertion',
+    ],
+    [
+      'mobilewright/tests/login.spec.js',
+      "const { test, expect } = await import('@mobilewright/test');\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      'C4',
+      'an unused expect from a dynamic import is not an assertion',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('home').isVisible();\n});\n",
+      'C4',
+      'a discarded isVisible() read is not an assertion',
+    ],
     [
       'vitest.config.pact.ts',
       'export default { test: { fileParallelism: false, maxWorkers: 4 } };\n',
@@ -533,11 +573,90 @@ function run() {
     ],
     ['tests/test_login.py', '# time.sleep(3) would flake here\nassert total == expected\n', 'python comment is stripped'],
     [
-      '.maestro/login.yaml',
-      'appId: com.example\n---\n- launchApp\n- tapOn: "Login"\n- assertVisible: "Welcome"\n',
-      'a Maestro flow that asserts is clean',
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await expect(screen.getByTestId('home')).toBeVisible();\n});\n",
+      'a Mobilewright spec that asserts is clean',
     ],
-    ['.maestro/config.yaml', 'flows:\n  - "*.yaml"\n', 'a Maestro config is not a flow and does not fire C4'],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('home').waitFor({ state: 'visible' });\n});\n",
+      'waitFor() throws on a timeout, so it counts as a check',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { signIn } from '../support/sign-in';\ntest('a', async ({ screen }) => {\n  await signIn(screen);\n});\n",
+      'a Mobilewright spec with a project helper may assert inside it, so C4 stays with test-review',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await expect.soft.poll(async () => (await device.getForegroundApp()).bundleId).toBe('com.example.app');\n});\n",
+      'expect.soft.poll asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  expect<string>(await screen.getByTestId('x').getText()).toBe('1');\n});\n",
+      'expect with a type argument asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test, expect as check } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  await check(screen.getByTestId('x')).toBeVisible();\n});\n",
+      'an aliased expect asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { strictEqual } from 'node:assert/strict';\nimport { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  strictEqual(await screen.getByTestId('x').getText(), 'Home');\n});\n",
+      'a named node:assert import stays with test-review',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest.fail('rejects a bad link', async ({ device }) => {\n  await device.openUrl('bad://');\n});\n",
+      'test.fail expects a failure, so it can fail',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\n// FIXME(APP-42): waiting on test ids\ntest.skip('checkout', async ({ screen }) => {\n  await screen.getByTestId('x').tap();\n});\n",
+      "a documented skip is C1's subject",
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { assertHome } from \"./team's-helpers\";\ntest('a', async ({ screen, device }) => {\n  await assertHome(screen);\n});\n",
+      'a helper path with an apostrophe is still an import',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\ntest('a', async ({ screen, device }) => {\n  const helpers = await import(helperPath);\n  await helpers.check(screen);\n});\n",
+      'a computed import may hold the assertion',
+    ],
+    [
+      'test/encode.test.ts',
+      "import { strictEqual } from 'node:assert/strict';\ntest('encodes', () => {\n  strictEqual(Buffer.from('@mobilewright/test').toString(), '@mobilewright/test');\n});\n",
+      'Buffer.from is not an import',
+    ],
+    [
+      'test/role.test.ts',
+      "import type { Role } from '@mobilewright/test';\ntest('unit', () => {\n  verifyRole('button' as Role);\n});\n",
+      'a type-only import does not make a unit test native',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { expect as check } from 'mobilewright';\ntest('a', async ({ screen }) => {\n  await check(screen.getByTestId('x')).toBeVisible();\n});\n",
+      'an aliased expect from the library package asserts',
+    ],
+    [
+      'mobilewright/tests/login.spec.ts',
+      "import { test } from '@mobilewright/test';\nimport { \"assert-home\" as assertHome } from './helpers';\ntest('a', async ({ screen }) => {\n  await assertHome(screen);\n});\n",
+      'a quoted import name does not hide a helper import',
+    ],
+    [
+      'e2e/login.spec.ts',
+      "import { test } from '@playwright/test';\ntest('a', async ({ page }) => {\n  await page.getByTestId('login').click();\n});\n",
+      'a web Playwright spec does not open the Mobilewright half of C4',
+    ],
+    [
+      'e2e/login.spec.ts',
+      "// moved from '@mobilewright/test'\nimport { test } from '@playwright/test';\nconst note = \"from '@mobilewright/test'\";\ntest('a', async ({ page }) => {\n  await page.getByTestId(note).click();\n});\n",
+      'a comment or a string naming Mobilewright does not make a web spec native',
+    ],
     [
       'vitest.config.pact.ts',
       'export default { test: { fileParallelism: false, maxWorkers: 1, isolate: true } };\n',
@@ -739,11 +858,20 @@ function run() {
     'a production file outside the test globs is not scanned',
   );
 
-  const noMaestro = { ...hook.DEFAULT_CONFIG, testGlobs: ['tests/**/*.spec.ts'] };
+  const tapOnly =
+    "import { test } from '@mobilewright/test';\ntest('a', async ({ screen }) => {\n  await screen.getByTestId('login').tap();\n});\n";
+  const webOnly = { ...hook.DEFAULT_CONFIG, testGlobs: ['tests/**/*.spec.ts'] };
   assert(
-    hook.scanContent('.maestro/login.yaml', 'appId: x\n---\n- launchApp\n- tapOn: "Login"\n', noMaestro).length === 0,
-    'a repo whose detected stack has no Maestro glob cannot fire the Maestro rows',
+    hook.scanContent('mobilewright/specs/login.spec.ts', tapOnly, webOnly).length === 0,
+    'a repo whose globs do not cover the device suite cannot fire the device rows',
     'this is the registry Gate column honoured structurally: a closed gate is not a violation',
+  );
+  // An install from before Mobilewright still has flow globs in its config.
+  const oldGlobs = { ...hook.DEFAULT_CONFIG, testGlobs: ['.maestro/**/*.{yaml,yml}'] };
+  assert(
+    hook.scanContent('.maestro/login.yaml', 'appId: x\n---\n- launchApp\n- sleep: 3000\n', oldGlobs).length === 0 &&
+      !hook.DEFAULT_CONFIG.testGlobs.some((glob) => /ya?ml/.test(glob)),
+    'a YAML file has no rules, even when an older config still names it',
   );
 
   const noPact = { ...hook.DEFAULT_CONFIG, pactConfigGlobs: [] };
@@ -775,8 +903,8 @@ function run() {
     'file-scope rules do not run against an Edit fragment',
   );
   assert(
-    ids(scan('.maestro/login.yaml', '- tapOn: "Login"\n', { fragmentOnly: true })).length === 0,
-    'C4 does not fire on a fragment of a Maestro flow',
+    ids(scan('mobilewright/tests/login.spec.ts', tapOnly, { fragmentOnly: true })).length === 0,
+    'C4 does not fire on a fragment of a Mobilewright spec',
   );
   assert(
     ids(scan('tests/a.spec.ts', 'await page.waitForTimeout(500);\n', { fragmentOnly: true })).includes('H1'),
@@ -958,10 +1086,9 @@ function run() {
   for (const [file, content] of [
     ['e2e/a.spec.ts', 'first();\nsleep(100);\n'],
     ['tests/test_a.py', 'first()\nsleep(100)\n'],
-    ['.maestro/login.yaml', 'appId: example\n---\n\n- sleep: 100\n- assertVisible: Done\n'],
   ]) {
     const finding = hook.scanContent(file, content, {}).find((value) => value.rule.id === 'H1');
-    assert(finding?.line === (file.endsWith('.yaml') ? 4 : 2), `hard wait keeps its source line in ${file}`);
+    assert(finding?.line === 2, `hard wait keeps its source line in ${file}`);
   }
   for (const [file, content] of [
     [
@@ -1032,10 +1159,13 @@ function run() {
       ['app/src/test/kotlin/FooTest.kt', 'fun t() {Thread.sleep(100)}', 2, 'Kotlin conventional path blocks'],
       ['app/src/test/kotlin/FooTests.kt', 'fun t() {Thread.sleep(100)}', 2, 'Kotlin Tests suffix blocks'],
       ['app/src/test/kotlin/FooIT.kt', 'fun t() {Thread.sleep(100)}', 2, 'Kotlin IT suffix blocks'],
-      ['.maestro/subflows/login.yaml', 'appId: com.example\n---\n- tapOn: Login', 0, 'reusable subflow needs no assertion'],
-      ['.maestro/subflows/login.yaml', 'appId: com.example\n---\n- sleep: 100', 2, 'subflow hard wait still blocks'],
-      ['.maestro/login.yaml', 'appId: com.example\n---\n- tapOn: Login', 2, 'top-level flow requires assertion'],
-      ['.maestro/subflows-test/login.yaml', 'appId: com.example\n---\n- tapOn: Login', 2, 'similar directory still requires assertion'],
+      ['mobilewright/tests/login.spec.ts', tapOnly, 2, 'device spec with only taps blocks'],
+      [
+        'e2e/login.spec.ts',
+        tapOnly.replace('@mobilewright/test', '@playwright/test'),
+        0,
+        'the same text on the web runner stays with review',
+      ],
     ]) {
       const result = spawnSync(process.execPath, [hookFile, '--pre'], {
         cwd: payloadProject,

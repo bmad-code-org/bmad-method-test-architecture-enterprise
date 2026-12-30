@@ -197,10 +197,15 @@ function main() {
       backendTestsOutput: null,
       mobileTestsOutput: {
         testsGenerated: [
-          { file: 'login.yaml', suite_id: 'device', level: 'subflow' },
-          { file: 'pay.yaml', suite_id: 'device', level: 'device-flow', priority_coverage: { P0: 1 } },
+          { file: 'support/fixtures.ts', suite_id: 'device', level: 'support' },
+          { file: 'tests/pay.spec.ts', suite_id: 'device', level: 'device-flow', priority_coverage: { P0: 1 } },
         ],
-        coverageSummary: { deviceFlows: 1, unitTests: 0, componentTests: 0, fixtureNeeds: [{ file: 'pay.yaml', name: 'userDataFactory' }] },
+        coverageSummary: {
+          deviceFlows: 1,
+          unitTests: 0,
+          componentTests: 0,
+          fixtureNeeds: [{ file: 'tests/pay.spec.ts', name: 'userDataFactory' }],
+        },
       },
     };
     const code = snippet(source, 'const suiteByFile');
@@ -218,7 +223,7 @@ function main() {
           summary.total_tests === 4 &&
           summary.mobile_test_files === 1 &&
           summary.priority_coverage.P0 === 1,
-        'mobile aggregation excludes shared subflows from coverage',
+        'mobile aggregation excludes shared support files from coverage',
       );
     }
     inputs.e2eTestsOutput.fixture_needs.push({ file: tests[0].file, name: 'userDataFactory' });
@@ -247,6 +252,7 @@ function main() {
   }
   const required = [
     ['dispatch', 'assigned IDs are disjoint and their union equals the testable IDs'],
+    ['dispatch', 'On a mobile stack, take `deferred_criteria` out of the testable IDs first; no other stack may defer.'],
     ['api', 'assigned_criteria'],
     ['e2e', 'assigned_criteria'],
     ['aggregate', 'python -m pytest'],

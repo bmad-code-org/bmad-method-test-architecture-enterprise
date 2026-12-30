@@ -71,12 +71,14 @@ Add the idiomatic test commands for the detected framework:
 
 Add to `package.json` (React Native/Expo) or the `Makefile` (native):
 
-- `test:flows`: `maestro test {maestro_root}/` (or explicitly passing `.maestro/config.yaml`) — the full device suite
-- `test:flows:p0`: `maestro test {maestro_root}/ --include-tags P0` — the PR-gate subset
+- `test:mobile`: `mobilewright test --config {mobilewright_root}/mobilewright.config.ts`, the full device suite
+- `test:mobile:p0`: the same command with `--grep @P0`, the PR-gate subset
 - `test:unit`: the app's own unit runner (`jest`, `vitest`, `xcodebuild test`, `./gradlew test`, `flutter test`)
-- `maestro:studio`: `maestro studio` — interactive flow authoring and element inspection
+- `mobile:inspect`: `mobilewright inspect`, for reading the live accessibility tree and copying locators
 
-Document that `maestro test` needs a booted simulator or emulator and an installed build, so the device suite is not part of the default `npm test`.
+When `{mobilewright_root}/` has its own `package.json`, put plain `mobilewright test`, `mobilewright test --grep @P0`, and `mobilewright inspect` there, and let the root scripts call them with `npm --prefix {mobilewright_root} run <script>`. The `mobilewright` command is not on the root's path in that layout.
+
+Document that `mobilewright test` needs a booted simulator, emulator, or device and a build of the app, so the device suite is not part of the default `npm test`. Name `npx mobilewright doctor` as the first command to run when the environment is in doubt.
 
 ---
 
@@ -124,11 +126,11 @@ Fill `testGlobs` from the frameworks selected in step 2 and the directories scaf
 | pytest           | `tests/**/test_*.py`, `**/*_test.py`                                                                                                                           |
 | JUnit            | `src/test/java/**/*{Test,Tests,IT}.java`; for Kotlin, `{kotlin_test_root}/**/*{Test,Tests,IT}.kt` with each detected root, including Android `src/androidTest` |
 | Go test          | `**/*_test.go`                                                                                                                                                 |
-| Maestro          | `{maestro_root}/**/*.{yaml,yml}`                                                                                                                               |
+| Mobilewright     | `{mobilewright_root}/tests/**/*.{spec,test}.{ts,js,mjs}`, with the config's own `testDir` in place of `tests`                                                  |
 
-Keep reusable Maestro fixtures in a `subflows/` directory. C4 exempts those fixtures from the assertion-presence requirement; other rules, including H1 hard waits, still apply. Top-level test flows must assert their destination state.
+A Mobilewright spec is a JS/TS file, so the JS/TS rules apply to it: focused tests, tautologies, hard waits, and file length. C4 adds one check for device specs. When a file imports `test` from `@mobilewright/test` and imports nothing but the runner and Node built-ins, a file with no `expect`, no `waitFor`, and no `throw` is blocked. The hook reads the import to decide, so a web Playwright spec under a similar path never triggers it. A spec that uses project fixtures or helpers may assert inside them, so Test Review judges it.
 
-The hook mechanically checks JS/TS, Python, Java/Kotlin, Go, and Maestro. C# and Ruby suites use Test Review for quality checks; the hook has no mechanical language rules for them. Test Review also reads a wider set of test directories and file types so it can assess helpers and stack-specific behavior.
+The hook mechanically checks JS/TS (Mobilewright included), Python, Java/Kotlin, and Go. C# and Ruby suites use Test Review for quality checks; the hook has no mechanical language rules for them. Test Review also reads a wider set of test directories and file types so it can assess helpers and stack-specific behavior.
 
 Fill `pactConfigGlobs` only when a pact vitest config exists: `**/vitest.config.pact.{ts,js,mts,mjs,cts,cjs}` and `**/vitest.pact.config.{ts,js,mts,mjs,cts,cjs}`. Rows H6 and H8 are scoped to that path and cannot fire anywhere else.
 

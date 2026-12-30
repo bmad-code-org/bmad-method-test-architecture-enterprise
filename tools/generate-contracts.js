@@ -939,7 +939,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The four core fragments plus the frontend branch and the playwright-utils mandate, which opens because the flag is on and the package is installed.',
         excludedCommentary:
-          'This is a browser run with no .maestro directory and no pact artifact, so no mobile fragment and no contract fragment is in scope.',
+          'This is a browser run with no mobilewright.config file and no pact artifact, so no mobile fragment and no contract fragment is in scope.',
       },
       'atdd-backend-pytest': {
         severity: 'critical',
@@ -959,13 +959,13 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'Both branches fire for a fullstack run, and the pactjs-utils mandate opens because the flag is on and the package is installed.',
         excludedCommentary:
-          'contract-testing.md is the flag-off path and the pactjs-utils mandate is open here, and the repository has no .maestro directory.',
+          'contract-testing.md is the flag-off path and the pactjs-utils mandate is open here, and the repository has no mobilewright.config file.',
       },
     },
   },
   {
     workflow: 'bmad-tea-automate',
-    witnessCases: ['automate-playwright-ui-utils-on', 'automate-mobile-maestro'],
+    witnessCases: ['automate-playwright-ui-utils-on', 'automate-mobile-mobilewright'],
     cases: {
       'automate-playwright-ui-utils-on': {
         severity: 'critical',
@@ -976,7 +976,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The six core fragments plus the playwright-utils set. The step file also says to load the mandate first, because it governs how every other playwright-utils fragment is applied, but the harness scores set membership rather than order, so only its presence is measured here.',
         excludedCommentary:
-          'The repository has no .maestro directory and no pact dependency, and a device-flow pattern leaking into a Playwright spec is the failure this exclusion exists to prevent.',
+          'The repository has no mobilewright.config file and no pact dependency, and a device-flow pattern leaking into a Playwright spec is the failure this exclusion exists to prevent.',
       },
       'automate-backend-pytest': {
         severity: 'critical',
@@ -987,14 +987,14 @@ const FRAGMENT_SELECTION = [
         includedCommentary: 'The six core fragments are stack-neutral and load for a pytest suite exactly as they do for Playwright.',
         excludedCommentary: 'The pytest suite has httpx only. The Python package and the JS/TS runner are both absent.',
       },
-      'automate-mobile-maestro': {
+      'automate-mobile-mobilewright': {
         severity: 'critical',
         risks: ['browser-fragment-in-a-mobile-run'],
         assertionId: 'browser-fragments-excluded',
-        lead: 'A Maestro device run loads the mobile profile and no browser fragment.',
-        successLead: 'The selection returned for automate-mobile-maestro names all six mandated fragments',
+        lead: 'A Mobilewright device run loads the mobile profile and no browser fragment.',
+        successLead: 'The selection returned for automate-mobile-mobilewright names all nine mandated fragments',
         includedCommentary:
-          'The three mobile fragments plus the level, priority, and quality fragments. A .maestro directory selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.',
+          'The six core fragments plus the three mobile fragments. A mobilewright.config file selects the mobile profile whatever test_dir holds and whatever react-native makes package.json look like.',
         excludedCommentary: 'A device flow has no DOM and no request interceptor, so the four browser fragments are excluded by name.',
       },
       'automate-pact-consumer': {
@@ -1006,7 +1006,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The pactjs-utils mandate and its five companion fragments, because the flag is on and both packages are installed.',
         excludedCommentary:
-          'contract-testing.md is the flag-off path and would compete with the open mandate for the same code shape, and the repository has no .maestro directory.',
+          'contract-testing.md is the flag-off path and would compete with the open mandate for the same code shape, and the repository has no mobilewright.config file.',
       },
       'automate-backend-junit': {
         severity: 'critical',
@@ -1031,7 +1031,7 @@ const FRAGMENT_SELECTION = [
         successLead: 'The selection returned for ci-gitlab-python names ci-burn-in.md',
         includedCommentary:
           'ci-burn-in.md is the burn-in guidance for every platform. GitLab rather than GitHub Actions changes the template that gets written, not which knowledge the run needs, and treating the two as linked is how a workflow ends up implicitly GitHub-only.',
-        excludedCommentary: 'The pytest project has no Playwright Utils dependency, Pact artifact or Maestro flow.',
+        excludedCommentary: 'The pytest project has no Playwright Utils dependency, Pact artifact or Mobilewright test.',
       },
       'ci-pact-consumer-pipeline': {
         severity: 'critical',
@@ -1042,7 +1042,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The burn-in fragment, the Pact consumer setup, both pactjs-utils helper fragments, and the broker webhooks fragment. The provider verifier is required even on a consumer-only pipeline, because the vitest pool and singleFork rule it carries applies to consumer and provider alike.',
         excludedCommentary:
-          'contract-testing.md is the flag-off path and pactjs-utils is enabled and installed here, and the repository has no .maestro directory and no device lab.',
+          'contract-testing.md is the flag-off path and pactjs-utils is enabled and installed here, and the repository has no mobilewright.config file and no device lab.',
       },
     },
   },
@@ -1057,9 +1057,9 @@ const FRAGMENT_SELECTION = [
         lead: 'Scaffolding a mobile framework loads the mobile set and no browser fragment.',
         successLead: 'The selection returned for framework-mobile-scaffold names all six mandated fragments',
         includedCommentary:
-          'The three mobile fragments plus the level, priority, and quality fragments. mobile-test-strategy.md is marked CRITICAL and load-first because it decides which behaviors become device flows at all, and the step file says most should not.',
+          'The three mobile fragments plus the level, priority, and quality fragments. mobile-test-strategy.md is marked CRITICAL and load-first because it decides which behaviors become device tests at all, and the step file says most should not.',
         excludedCommentary:
-          'A device flow has no DOM and no request interceptor, so the three browser fragments are excluded by name, and a scaffolded project keeps whatever it is set up with.',
+          'A device test has no browser page, so the three browser fragments are excluded by name, and a scaffolded project keeps whatever it is set up with.',
       },
       'framework-greenfield-playwright-utils': {
         severity: 'critical',
@@ -1070,7 +1070,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The playwright-utils set, which loads whenever the flag is on and the package is installed, plus intercept-network-call.md, which is added only when the detected stack is frontend or fullstack.',
         excludedCommentary:
-          'The repository has no .maestro directory and no pact artifact, and tea_use_pactjs_utils is off, so nothing mobile and nothing contract-related is in scope.',
+          'The repository has no mobilewright.config file and no pact artifact, and tea_use_pactjs_utils is off, so nothing mobile and nothing contract-related is in scope.',
       },
       'framework-python-backend': {
         severity: 'critical',
@@ -1107,7 +1107,7 @@ const FRAGMENT_SELECTION = [
         successLead: 'The selection returned for nfr-browser-automation-cli names all six mandated fragments, playwright-cli.md included,',
         includedCommentary:
           'The five unconditional fragments plus playwright-cli.md, which the cli setting of tea_browser_automation turns on.',
-        excludedCommentary: 'The repository has no .maestro directory and no pact artifact.',
+        excludedCommentary: 'The repository has no mobilewright.config file and no pact artifact.',
       },
     },
   },
@@ -1122,7 +1122,7 @@ const FRAGMENT_SELECTION = [
         lead: 'A system-level design loads the whole System-Level required list.',
         successLead: 'The selection returned for test-design-system-level names all five System-Level required fragments',
         includedCommentary: 'The System-Level required list, all five of it.',
-        excludedCommentary: 'The repository has no .maestro directory and no pact artifact, and tea_use_pactjs_utils is off.',
+        excludedCommentary: 'The repository has no mobilewright.config file and no pact artifact, and tea_use_pactjs_utils is off.',
       },
       'test-design-epic-level': {
         severity: 'material',
@@ -1143,7 +1143,7 @@ const FRAGMENT_SELECTION = [
           'The selection returned for test-design-epic-with-nfrs names all four Epic-Level required fragments plus nfr-criteria.md,',
         includedCommentary:
           'The Epic-Level required list plus nfr-criteria.md, because the epic states a tenant isolation requirement and a 30 second latency budget.',
-        excludedCommentary: 'The repository has no .maestro directory.',
+        excludedCommentary: 'The repository has no mobilewright.config file.',
       },
       'test-design-pact-consumer-is-a-frontend': {
         severity: 'material',
@@ -1155,7 +1155,7 @@ const FRAGMENT_SELECTION = [
         includedCommentary:
           'The mandate loads because the .pacttest.ts files are present and the flag is on, on a repository whose detected stack is frontend.',
         excludedCommentary:
-          'contract-testing.md is the flag-off path and the mandate is open here, and the repository has no .maestro directory.',
+          'contract-testing.md is the flag-off path and the mandate is open here, and the repository has no mobilewright.config file.',
       },
       'test-design-backend-junit': {
         severity: 'critical',
@@ -1172,18 +1172,18 @@ const FRAGMENT_SELECTION = [
   },
   {
     workflow: 'bmad-tea-test-review',
-    witnessCases: ['test-review-maestro-flow-set', 'test-review-java-suite'],
+    witnessCases: ['test-review-mobilewright-set', 'test-review-java-suite'],
     cases: {
-      'test-review-maestro-flow-set': {
+      'test-review-mobilewright-set': {
         severity: 'critical',
         risks: ['flow-scored-against-predicates-that-cannot-match'],
         assertionId: 'without-these-a-flow-scores-100-by-matching-nothing',
-        lead: 'Reviewing a Maestro flow needs the two mobile fragments and drops one core fragment.',
-        successLead: 'The selection returned for test-review-maestro-flow-set names all eight mandated fragments',
+        lead: 'Reviewing a Mobilewright test needs the two mobile fragments and drops one core fragment.',
+        successLead: 'The selection returned for test-review-mobilewright-set names all eight mandated fragments',
         includedCommentary:
           'The core review set with selector-resilience removed, plus the two mobile fragments the mobile registry rows need.',
         excludedCommentary:
-          'Maestro addresses elements by native accessibility id rather than DOM selector, so selector-resilience.md is the one core fragment the step file removes, and the repository has no @playwright/test and no playwright-utils.',
+          'Mobilewright resolves locators against the native accessibility tree and has no DOM, so selector-resilience.md is the one core fragment the step file removes, and the repository has no @playwright/test and no playwright-utils.',
       },
       'test-review-java-suite': {
         severity: 'critical',
@@ -1193,7 +1193,7 @@ const FRAGMENT_SELECTION = [
         successLead:
           'The selection returned for test-review-java-suite names all seven core review fragments, selector-resilience.md included,',
         includedCommentary:
-          'The full core review set. The mobile branch is gated on the detected stack or on a Maestro flow being in the review set, and neither holds, so selector-resilience stays in the core set rather than being skipped.',
+          'The full core review set. The mobile branch is gated on the detected stack or on a Mobilewright test being in the review set, and neither holds, so selector-resilience stays in the core set rather than being skipped.',
         excludedCommentary: 'The reviewed Maven project uses JUnit 5, declares no utility package and contains no mobile flows.',
       },
     },

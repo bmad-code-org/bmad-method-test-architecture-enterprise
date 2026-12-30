@@ -175,6 +175,13 @@ The baseline still grounded all eight keys for citations, while deductions follo
 Rubric 5.0, dated 2026-10-09, removed L5 and `bddNaming`.
 Seven keys remained, with Convention gates for `priorityMarkers`, `testIds`, and `playwrightUtils`.
 
+Rubric 5.1, dated 2026-12-29, rewrote the four mobile rows (C7, H9, M8, L8) for Mobilewright and kept their IDs, severities, and gate class.
+Each row guards the same defect as before: an outcome that cannot fail, a secret in the test, a positional locator, and an ambiguous one.
+Maestro YAML left the review set, because no row reads it any more; a changed flow is listed as unscorable.
+A Mobilewright test shares its filename shape with a web Playwright spec, so `cli/lib/mobilewright.js` decides from the source of `test`, then from the runner config that collects the file.
+The convention baseline samples only the surface under review, since device specs have no `page.route` and would make a web convention look abandoned.
+H9, M8, and L8 also gained an owner: no step-03 worker listed them, so a run that followed the worker tables could not report them.
+
 ## 2026-08-10: finding detail and summary counts disagreed
 
 A second reproduction documented a real C1 Critical finding while declaring `0 Critical, 0 High, 0 Medium, 0 Low` in Total Violations.

@@ -1952,27 +1952,25 @@ async function runTests() {
         JSON.stringify({ length: capped.files.length, truncated: capped.truncated }),
       );
 
-      // Maestro is a scorable format now that the criteria registry carries mobile
-      // rows (C4, C7, H1, H3, H4, H9, M8, L8). The couture-cast case that used to be
-      // disclosed-but-unscored, maestro/garment-capture-flow.yaml, is reviewed.
+      // A Mobilewright spec is an ordinary .spec.ts file, wherever its suite lives.
       assert(
-        isNativeTestFile('maestro/garment-capture-flow.yaml') && isNativeTestFile('.maestro/login.yaml'),
-        'a Maestro flow is a native test file, no --test-glob required',
-      );
-      assert(isNativeTestFile('flows/checkout.flow.yaml'), 'a *.flow.yaml is recognized as a Maestro flow anywhere in the tree');
-      assert(isNativeTestFile('flows/checkout.flow.yml'), 'a *.flow.yml is recognized as a Maestro flow anywhere in the tree');
-      assert(
-        !isNativeTestFile('.maestro/config.yaml') && !isNativeTestFile('maestro/config.yml'),
-        "Maestro's workspace config is configuration, not a flow",
+        isNativeTestFile('mobilewright/tests/sign-in.spec.ts') && isNativeTestFile('mobile/checkout.test.ts'),
+        'a Mobilewright spec is a native test file, no --test-glob required',
       );
       assert(
-        !isNativeTestFile('e2e/docker-compose.yaml') && !isNativeTestFile('openapi.yaml'),
-        'the Maestro exception stays scoped: unrelated yaml never enters the review set',
+        !isNativeTestFile('mobilewright/mobilewright.config.ts') && !isNativeTestFile('mobilewright/support/fixtures.ts'),
+        'the Mobilewright config and support files are not specs',
+      );
+      assert(
+        ['maestro/login.yaml', '.maestro/login.yaml', 'flows/checkout.flow.yaml', 'e2e/docker-compose.yaml', 'openapi.yaml'].every(
+          (file) => !isNativeTestFile(file),
+        ),
+        'no YAML file enters the review set, because no registry row reads YAML',
       );
 
       const unscorable = getUnscorableTestArtifacts([
-        'maestro/garment-capture-flow.yaml',
-        '.maestro/config.yaml',
+        'maestro/login.yaml',
+        'mobilewright/tests/sign-in.spec.ts',
         'features/checkout.feature',
         'tests/api/orders.http',
         'apps/api/src/wardrobe.service.spec.ts',
@@ -1982,13 +1980,13 @@ async function runTests() {
         'openapi.yaml',
       ]);
       assert(
-        !unscorable.includes('maestro/garment-capture-flow.yaml'),
-        'a Maestro flow is no longer disclosed as unscorable: it is scored',
+        unscorable.includes('maestro/login.yaml'),
+        'a changed Maestro flow is disclosed as unscorable, even when its name does not look like a test',
         JSON.stringify(unscorable),
       );
       assert(
-        !unscorable.includes('.maestro/config.yaml'),
-        "Maestro's workspace config is not disclosed as an unscorable test artifact",
+        !unscorable.includes('mobilewright/tests/sign-in.spec.ts'),
+        'a Mobilewright spec is scored, so it is not disclosed as unscorable',
         JSON.stringify(unscorable),
       );
       assert(
@@ -2066,8 +2064,27 @@ async function runTests() {
         'buildPrompt names the report section the unscorable list must land in',
       );
       assert(!buildPrompt(unscorablePromptArgs).includes('UNSCORABLE'), 'buildPrompt omits the block entirely when nothing was excluded');
+      const mixedPrompt = buildPrompt({
+        ...unscorablePromptArgs,
+        files: ['tests/checkout.spec.ts', 'mobilewright/tests/sign-in.spec.ts'],
+        mobilewrightFiles: ['mobilewright/tests/sign-in.spec.ts'],
+      });
+      const mobilewrightBlock = mixedPrompt.slice(
+        mixedPrompt.indexOf('---BEGIN MOBILEWRIGHT FILES---'),
+        mixedPrompt.indexOf('---END MOBILEWRIGHT FILES---'),
+      );
+      assert(
+        mobilewrightBlock.includes('mobilewright/tests/sign-in.spec.ts') && !mobilewrightBlock.includes('tests/checkout.spec.ts'),
+        'buildPrompt names only the device specs of a mixed review set as Mobilewright files',
+        mobilewrightBlock,
+      );
+      assert(
+        !buildPrompt(unscorablePromptArgs).includes('---BEGIN MOBILEWRIGHT FILES---') &&
+          /---BEGIN MOBILEWRIGHT FILES---\n\[\]\n/.test(buildPrompt({ ...unscorablePromptArgs, mobilewrightFiles: [] })),
+        'buildPrompt states an empty Mobilewright list, and omits the block for a repository without Mobilewright',
+      );
       try {
-        assertSafePaths(['maestro/---BEGIN UNSCORABLE---.yaml']);
+        assertSafePaths(['features/---BEGIN UNSCORABLE---.yaml']);
         assert(false, 'assertSafePaths rejects a path that could forge the unscorable delimiter');
       } catch (error) {
         assert(
@@ -4667,7 +4684,7 @@ async function runTests() {
           const oldRubric = runCli([...agentArgs, '--files', 'x.spec.ts', '--project-root', fixtureProject, '--skill-root', oldSkillRoot]);
           assert(
             oldRubric.status === 2 &&
-              oldRubric.stderr.includes('this CLI scores rubric 5.0') &&
+              oldRubric.stderr.includes('this CLI scores rubric 5.1') &&
               oldRubric.stderr.includes(oldSkillRoot) &&
               !fs.existsSync(agentMarker),
             `a skill with ${label} exits 2 naming both versions and starts no agent (${agentArgs[0]})`,
@@ -4676,7 +4693,7 @@ async function runTests() {
         }
       }
 
-      // Positive control: the same agent runs under a skill that declares rubric 5.0, so the
+      // Positive control: the same agent runs under a skill that declares rubric 5.1, so the
       // markers above prove the preflight stopped it and not that the agent could never start.
       fs.copyFileSync(path.join(repoRoot, 'skills', 'bmad-tea-test-review', 'workflow.yaml'), path.join(oldSkillRoot, 'workflow.yaml'));
       runCli([

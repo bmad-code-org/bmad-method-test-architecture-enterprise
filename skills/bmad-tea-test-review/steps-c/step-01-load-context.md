@@ -62,7 +62,7 @@ If unclear, ask the user — except in headless mode (`headless: true`), which n
 
 Read `test_stack_type` from the TEA config. If `"auto"` or not configured, infer `{detected_stack}` by scanning `{project-root}`:
 
-- **Mobile indicators**: `.maestro/` or `maestro/` flow directory, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`, `pubspec.yaml` with a Flutter SDK dependency or platform project directory (`android/`, `ios/`)
+- **Mobile indicators**: `mobilewright.config.*`, `app.json`/`app.config.*` declaring expo or react-native, `Podfile`, `android/app/build.gradle`, `*.xcodeproj`, `pubspec.yaml` with a Flutter SDK dependency or platform project directory (`android/`, `ios/`)
 - **Frontend indicators**: `playwright.config.*`, `cypress.config.*`, `package.json` with react/vue/angular
 - **Backend indicators**: `pyproject.toml`, `pom.xml`/`build.gradle`, `go.mod`, `*.csproj`, `Gemfile`, `Cargo.toml`
 - **Check mobile first** → `mobile`. A React Native or Expo project carries `package.json` with react and misdetects as `frontend` otherwise.
@@ -88,15 +88,17 @@ Read the TEA config and check `tea_use_playwright_utils`, `tea_use_pactjs_utils`
 - `test-levels-framework.md`
 - `selective-testing.md`
 - `test-healing-patterns.md`
-- `selector-resilience.md` (skip for mobile reviews: Maestro uses native accessibility IDs, not DOM selectors)
+- `selector-resilience.md` (skip when every reviewed file is a Mobilewright test: native locators resolve against the accessibility tree and have no DOM)
 - `timing-debugging.md`
 
-**If `{detected_stack}` is `mobile`, or the review set contains a Maestro flow (`.yaml`/`.yml` under `maestro/` or `.maestro/`, or `*.flow.yaml` or `*.flow.yml`):**
+**If `{detected_stack}` is `mobile`, or the review set contains a Mobilewright test (`criteria-registry.md` § _What makes a file a Mobilewright test_):**
 
-- `maestro-flows.md`: required to score rows C7, M8, H9, L8 and to judge C4, H1, H3, H4 against flow syntax
-- `mobile-test-strategy.md`: required to judge whether a flow belongs at the device level at all
+- `mobilewright-tests.md`: required to score rows C7, M8, H9, L8 and to judge C4, H1, H3, H4 on native screens
+- `mobile-test-strategy.md`: required to judge whether a test belongs at the device level at all
 
-Without these, a flow is reviewed against browser predicates that cannot match it, which is how a flow used to score 100 by matching nothing.
+Without these, a device test is reviewed with browser habits. The two share an API surface, so the wrong advice reads as plausible: `page.route`, `storageState` and strict-mode locators do not exist on native screens.
+
+A `playwright.config.*` with no Mobilewright test in the review set does not open this branch, even when the repository also has a Mobilewright suite.
 
 **Playwright Utils by suite (only when `tea_use_playwright_utils` is true and the user has not declined):**
 

@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** TEA no longer supports Maestro. It does not detect, scaffold, generate, review, or build pipelines for Maestro flows, and the `maestro-flows` knowledge fragment and the `"maestro"` value of `test_framework` are gone. Existing flows keep running with your own commands; TEA leaves the files alone.
+  - Test Review no longer scores Maestro YAML. A changed flow is listed as unscorable in the report. A pull request that changes only flows skips the review, so set `--fail-on-skip` if that must fail the check.
+  - The write-time hook has no YAML rules. An older `.tea/enforce-config.json` that still lists Maestro globs is harmless.
+  - A `.maestro/` or `maestro/` folder no longer marks a project as mobile. The app's own files (`app.json`, `Podfile`, `android/app/build.gradle`, and the others) still do.
+  - To keep Maestro, set `test_framework = "other"` or stay on 4.x.
+
+### Added
+
+- TEA recommends, scaffolds, writes, reviews, and runs native iOS and Android tests with [Mobilewright](https://mobilewright.dev), which runs on Playwright Test. The `mobilewright-tests` knowledge fragment covers what carries over from web Playwright and what does not, isolation, locators, scrolling, fixtures, dialogs, and network interception by version. Guidance is checked against Mobilewright 1.5.0 and 1.6.0.
+- Web Playwright and Mobilewright specs can share a repository. `tea-test-review` reads each spec's imports and runner configs, names the device specs in the review prompt, and measures house conventions only against specs of the same kind.
+- Red mode writes skipped Mobilewright scaffolds for criteria that need a device. `tea-automate` verifies a passing device run from Mobilewright's JSON report; `tea-atdd-red-check` does not run Mobilewright.
+- The write-time hook blocks a Mobilewright spec file that only taps and types, when it imports no helper that could hold an assertion.
+
+### Changed
+
+- Test Review uses rubric 5.1. Rows C7, H9, M8, and L8 now describe Mobilewright tests and keep their IDs and severities. Web and backend rows score as before. A vendored `bmad-tea-test-review` copy from an older release must be updated, because the CLI refuses a rubric it does not score.
+- The Automate mobile worker returns shared device setup with `level: "support"` and counts it in `supportFiles`. These replace `subflow` and `subflows`.
+
+### Fixed
+
+- Rows H9, M8, L8, and L2 (missing priority marker) are assigned to the maintainability reviewer. No reviewer listed them before, so a run that followed the reviewer tables could miss them.
+
 ## [4.11.0] - 2026-12-29
 
 ### Added

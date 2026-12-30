@@ -24,7 +24,7 @@ npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
 
 ### Compatibility
 
-TEA 4.x requires BMad v7 core (`bmad` `7.0.2` or later, matching `required_skills` in `skills/bmod-tea/bmod.toml`).
+TEA 4 and later require BMad v7 core (`bmad` `7.0.2` or later, matching `required_skills` in `skills/bmod-tea/bmod.toml`).
 Module setup, ticket-based red mode, and the build handoff use the v7 skills CLI layout. If `bmad status` reports `6.12.x`, migrate to v7 before using these workflows.
 
 Setup needs [uv](https://docs.astral.sh/uv/) and the `bmad` and `bmod-core-tools` skills. Install core from BMad Method's GitHub main:
@@ -53,13 +53,13 @@ npx skills add https://github.com/bmad-code-org/bmad-method-test-architecture-en
 ### Upgrading to 4.0
 
 TEA 4.0 reads red-mode overrides from `[workflow.red]` in `bmad-tea-automate.toml` and CI overrides from `[workflow.ci]` in `bmad-tea-framework.toml`, including each personal `.user.toml` layer. Personal module settings belong in `_bmad/custom/config.user.toml`.
-Run `bmad migrate tea` to move existing settings, including legacy personal module keys. The 4.x CLI commands below handle customization files and report personal module keys that still need `bmad migrate tea`.
+Run `bmad migrate tea` to move existing settings, including legacy personal module keys. The TEA 4 CLI commands below handle customization files and report personal module keys that still need `bmad migrate tea`.
 
 ### Upgrading to 3.0
 
 The eight direct workflow commands now share the `bmad-tea-*` prefix. Replace `bmad-testarch-automate`, `-evaluate`, `-framework`, `-nfr`, `-test-design`, `-test-review`, and `-trace` with the same suffix under `bmad-tea-`. Replace `bmad-teach-me-testing` with `bmad-tea-teach-me-testing`. The 3.0 package does not publish the old slash commands. The `bmad-tea` agent, `bmod-tea` module, menu codes, and `tea-*` CLI executables keep their names.
 
-Use the 4.x migration tool to preview and apply customization changes:
+Use the TEA 4 migration tool to preview and apply customization changes:
 
 ```bash
 npx --package=bmad-method-test-architecture-enterprise@4 tea-migrate-customizations --project-root . --check
