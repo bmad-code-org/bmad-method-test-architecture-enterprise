@@ -217,6 +217,27 @@ test('a unit test under a Mobilewright config is not native', () => {
   );
 });
 
+test('calling an imported helper does not make a unit test native', () => {
+  const unit = "describe('a', () => { it('b', () => { expect(buildUser()).toBeTruthy(); }); });\n";
+  withRepo(
+    {
+      'mobilewright.config.ts': "export default { testDir: '.', testMatch: 'mobile/**' };\n",
+      'data.ts': 'export default function buildUser() { return {}; }\n',
+      'src/relative.test.ts': "import buildUser from '../data';\n" + unit,
+      'src/aliased.test.ts': "import buildUser from '#data';\n" + unit,
+      'src/named.test.ts': "import { buildUser } from '#data';\n" + unit,
+      'src/namespace.test.ts': "import * as buildUser from '#data';\n" + unit,
+      'mobile/default.spec.ts': "import test from '#fixtures';\n" + BODY,
+      'mobile/renamed.spec.ts': "import deviceTest from '#fixtures';\ndeviceTest('a', async ({ screen }) => {});\n",
+    },
+    (root) => {
+      const { surfaceOf } = createSurfaceDetector(root);
+      for (const file of ['relative', 'aliased', 'named', 'namespace']) assert.equal(surfaceOf(`src/${file}.test.ts`), 'other', file);
+      for (const file of ['default', 'renamed']) assert.equal(surfaceOf(`mobile/${file}.spec.ts`), 'native', file);
+    },
+  );
+});
+
 test('a file whose name starts with two dots is still inside the repository', () => {
   withRepo(
     {

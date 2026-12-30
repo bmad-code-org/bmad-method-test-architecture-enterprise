@@ -364,11 +364,12 @@ function createSurfaceDetector(projectRoot) {
     if (known) return known;
     // Neither Playwright nor Mobilewright has a global `test`, so a spec that imports no
     // test function runs somewhere else. The trail has ended at a module this cannot
-    // read, so the exported name is all there is to go by: `test`, or one like `deviceTest`.
+    // read, so the name is all there is to go by: `test`, or one like `deviceTest`. A default
+    // export has no name of its own, so the one the spec gives it counts.
     const importsTest = module.calls.some(({ local, member }) => {
       const imported = module.imports.get(local);
-      const name = imported?.name === '*' ? member : imported?.name;
-      return name !== undefined && (REGISTRARS.has(name) || /test$/i.test(name));
+      const name = { '*': member, default: local }[imported?.name] ?? imported?.name;
+      return name !== undefined && (/test$/i.test(name) || (name !== 'default' && name !== '*' && REGISTRARS.has(name)));
     });
     if (!importsTest) return 'other';
     const native = claimDepth(file, NATIVE_CONFIG_NAMES);
