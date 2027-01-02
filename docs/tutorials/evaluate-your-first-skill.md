@@ -413,7 +413,7 @@ The evaluation caught it, you read the verdicts before accepting the run as the 
 
 To run an intake conversation for your own skill, you need:
 
-- TEA installed in your project (`npx skills add bmad-code-org/bmad-method-test-architecture-enterprise`) and set up with `bmad setup tea`
+- TEA installed in your project (`npx bmad-method install -m tea`) and set up with `bmad setup tea`
 - A coding agent that runs BMad workflows, such as Claude Code, Cursor, Windsurf or Codex
 - A model that agent can use
 

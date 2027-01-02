@@ -143,7 +143,7 @@ Added to `package.json`:
 
 ### Write-Time Enforcement Hook
 
-This project runs on Claude Code, which supports tool hooks, so the hook was installed.
+The user reviewed the proposed Claude Code project hook and approved installation.
 
 - `.claude/hooks/tea-enforce.cjs` copied byte for byte from the workflow resource.
 - `.tea/enforce-config.json` written for the detected surface only:

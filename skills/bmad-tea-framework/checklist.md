@@ -127,7 +127,9 @@ Before starting the workflow:
 
 ### Step 12: Write-Time Enforcement Hook
 
-- [ ] `.claude/hooks/tea-enforce.cjs` copied byte for byte from the workflow resource (or the section skipped, with the platform named, on an agent without tool hooks)
+Skip these checks when the optional hook was declined, unavailable or not approved. Record the reason. Validate existing hooks read-only.
+
+- [ ] `.claude/hooks/tea-enforce.cjs` copied byte for byte from the workflow resource after explicit approval
 - [ ] `.tea/enforce-config.json` written with globs for the **detected** stacks only, never a Playwright default
 - [ ] `pactConfigGlobs` populated only when a pact vitest config exists
 - [ ] `excludeGlobs` covers the k6 script paths when k6 is present

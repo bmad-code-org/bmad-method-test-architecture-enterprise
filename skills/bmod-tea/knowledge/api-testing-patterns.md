@@ -690,7 +690,8 @@ test.describe('Authenticated API Tests', () => {
   });
 
   test('should reject expired token', async ({ apiRequest }) => {
-    const expiredToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'; // Expired token
+    // Test fixture signs a synthetic identity with the test issuer and a past expiry.
+    const expiredToken = await testIssuer.issue({ sub: 'test-user', exp: 1 });
 
     const { status, body } = await apiRequest({
       method: 'GET',

@@ -16,10 +16,10 @@ TEA helps you:
 
 ## Install
 
-Install the skills from GitHub:
+From your project terminal, review the named security findings before accepting installation. If you are unsure, decline and check the [module reports](https://skills.sh/bmad-code-org/bmad-method-test-architecture-enterprise/bmod-tea).
 
 ```bash
-npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
+npx bmad-method install -m tea
 ```
 
 ### Compatibility
@@ -27,11 +27,7 @@ npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
 TEA 4 and later require BMad v7 core (`bmad` `7.0.2` or later, matching `required_skills` in `skills/bmod-tea/bmod.toml`).
 Module setup, ticket-based red mode, and the build handoff use the v7 skills CLI layout. If `bmad status` reports `6.12.x`, migrate to v7 before using these workflows.
 
-Setup needs [uv](https://docs.astral.sh/uv/) and the `bmad` and `bmod-core-tools` skills. Install core from BMad Method's GitHub main:
-
-```bash
-npx skills add bmad-code-org/BMAD-METHOD --skill bmad bmod-core-tools
-```
+Setup needs [uv](https://docs.astral.sh/uv/). The installer includes Core Tools and Method. If the installer stops for a security review, inspect the linked reports before retrying.
 
 Then type this in your assistant chat:
 

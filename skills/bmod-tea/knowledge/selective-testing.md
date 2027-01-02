@@ -245,24 +245,27 @@ export default defineConfig({
  * Usage: npm run test:component UserProfile,Settings
  */
 
-import { execSync } from 'child_process';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 
 const components = process.argv[2]?.split(',') || [];
 
-if (components.length === 0) {
-  console.error('❌ No components specified');
+if (!components.length || components.some((name) => !/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(name))) {
+  console.error('❌ Expected comma-separated component names');
   console.log('Usage: npm run test:component UserProfile,Settings');
   process.exit(1);
 }
 
-// Convert component names to glob patterns
-const patterns = components.map((comp) => `**/*${comp}*.spec.ts`).join(' ');
+// Playwright treats positional filters as regular expressions.
+const patterns = components.map((name) => name + '\\.spec\\.ts$');
 
 console.log(`🧩 Running tests for components: ${components.join(', ')}`);
 console.log(`Patterns: ${patterns}`);
 
 try {
-  execSync(`npx playwright test ${patterns}`, {
+  const cli = createRequire(resolve('package.json')).resolve('@playwright/test/cli');
+  execFileSync(process.execPath, [cli, 'test', ...patterns], {
     stdio: 'inherit',
     env: { ...process.env, CI: 'false' },
   });
@@ -319,29 +322,26 @@ echo "Base branch: $BASE_BRANCH"
 echo "Environment: $TEST_ENV"
 echo ""
 
-# Get changed files
-CHANGED_FILES=$(git diff --name-only $BASE_BRANCH...HEAD)
+# Fail on an invalid base and preserve paths with spaces or newlines.
+git check-ref-format --branch "$BASE_BRANCH" >/dev/null
+changes=$(mktemp)
+trap 'rm -f "$changes"' EXIT
+git diff --name-only -z "origin/$BASE_BRANCH...HEAD" -- > "$changes"
+if [ ! -s "$changes" ]; then exit 0; fi
 
-if [ -z "$CHANGED_FILES" ]; then
-  echo "✅ No files changed. Skipping tests."
-  exit 0
-fi
-
-echo "Changed files:"
-echo "$CHANGED_FILES" | sed 's/^/  - /'
-echo ""
-
-# Arrays to collect test specs
-DIRECT_TEST_FILES=()
-RELATED_TEST_FILES=()
+declare -a DIRECT_TEST_FILES=() RELATED_TEST_FILES=()
 RUN_ALL_TESTS=false
+collect_tests() {
+  while IFS= read -r -d '' test_file; do
+    RELATED_TEST_FILES+=("$test_file")
+  done < <(find "$@" -type f -print0)
+}
 
-# Process each changed file
-while IFS= read -r file; do
+while IFS= read -r -d '' file; do
   case "$file" in
     # Changed test files: run them directly
     *.spec.ts|*.spec.js|*.test.ts|*.test.js|*.cy.ts|*.cy.js)
-      DIRECT_TEST_FILES+=("$file")
+      DIRECT_TEST_FILES+=("./$file")
       ;;
 
     # Critical config changes: run ALL tests
@@ -353,28 +353,21 @@ while IFS= read -r file; do
 
     # Component changes: find related tests
     src/components/*.tsx|src/components/*.jsx)
-      COMPONENT_NAME=$(basename "$file" | sed 's/\.[^.]*$//')
-      echo "🧩 Component changed: $COMPONENT_NAME"
-
-      # Find tests matching component name
-      FOUND_TESTS=$(find tests -name "*${COMPONENT_NAME}*.spec.ts" -o -name "*${COMPONENT_NAME}*.cy.ts" 2>/dev/null || true)
-      if [ -n "$FOUND_TESTS" ]; then
-        while IFS= read -r test_file; do
-          RELATED_TEST_FILES+=("$test_file")
-        done <<< "$FOUND_TESTS"
-      fi
+      component=${file##*/}
+      name=${component%.*}
+      collect_tests tests \( -name "*$name*.spec.ts" -o -name "*$name*.cy.ts" \)
       ;;
 
     # Utility/lib changes: run integration + unit tests
     src/utils/*|src/lib/*|src/helpers/*)
       echo "⚙️  Utility file changed: $file"
-      RELATED_TEST_FILES+=($(find tests/unit tests/integration -name "*.spec.ts" 2>/dev/null || true))
+      collect_tests tests/unit tests/integration -name "*.spec.ts"
       ;;
 
     # API changes: run integration + e2e tests
     src/api/*|src/services/*|src/controllers/*)
       echo "🔌 API file changed: $file"
-      RELATED_TEST_FILES+=($(find tests/integration tests/e2e -name "*.spec.ts" 2>/dev/null || true))
+      collect_tests tests/integration tests/e2e -name "*.spec.ts"
       ;;
 
     # Type changes: run all TypeScript tests
@@ -391,10 +384,10 @@ while IFS= read -r file; do
 
     *)
       echo "❓ Unclassified change: $file (running smoke tests)"
-      RELATED_TEST_FILES+=($(find tests -name "*smoke*.spec.ts" 2>/dev/null || true))
+      collect_tests tests -name "*smoke*.spec.ts"
       ;;
   esac
-done <<< "$CHANGED_FILES"
+done < "$changes"
 
 # Execute tests based on analysis
 if [ "$RUN_ALL_TESTS" = true ]; then
@@ -407,8 +400,10 @@ if [ "$RUN_ALL_TESTS" = true ]; then
 fi
 
 # Combine and deduplicate test files
-ALL_TEST_FILES=(${DIRECT_TEST_FILES[@]} ${RELATED_TEST_FILES[@]})
-UNIQUE_TEST_FILES=($(echo "${ALL_TEST_FILES[@]}" | tr ' ' '\n' | sort -u))
+UNIQUE_TEST_FILES=()
+while IFS= read -r -d '' spec; do
+  if [[ -n "$spec" ]]; then UNIQUE_TEST_FILES+=("$spec"); fi
+done < <(printf '%s\0' "${DIRECT_TEST_FILES[@]}" "${RELATED_TEST_FILES[@]}" | sort -zu)
 
 if [ ${#UNIQUE_TEST_FILES[@]} -eq 0 ]; then
   echo ""
@@ -443,27 +438,13 @@ jobs:
   detect-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # Full history for accurate diff
 
-      - name: Get changed files
-        id: changed-files
-        uses: tj-actions/changed-files@v40
-        with:
-          files: |
-            src/**
-            tests/**
-            *.config.ts
-          files_ignore: |
-            **/*.md
-            docs/**
-
+      - run: npm ci
       - name: Run tests for changed files
-        if: steps.changed-files.outputs.any_changed == 'true'
-        run: |
-          echo "Changed files: ${{ steps.changed-files.outputs.all_changed_files }}"
-          bash scripts/test-changed-files.sh
+        run: bash scripts/test-changed-files.sh
         env:
           BASE_BRANCH: ${{ github.base_ref }}
           TEST_ENV: staging
@@ -608,7 +589,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run PR-level tests
         run: |
           npm run test:changed
@@ -620,7 +601,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run full regression
         run: npm run test:regression
 
@@ -630,7 +611,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run staging smoke tests
         run: npm run test:e2e -- --grep "@smoke"
         env:
@@ -643,19 +624,15 @@ jobs:
     timeout-minutes: 5
     continue-on-error: true # Don't fail deployment if smoke tests fail
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run production smoke tests
         run: npm run test:e2e:prod -- --grep "@smoke.*@p0"
         env:
           TEST_ENV: production
 
-      - name: Alert on failure
+      - name: Report smoke test failure
         if: failure()
-        uses: 8398a7/action-slack@v3
-        with:
-          status: ${{ job.status }}
-          text: '🚨 Production smoke tests failed!'
-          webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        run: echo "::warning::Production smoke tests failed"
 ```
 
 **Selection strategy documentation**:

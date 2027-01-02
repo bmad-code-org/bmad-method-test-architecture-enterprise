@@ -11,7 +11,7 @@ description: Inputs, outputs, and invocation rules for eight TEA workflows
 
 ## Invoking a TEA Skill
 
-Eight workflows have eight direct capability commands, plus the TEA agent and its module record. Everything below assumes TEA is installed with `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise` and set up with `bmad setup tea`.
+Eight workflows have eight direct capability commands, plus the TEA agent and its module record. Everything below assumes TEA is installed with `npx bmad-method install -m tea` and set up with `bmad setup tea`.
 
 The same skill can be invoked in three ways:
 
