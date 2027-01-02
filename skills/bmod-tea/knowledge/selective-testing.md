@@ -258,7 +258,7 @@ if (!components.length || components.some((name) => !/^[A-Za-z0-9_][A-Za-z0-9_-]
 }
 
 // Playwright treats positional filters as regular expressions.
-const patterns = components.map((name) => name + '\\.spec\\.ts$');
+const patterns = components.map((name) => name + '[^/\\\\]*\\.spec\\.ts$');
 
 console.log(`🧩 Running tests for components: ${components.join(', ')}`);
 console.log(`Patterns: ${patterns}`);
@@ -634,6 +634,8 @@ jobs:
         if: failure()
         run: echo "::warning::Production smoke tests failed"
 ```
+
+The example writes a workflow warning only. Before using it in production, connect the failure step to your team's approved notification channel and verify that a failed smoke test alerts the on-call team.
 
 **Selection strategy documentation**:
 
