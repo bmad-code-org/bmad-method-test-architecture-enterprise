@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Ask before installing the persistent Claude Code project hook or running the legacy npm migration helper. Document hook removal and skip unapproved installation.
+
+### Fixed
+
+- Remove a disputed Mobilewright citation pending review. Validate component filters, pass arguments without a shell, preserve changed paths, pin checkout and use a synthetic expired-token fixture in testing examples.
+
 ## [5.0.0] - 2026-12-30
 
 ### Removed

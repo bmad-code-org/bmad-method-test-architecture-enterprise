@@ -642,6 +642,8 @@ test.describe('Background Jobs', () => {
 
 **Context**: Test authenticated API endpoints using tokens directly - no browser login needed.
 
+Set `TEST_EXPIRED_TOKEN` in the test environment to a token for a synthetic user issued by the test service with an expiry in the past. A random string would exercise the invalid-token path. Keep the value out of source control and logs.
+
 **Implementation**:
 
 ```typescript
@@ -690,7 +692,8 @@ test.describe('Authenticated API Tests', () => {
   });
 
   test('should reject expired token', async ({ apiRequest }) => {
-    const expiredToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'; // Expired token
+    const expiredToken = process.env.TEST_EXPIRED_TOKEN;
+    if (!expiredToken) throw new Error('Set TEST_EXPIRED_TOKEN using the test service');
 
     const { status, body } = await apiRequest({
       method: 'GET',

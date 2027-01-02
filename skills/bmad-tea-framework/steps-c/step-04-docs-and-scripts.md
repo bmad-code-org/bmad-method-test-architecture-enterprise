@@ -86,7 +86,9 @@ Document that `mobilewright test` needs a booted simulator, emulator, or device 
 
 The knowledge fragments are advisory and `test-review` is post-hoc. Between the two sits the write itself, and nothing occupied it: a `.only`, a `waitForTimeout`, or a `Thread.sleep` could be written, committed, and only caught at review. This step installs the hook that blocks the write instead.
 
-Install it whenever the agent platform supports tool hooks. Claude Code does, through `.claude/settings.json`. Cursor, Windsurf, and Codex do not have an equivalent write-time interception point today, so on those platforms skip this section, say so in the summary, and note that `bmad-tea-test-review` remains the enforcement path.
+Offer this optional project hook only in Claude Code. Before writing, show the bundled source path and proposed settings diff. Explain that it runs on future writes and stops in this project, can block writes, and uses `.tea/enforce-config.json`. Ask separately whether to install it. Record the choice in the setup journal. Without explicit approval, including on resume or unattended runs, skip section 3, leave existing files alone and report that Test Review remains available.
+
+On approval, preserve unrelated entries and local changes. Do not duplicate registrations on resume. Tell the user how to undo the change: remove only the three TEA commands from `.claude/settings.json`, then restore previous copies of the hook and config or remove the files created by this run.
 
 ### 3.1 Copy the hook script
 

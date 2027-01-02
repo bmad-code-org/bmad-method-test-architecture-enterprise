@@ -52,12 +52,10 @@ Open [TodoMVC](https://todomvc.com/examples/react/dist/):
 In your project folder:
 
 ```bash
-npx skills add bmad-code-org/BMAD-METHOD
-npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
+npx bmad-method install -m tea
 ```
 
-The first command adds BMad core, including the `bmad` setup skill.
-The second adds TEA.
+The installer includes Core Tools, Method and TEA.
 In your assistant chat, run:
 
 ```text

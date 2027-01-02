@@ -148,7 +148,9 @@ Set `tea_use_playwright_utils = "false"` under `[modules.tea]` for plain Playwri
 
 ### Write-Time Quality Checks
 
-The framework phase's Create operation installs the hook on Claude Code; Resume installs it when continuing through that setup step.
+On Claude Code, Create and Resume offer an optional project hook. Review the script and settings changes before you agree. Without explicit approval TEA skips installation and you can still run Test Review.
+
+To uninstall, remove the three commands that call `tea-enforce.cjs` from the project’s `.claude/settings.json`. Keep unrelated settings. Restore previous copies of the script and config or delete only the files TEA added.
 TEA copies `.claude/hooks/tea-enforce.cjs` and registers pre-write, post-write, and stop hooks in the project's `.claude/settings.json`, preserving existing settings.
 The hooks run in ordinary coding sessions in that project.
 Rules apply to the test and Pact config paths in `.tea/enforce-config.json`.

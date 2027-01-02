@@ -16,15 +16,10 @@ See the [execution-target matrix](/reference/execution-targets) for the supporte
 ## Install
 
 ```bash
-npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
+npx bmad-method install -m tea
 ```
 
-Setup needs [uv](https://docs.astral.sh/uv/) and BMad Method's `bmad` and `bmod-core-tools` skills.
-If those skills are missing, install them:
-
-```bash
-npx skills add bmad-code-org/BMAD-METHOD --skill bmad bmod-core-tools
-```
+Setup needs [uv](https://docs.astral.sh/uv/). The installer includes Core Tools and Method. If the installer stops for a security review, inspect the linked reports before retrying.
 
 Then type `bmad setup tea` in your assistant chat to seed TEA's default settings in `_bmad/config.toml`.
 See [Configuration](/reference/configuration) to customize any setting or output folder.

@@ -440,4 +440,4 @@ Before merging a test:
 - **Related fragments**: `mobile-test-strategy.md` (what belongs on a device at all), `mobile-ci-device-lab.md` (the build under test and the CI mechanics), `evidence-integrity.md` (why a check that cannot fail is the most expensive defect in a suite), `test-priorities-matrix.md` (P0-P3 tagging), `test-quality.md` (determinism and isolation), `selector-resilience.md` (the browser counterpart of the locator hierarchy)
 - **Tools**: `mobilewright test`, `mobilewright inspect`, `mobilewright codegen`, `mobilewright doctor`
 
-_Source: Mobilewright 1.5.0 and 1.6.0 types, CLI help, package source, and documentation at <https://mobilewright.dev/docs>_
+Source: Mobilewright 1.5.0 and 1.6.0 types, CLI help, and package source.
